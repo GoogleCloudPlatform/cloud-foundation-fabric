@@ -16,7 +16,9 @@ context = {
     my-key = "projects/dev-test-0/locations/europe-west8/keyRings/my-kr/cryptoKeys/my-key"
   }
   locations = {
-    ew8 = "europe-west8"
+    ew8   = "europe-west8"
+    ew8-a = "europe-west8-a"
+    ew8-b = "europe-west8-b"
   }
   networks = {
     "dev-spoke-0" : "projects/foo-dev-net-spoke-0/global/networks/dev-spoke-0"
@@ -42,6 +44,7 @@ private_cluster_config = {
 }
 workstation_configs = {
   my-workstation-config = {
+    replica_zones = ["$locations:ew8-a", "$locations:ew8-b"]
     encryption_key = {
       kms_key                 = "$kms_keys:my-key"
       kms_key_service_account = "$iam_principals:kmssa"

@@ -86,7 +86,14 @@ resource "google_workstations_workstation_config" "configs" {
   enable_audit_agent      = each.value.enable_audit_agent
   labels                  = each.value.labels
   max_usable_workstations = each.value.max_workstations
-  replica_zones           = each.value.replica_zones
+  replica_zones = (
+    each.value.replica_zones == null
+    ? null
+    : [
+      for z in each.value.replica_zones :
+      lookup(local.ctx.locations, z, z)
+    ]
+  )
   idle_timeout = (
     try(each.value.timeouts.idle, null) == null
     ? null

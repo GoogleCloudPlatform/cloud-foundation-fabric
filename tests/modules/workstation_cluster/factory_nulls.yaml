@@ -1,0 +1,107 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+values:
+  google_workstations_workstation.workstations["null-iam-ws-0"]:
+    annotations: null
+    deletion_policy: DELETE
+    display_name: null
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    env: null
+    labels: null
+    location: europe-west8
+    project: dev-test-0
+    source_workstation: null
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts: null
+    workstation_cluster_id: test-0
+    workstation_config_id: null-iam
+    workstation_id: ws-0
+  google_workstations_workstation_cluster.cluster:
+    annotations: null
+    deletion_policy: DELETE
+    display_name: null
+    domain_config: []
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    labels: null
+    location: europe-west8
+    network: projects/foo-dev-net-spoke-0/global/networks/dev-spoke-0
+    private_cluster_config: []
+    project: dev-test-0
+    subnetwork: projects/foo-dev-net-spoke-0/regions/europe-west8/subnetworks/default
+    tags: null
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts: null
+    workstation_cluster_id: test-0
+    workstation_launch_url: null
+  google_workstations_workstation_config.configs["null-iam"]:
+    annotations: null
+    deletion_policy: DELETE
+    disable_tcp_connections: null
+    display_name: Explicit null IAM maps
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    enable_audit_agent: null
+    encryption_key: []
+    idle_action: STOP
+    idle_timeout: 1200s
+    labels: null
+    location: europe-west8
+    project: dev-test-0
+    readiness_checks: []
+    running_timeout: 43200s
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts: null
+    workstation_cluster_id: test-0
+    workstation_config_id: null-iam
+  google_workstations_workstation_config.configs["null-workstations"]:
+    annotations: null
+    deletion_policy: DELETE
+    disable_tcp_connections: null
+    display_name: Explicit null workstations map
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    enable_audit_agent: null
+    encryption_key: []
+    idle_action: STOP
+    idle_timeout: 1200s
+    labels: null
+    location: europe-west8
+    project: dev-test-0
+    readiness_checks: []
+    running_timeout: 43200s
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts: null
+    workstation_cluster_id: test-0
+    workstation_config_id: null-workstations
+
+counts:
+  google_workstations_workstation: 1
+  google_workstations_workstation_cluster: 1
+  google_workstations_workstation_config: 2
+  modules: 0
+  resources: 4
+
+outputs:
+  cluster_hostname: null
+  id: test-0
+  service_attachment_uri: null
+  workstation_configs: __missing__
+  workstations: __missing__

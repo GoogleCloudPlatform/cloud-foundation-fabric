@@ -91,7 +91,7 @@ variable "private_cluster_config" {
 }
 
 variable "project_id" {
-  description = "Cluster ID."
+  description = "Project ID."
   type        = string
 }
 

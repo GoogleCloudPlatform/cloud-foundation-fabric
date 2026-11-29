@@ -8,6 +8,7 @@ This module allows to create a workstation cluster with associated workstation c
 - [Custom image](#custom-image)
 - [Boost configs](#boost-configs)
 - [IAM](#iam)
+- [Factory](#factory)
 - [Variables](#variables)
 - [Outputs](#outputs)
 <!-- END TOC -->
@@ -216,6 +217,108 @@ module "workstation-cluster" {
 }
 # tftest modules=1 resources=7 inventory=iam.yaml
 ```
+
+## Factory
+
+Workstation configurations can also be loaded from a directory of YAML files via `factories_config.workstation_configs`, validated against [workstation-config.schema.json](./schemas/workstation-config.schema.json).
+
+```hcl
+module "workstation-cluster" {
+  source     = "./fabric/modules/workstation-cluster"
+  project_id = var.project_id
+  id         = "my-workstation-cluster"
+  location   = var.region
+  network_config = {
+    network    = var.vpc.self_link
+    subnetwork = var.subnet.self_link
+  }
+  context = {
+    condition_vars = {
+      names = {
+        my-id = "myid"
+      }
+    }
+    custom_roles = {
+      myrole = "organizations/366118655033/roles/myRoleOne"
+    }
+    iam_principals = {
+      "service_accounts/ws-user" = "user:ws-user@example.com"
+    }
+    locations = {
+      ew8-a = "europe-west8-a"
+      ew8-b = "europe-west8-b"
+    }
+  }
+  factories_config = {
+    workstation_configs = "data/workstation-configs"
+  }
+}
+# tftest modules=1 resources=13 files=default inventory=factory.yaml
+```
+
+```yaml
+# yaml-language-server: $schema=../schemas/workstation-config.schema.json
+
+display_name: Default configuration
+replica_zones:
+  - $locations:ew8-a
+  - $locations:ew8-b
+iam:
+  roles/viewer:
+    - group:group1@my-org.com
+iam_bindings:
+  config-viewer:
+    role: $custom_roles:myrole
+    members:
+      - $iam_principals:service_accounts/ws-user
+  config-viewer-cond:
+    role: roles/viewer
+    members:
+      - group:group2@my-org.com
+    condition:
+      title: limited-access
+      expression: "resource.name.startsWith('${names.my-id}-')"
+iam_bindings_additive:
+  config-editor:
+    role: roles/editor
+    member: group:group3@my-org.com
+  config-editor-cond:
+    role: roles/editor
+    member: $iam_principals:service_accounts/ws-user
+    condition:
+      title: limited-editor
+      description: Conditional config editor
+      expression: "resource.name.startsWith('${names.my-id}-')"
+workstations:
+  ws-0:
+    iam:
+      roles/workstations.user:
+        - $iam_principals:service_accounts/ws-user
+    iam_bindings:
+      ws-user:
+        role: roles/workstations.user
+        members:
+          - group:group1@my-org.com
+      ws-user-cond:
+        role: $custom_roles:myrole
+        members:
+          - $iam_principals:service_accounts/ws-user
+        condition:
+          title: ws-limited-access
+          description: Conditional workstation access
+          expression: "resource.name.startsWith('${names.my-id}-')"
+    iam_bindings_additive:
+      ws-editor:
+        role: roles/editor
+        member: group:group2@my-org.com
+      ws-editor-cond:
+        role: roles/editor
+        member: group:group3@my-org.com
+        condition:
+          title: ws-limited-editor
+          expression: "resource.name.startsWith('${names.my-id}-')"
+# tftest-file id=default path=data/workstation-configs/default.yaml schema=workstation-config.schema.json
+```
 <!-- BEGIN TFDOC -->
 ## Variables
 
@@ -224,7 +327,7 @@ module "workstation-cluster" {
 | [id](variables.tf#L60) | Workstation cluster ID. | <code>string</code> | ✓ |  |
 | [location](variables.tf#L71) | Location. | <code>string</code> | ✓ |  |
 | [network_config](variables.tf#L76) | Network configuration. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
-| [project_id](variables.tf#L93) | Cluster ID. | <code>string</code> | ✓ |  |
+| [project_id](variables.tf#L93) | Project ID. | <code>string</code> | ✓ |  |
 | [annotations](variables.tf#L17) | Workstation cluster annotations. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
 | [context](variables.tf#L23) | Context-specific interpolations. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [display_name](variables.tf#L39) | Display name. | <code>string</code> |  | <code>null</code> |

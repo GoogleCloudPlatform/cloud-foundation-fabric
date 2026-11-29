@@ -72,6 +72,9 @@ values:
     location: europe-west8
     project: dev-test-0
     readiness_checks: []
+    replica_zones:
+    - europe-west8-a
+    - europe-west8-b
     running_timeout: 43200s
     terraform_labels:
       goog-terraform-provisioned: 'true'
