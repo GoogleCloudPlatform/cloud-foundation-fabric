@@ -26,16 +26,34 @@ locals {
   }
   f_workstation_configs = {
     for k, v in local._f_raw : k => {
-      annotations           = try(v.annotations, null)
-      display_name          = try(v.display_name, null)
-      enable_audit_agent    = try(v.enable_audit_agent, null)
-      iam                   = try(v.iam, {})
-      iam_bindings          = try(v.iam_bindings, {})
-      iam_bindings_additive = try(v.iam_bindings_additive, {})
-      labels                = try(v.labels, null)
-      max_workstations      = try(v.max_workstations, null)
-      replica_zones         = try(v.replica_zones, null)
-      timeouts              = try(v.timeouts, {})
+      annotations        = try(v.annotations, null)
+      display_name       = try(v.display_name, null)
+      enable_audit_agent = try(v.enable_audit_agent, null)
+      iam                = merge({}, lookup(v, "iam", null))
+      iam_bindings = {
+        for bk, bv in merge({}, lookup(v, "iam_bindings", null)) :
+        bk => merge(bv, {
+          condition = (
+            lookup(bv, "condition", null) == null
+            ? null
+            : merge({ description = null }, bv.condition)
+          )
+        })
+      }
+      iam_bindings_additive = {
+        for bk, bv in merge({}, lookup(v, "iam_bindings_additive", null)) :
+        bk => merge(bv, {
+          condition = (
+            lookup(bv, "condition", null) == null
+            ? null
+            : merge({ description = null }, bv.condition)
+          )
+        })
+      }
+      labels           = try(v.labels, null)
+      max_workstations = try(v.max_workstations, null)
+      replica_zones    = try(v.replica_zones, null)
+      timeouts         = try(v.timeouts, {})
       container = (
         lookup(v, "container", null) == null ? null : {
           args        = try(v.container.args, [])
@@ -101,14 +119,33 @@ locals {
         }
       ]
       workstations = {
-        for kk, vv in try(v.workstations, {}) : kk => {
-          annotations           = try(vv.annotations, null)
-          display_name          = try(vv.display_name, null)
-          env                   = try(vv.env, null)
-          labels                = try(vv.labels, null)
-          iam                   = try(vv.iam, {})
-          iam_bindings          = try(vv.iam_bindings, {})
-          iam_bindings_additive = try(vv.iam_bindings_additive, {})
+        for kk, vv in merge({}, lookup(v, "workstations", null)) : kk => {
+          annotations  = try(vv.annotations, null)
+          display_name = try(vv.display_name, null)
+          env          = try(vv.env, null)
+          labels       = try(vv.labels, null)
+          iam          = merge({}, lookup(vv, "iam", null))
+          iam_bindings = {
+            for bk, bv in merge({}, lookup(vv, "iam_bindings", null)) :
+            bk => merge(bv, {
+              condition = (
+                lookup(bv, "condition", null) == null
+                ? null
+                : merge({ description = null }, bv.condition)
+              )
+            })
+          }
+          iam_bindings_additive = {
+            for bk, bv in merge(
+              {}, lookup(vv, "iam_bindings_additive", null)
+              ) : bk => merge(bv, {
+                condition = (
+                  lookup(bv, "condition", null) == null
+                  ? null
+                  : merge({ description = null }, bv.condition)
+                )
+            })
+          }
         }
       }
     }
