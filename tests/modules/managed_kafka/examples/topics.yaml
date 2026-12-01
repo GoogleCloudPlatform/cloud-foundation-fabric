@@ -28,7 +28,8 @@ values:
     labels: null
     location: europe-west1
     project: project-id
-    rebalance_config: []
+    rebalance_config:
+    - mode: AUTO_REBALANCE_ON_SCALE_UP
     terraform_labels:
       goog-terraform-provisioned: 'true'
     timeouts: null
