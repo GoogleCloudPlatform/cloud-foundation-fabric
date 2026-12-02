@@ -221,8 +221,12 @@ locals {
       encryption = try(
         local.nva_configs[inst.nva_key].auto_instance_config.encryption, null
       )
-      options = try(
-        local.nva_configs[inst.nva_key].auto_instance_config.options, null
+      scheduling_config = coalesce(
+        try(
+          local.nva_configs[inst.nva_key].auto_instance_config.scheduling_config,
+          null
+        ),
+        {}
       )
       shielded_config = try(
         local.nva_configs[inst.nva_key].auto_instance_config.shielded_config,
@@ -376,6 +380,7 @@ module "nva-instance" {
     { google-logging-enabled = true }
   )
   encryption           = each.value.encryption
+  scheduling_config    = each.value.scheduling_config
   shielded_config      = each.value.shielded_config
   confidential_compute = each.value.confidential_compute
   context = {

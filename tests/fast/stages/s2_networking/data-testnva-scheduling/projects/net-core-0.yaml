@@ -1,0 +1,9 @@
+# skip boilerplate check
+---
+# yaml-language-server: $schema=../../../../../../fast/stages/2-networking/schemas/project.schema.json
+name: prod-net-core-0
+parent: $folder_ids:networking
+services:
+  - compute.googleapis.com
+shared_vpc_host_config:
+  enabled: true
