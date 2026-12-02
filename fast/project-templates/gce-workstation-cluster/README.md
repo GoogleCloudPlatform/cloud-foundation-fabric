@@ -57,17 +57,17 @@ network_config = {
 
 | name | description | type | required | default |
 |---|---|:---:|:---:|:---:|
-| [network_config](variables.tf#L72) | VPC and subnet for the cluster. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
-| [project_id](variables.tf#L92) | Project id where the cluster will be created. | <code>string</code> | ✓ |  |
+| [network_config](variables.tf#L73) | VPC and subnet for the cluster. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
+| [project_id](variables.tf#L93) | Project id where the cluster will be created. | <code>string</code> | ✓ |  |
 | [annotations](variables.tf#L17) | Workstation cluster annotations. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
 | [context](variables.tf#L23) | Context-specific interpolations. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [display_name](variables.tf#L38) | Display name. | <code>string</code> |  | <code>null</code> |
-| [domain](variables.tf#L44) | Domain. | <code>string</code> |  | <code>null</code> |
-| [factories_config](variables.tf#L50) | Path to folder with YAML resource description data files. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [id](variables.tf#L59) | Workstation cluster ID. | <code>string</code> |  | <code>&#34;ws-cluster-0&#34;</code> |
-| [labels](variables.tf#L66) | Workstation cluster labels. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
-| [private_cluster_config](variables.tf#L82) | Private cluster config. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [service_accounts](variables.tf#L98) | Project factory managed service accounts to populate context. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [display_name](variables.tf#L39) | Display name. | <code>string</code> |  | <code>null</code> |
+| [domain](variables.tf#L45) | Domain. | <code>string</code> |  | <code>null</code> |
+| [factories_config](variables.tf#L51) | Path to folder with YAML resource description data files. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [id](variables.tf#L60) | Workstation cluster ID. | <code>string</code> |  | <code>&#34;ws-cluster-0&#34;</code> |
+| [labels](variables.tf#L67) | Workstation cluster labels. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
+| [private_cluster_config](variables.tf#L83) | Private cluster config. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [service_accounts](variables.tf#L99) | Project factory managed service accounts to populate context. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 
 ## Outputs
 

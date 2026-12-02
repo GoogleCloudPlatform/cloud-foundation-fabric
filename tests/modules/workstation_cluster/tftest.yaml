@@ -15,3 +15,6 @@
 module: modules/workstation-cluster
 tests:
   context:
+  factory_nulls:
+    extra_dirs:
+      - ../../tests/modules/workstation_cluster/data

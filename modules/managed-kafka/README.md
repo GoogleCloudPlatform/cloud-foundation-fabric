@@ -58,6 +58,8 @@ module "kafka-cluster-with-topics" {
 
   subnets = [var.subnets.primary.id]
 
+  rebalance_mode = "AUTO_REBALANCE_ON_SCALE_UP"
+
   topics = {
     topic-a = {
       partition_count    = 3
