@@ -18,6 +18,7 @@ Ready
   - [Repository skills for maintainers](#repository-skills-for-maintainers)
   - [Root instructions, manifests and contract tests](#root-instructions-manifests-and-contract-tests)
   - [Repeatable skill authoring and evaluation gate](#repeatable-skill-authoring-and-evaluation-gate)
+  - [Keeping the evaluation suite fresh (provisional)](#keeping-the-evaluation-suite-fresh-provisional)
 - [Rollout plan](#rollout-plan)
 - [Consequences](#consequences)
 - [Validation](#validation)
@@ -144,6 +145,14 @@ Previously, skill authoring followed an ad-hoc process of editing prose by intui
 2. Draft lean, rationale-first `SKILL.md` routers with role-separated reference files (`design/`, `conventions/` and `workflow/`) and Step 0 / Step 1 boundary checks at the top.
 3. Put every change through the evaluation gate across bare (`none`), baseline (`master`) and candidate skill trees using a compact local coding model for fast slice iteration and a stronger model for milestone validation, keeping decoding settings fixed and inspecting per-criterion hits alongside headline buckets.
 4. Maintain the sanitized evaluation harness, deterministic verifiers and frozen suite in-repo under [`tools/skill-eval/`](../tools/skill-eval/README.md) (alongside the Antigravity-SDK interactive playbook runner in `tools/skill-turn-harness/`), excluding raw contributor session traces, so every proposed skill change can be tested as an evaluation hypothesis rather than debated as static prose.
+
+### Keeping the evaluation suite fresh (provisional)
+
+A static evaluation suite is a useful baseline, but leaving it unchanged indefinitely risks overfitting to the initial 36 items and missing new Fabric patterns as modules and FAST stages evolve. The process below is provisional and open to refinement with co-maintainers:
+
+- PR-driven regression additions (active now): whenever a maintainer or contributor spots a skill gap or modifies a skill, the pull request bundles three artifacts together: one or more new pinned evaluation items under `tools/skill-eval/suite/` reproducing the gap (as done in this branch with `P09` on `#4107` and `P10` on `#4293` for FAST stage-factory parity), the skill change itself, and the before/after evaluation numbers confirming the fix holds without regressing existing slices
+- label-driven harvesting (follow-up): introduce a GitHub label (for example, `eval-candidate`) so maintainers can tag notable merged PRs and ADRs during normal review, paired with a lightweight harvesting helper that extracts pre-PR `parent_commit` diffs and drafts candidate YAML items for the next suite version
+- versioned suite rotation (follow-up): bump `suite/manifest.yaml` versions (`v1.1`, `v1.2`, ...) whenever items are added or rotated, retiring saturated items only at version boundaries so cross-arm comparisons within a suite version remain comparable
 
 ## Rollout plan
 
