@@ -14,6 +14,13 @@
  * limitations under the License.
  */
 
+variable "contacts_imports" {
+  description = "Map of essential contacts to import, in contact key => numeric contact id format. These need to also be defined in data files."
+  type        = map(string)
+  default     = {}
+  nullable    = false
+}
+
 variable "context" {
   description = "Context-specific interpolations."
   type = object({
@@ -41,6 +48,13 @@ variable "context" {
   })
   default  = {}
   nullable = false
+}
+
+variable "custom_roles_imports" {
+  description = "Map of custom roles to import, in role key (YAML filename) => GCP role id format. These need to also be defined in data files."
+  type        = map(string)
+  default     = {}
+  nullable    = false
 }
 
 variable "factories_config" {
