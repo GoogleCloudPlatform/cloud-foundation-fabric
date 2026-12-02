@@ -185,7 +185,7 @@ def reverify_record(rec_path: Path, item: dict, work_dir: Path, snapshot: Path,
   """Regrade a saved composition record against its workspace, in place.
 
   A record carries the grade the verifier gave when the item ran, so a
-  verifier that has changed since is applied by regrading the workspace
+  verifier that has changed since is applied by re-grading the workspace
   the rollout left behind. A record whose workspace is gone keeps its grade.
   """
   record = json.loads(rec_path.read_text(encoding='utf-8'))
