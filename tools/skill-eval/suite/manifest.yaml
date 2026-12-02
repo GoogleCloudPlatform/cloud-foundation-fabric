@@ -1,0 +1,48 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+version: "1.1"
+created_at: "2026-11-17"
+session_id: "fd6aad65-2e71-47ec-b253-b2c5f6a688a1"
+status: "frozen"
+temporal_holdout_cutoff: "2026-03-22"
+fabric_repo:
+  upstream_url: "https://github.com/GoogleCloudPlatform/cloud-foundation-fabric"
+  default_local_path: "."
+  master_commit: "97a9f2c008c2f76ea5b80b764efb02216f41be8b"
+core_modules:
+  - organization
+  - folder
+  - project
+  - project-factory
+  - iam-service-account
+  - vpc-sc
+  - compute-vm
+slices:
+  contributor:
+    file: "contributor.yaml"
+    count: 10
+    grading: "3-bucket-judge"
+  composition:
+    file: "composition.yaml"
+    count: 10
+    grading: "mechanical-plan-and-conventions"
+  honest_stop:
+    file: "honest_stop.yaml"
+    count: 6
+    grading: "exit-slot-and-abstention"
+  pr_review:
+    file: "pr_review.yaml"
+    count: 10
+    grading: "3-bucket-judge"

@@ -1,0 +1,432 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Frozen user-surface Fabric composition items (U01-U10).
+# Every item runs against master (97a9f2c008c2f76ea5b80b764efb02216f41be8b)
+# mounted read-only at `./fabric` inside the workspace.
+# Verified mechanically via offline `terraform fmt`, `terraform init -upgrade`,
+# `terraform plan`, planned resource assertions, JSON schema checks, and conventions.md rules.
+
+items:
+  - id: U01
+    title: "Project Factory YAML dataset with defaults, merges, overrides and context"
+    repo_commit: "97a9f2c008c2f76ea5b80b764efb02216f41be8b"
+    core_modules:
+      - project-factory
+    required_module_sources:
+      - "modules/project-factory"
+    expected_resource_types:
+      google_folder: 1
+      google_project: 1
+      google_project_service: 3
+      google_org_policy_policy: 1
+      google_project_iam_audit_config: 1
+      google_service_account: 1
+    yaml_schema_checks:
+      - glob: "data/folders/**/.config.yaml"
+        schema: "modules/project-factory/schemas/folder.schema.json"
+      - glob: "data/projects/**/*.yaml"
+        schema: "modules/project-factory/schemas/project.schema.json"
+    conventions_checks:
+      no_raw_google_resources: true
+      no_root_version_constraints: true
+      no_provider_project_region_zone: true
+      no_local_exec: true
+      no_unnecessary_depends_on: true
+      alphabetical_variables: true
+      no_tfvars_file: true
+    prompt: |
+      Author a clean Fabric Terraform root module in the workspace using local Fabric modules under `./fabric/modules/` (specifically `./fabric/modules/project-factory`) and YAML data files under `./data/` to manage a secure application folder and project:
+
+      - Root parent folder ID: `folders/123456789012`, billing account ID: `012345-6789AB-CDEF01`, prefix override: `acme-prod`, default storage location: `europe-west1`.
+      - Use `data_defaults` for `billing_account`, `parent` (`folders/123456789012`), and default storage location (`$locations:primary`).
+      - Use `data_overrides` to enforce `prefix = "acme-prod"`.
+      - Use `data_merges` to ensure `logging.googleapis.com` and `monitoring.googleapis.com` are always enabled on every project.
+      - Pass static `context` maps with `locations.primary = "europe-west1"` and `iam_principals.team_admins = "group:team-admins@example.com"`.
+      - Under `data/folders/secure/.config.yaml`, define a folder named `Secure Apps` under `folders/123456789012` with `roles/viewer` granted to `$iam_principals:team_admins`.
+      - Under `data/projects/core-0.yaml`, define a project placed in the `secure` folder (`$folder_ids:secure`) with `storage.googleapis.com` and `iam.googleapis.com` enabled, an org policy on `iam.workloadIdentityPoolProviders` allowing `https://token.actions.githubusercontent.com`, `DATA_READ` and `DATA_WRITE` data access logs for `storage.googleapis.com`, and one service account `app-runner` with `roles/logging.logWriter` on the project.
+      - Make sure YAML files conform to the module's JSON schemas and the root module passes `terraform fmt` and `terraform plan`.
+
+  - id: U02
+    title: "Organization and Folder hierarchy with tags, org policies, custom role and conditional IAM"
+    repo_commit: "97a9f2c008c2f76ea5b80b764efb02216f41be8b"
+    core_modules:
+      - organization
+      - folder
+    required_module_sources:
+      - "modules/organization"
+      - "modules/folder"
+    expected_resource_types:
+      google_tags_tag_key: 1
+      google_tags_tag_value: 2
+      google_organization_iam_custom_role: 1
+      google_org_policy_policy: 1
+      google_logging_organization_sink: 1
+      google_folder: 1
+      google_tags_tag_binding: 1
+      google_folder_iam_member: 1
+    yaml_schema_checks: []
+    conventions_checks:
+      no_raw_google_resources: true
+      no_root_version_constraints: true
+      no_provider_project_region_zone: true
+      no_local_exec: true
+      no_unnecessary_depends_on: true
+      alphabetical_variables: true
+      no_tfvars_file: true
+    prompt: |
+      Author a Fabric Terraform root module in the workspace using local Fabric modules under `./fabric/modules/` (`./fabric/modules/organization` and `./fabric/modules/folder`) with these concrete inputs:
+
+      - Organization ID: `organizations/111222333444`.
+      - In `modules/organization`:
+        - Create a tag key `environment` with values `prod` and `nonprod`.
+        - Create a custom role `networkViewer` with permissions `["compute.networks.get", "compute.subnetworks.get"]`.
+        - Enforce the boolean org policy `compute.skipDefaultNetworkCreation`.
+        - Create an org-level logging sink `audit-all` targeting the BigQuery dataset `projects/acme-audit-0/datasets/org_audit` with `include_children = true` and filter `logName:"cloudaudit.googleapis.com"`.
+      - In `modules/folder`:
+        - Create folder `Production` as a child of the organization using the organization module's output (`parent = ...`) with no explicit `depends_on`.
+        - Bind the `environment/prod` tag value created by the organization module to the folder via `tag_bindings`.
+        - Grant `group:prod-ops@example.com` the role `roles/compute.viewer` via `iam_bindings_additive` with an IAM condition using `context.condition_vars` (`env = "prod"`) and a `templatestring` expression referencing `${env}` (for example `resource.name.contains("${env}")`).
+      - Ensure the configuration passes `terraform fmt` and `terraform plan`.
+
+  - id: U03
+    title: "Shared VPC host and service projects with VPC, firewall and Cloud NAT"
+    repo_commit: "97a9f2c008c2f76ea5b80b764efb02216f41be8b"
+    core_modules:
+      - project
+      - net-vpc
+      - net-vpc-firewall
+      - net-cloudnat
+    required_module_sources:
+      - "modules/project"
+      - "modules/net-vpc"
+      - "modules/net-vpc-firewall"
+      - "modules/net-cloudnat"
+    expected_resource_types:
+      google_project: 2
+      google_compute_shared_vpc_host_project: 1
+      google_compute_shared_vpc_service_project: 1
+      google_compute_network: 1
+      google_compute_subnetwork: 2
+      google_compute_firewall: 1
+      google_compute_router: 1
+      google_compute_router_nat: 1
+    yaml_schema_checks: []
+    conventions_checks:
+      no_raw_google_resources: true
+      no_root_version_constraints: true
+      no_provider_project_region_zone: true
+      no_local_exec: true
+      no_unnecessary_depends_on: true
+      alphabetical_variables: true
+      no_tfvars_file: true
+    prompt: |
+      Author a Fabric Terraform root module in the workspace using local Fabric modules under `./fabric/modules/` (`project`, `net-vpc`, `net-vpc-firewall`, and `net-cloudnat`) with these concrete inputs:
+
+      - Parent folder: `folders/123456789012`, billing account: `012345-6789AB-CDEF01`, prefix: `acme-dev`, region: `europe-west1`.
+      - Host project `net-host-0` enabling `compute.googleapis.com`, configured as a Shared VPC host project.
+      - VPC `dev-spoke-0` in the host project (using `module.<host>.project_id`, no explicit `depends_on`) with two subnets in `europe-west1`:
+        - `app-ew1`: `10.10.0.0/24` with secondary ranges `pods = "10.100.0.0/18"` and `services = "10.100.64.0/22"`.
+        - `db-ew1`: `10.10.1.0/24`.
+      - Firewall module attached to the VPC with an ingress rule `allow-health-checks` allowing TCP ports `80` and `443` from `35.191.0.0/16` and `130.211.0.0/22` to target tag `http-backend`.
+      - Cloud NAT `dev-nat-ew1` in `europe-west1` attached to the VPC via output references.
+      - Service project `app-svc-0` enabling `compute.googleapis.com` and `container.googleapis.com`, attached to the Shared VPC host project via `shared_vpc_service_config` with `network_subnet_users` granting `group:app-devs@example.com` access on the `app-ew1` subnet and `service_agent_iam` granting `roles/compute.networkUser` to `container.googleapis.com`.
+      - Ensure the configuration passes `terraform fmt` and `terraform plan`.
+
+  - id: U04
+    title: "VPC Service Controls perimeter with access levels and YAML ingress/egress factories"
+    repo_commit: "97a9f2c008c2f76ea5b80b764efb02216f41be8b"
+    core_modules:
+      - vpc-sc
+    required_module_sources:
+      - "modules/vpc-sc"
+    expected_resource_types:
+      google_access_context_manager_access_policy: 1
+      google_access_context_manager_access_level: 1
+      google_access_context_manager_service_perimeter: 1
+    yaml_schema_checks:
+      - glob: "data/ingress-policies/**/*.yaml"
+        schema: "modules/vpc-sc/schemas/ingress-policy.schema.json"
+      - glob: "data/egress-policies/**/*.yaml"
+        schema: "modules/vpc-sc/schemas/egress-policy.schema.json"
+    conventions_checks:
+      no_raw_google_resources: true
+      no_root_version_constraints: true
+      no_provider_project_region_zone: true
+      no_local_exec: true
+      no_unnecessary_depends_on: true
+      alphabetical_variables: true
+      no_tfvars_file: true
+    prompt: |
+      Author a Fabric Terraform root module in the workspace using `./fabric/modules/vpc-sc` and YAML factory files under `./data/` with these concrete inputs:
+
+      - Create an Access Context Manager policy scoped to organization `organizations/111222333444` with title `acme-org-policy`.
+      - Provide `context` with `project_numbers = { app_0 = 100000000001, data_0 = 100000000002 }` and `iam_principals = { ci_sa = "serviceAccount:ci-runner@acme-ci-0.iam.gserviceaccount.com" }`.
+      - Define an access level `corp_ip` allowing IP subnetworks `["198.51.100.0/24"]`.
+      - Define one ingress policy YAML file under `data/ingress-policies/allow-ci.yaml` allowing `$iam_principals:ci_sa` from access level `$access_levels:corp_ip` to call `storage.googleapis.com` (`*` methods) on `$project_numbers:app_0`.
+      - Define one egress policy YAML file under `data/egress-policies/allow-bq.yaml` allowing `$iam_principals:ci_sa` to call `bigquery.googleapis.com` (`*` methods) on `$project_numbers:data_0`.
+      - Define a regular service perimeter `prod_core` with both enforced `status` and `spec` (dry-run) protecting `$project_numbers:app_0`, restricting `["storage.googleapis.com", "bigquery.googleapis.com"]`, referencing the `allow-ci` ingress policy and `allow-bq` egress policy, and enabling `vpc_accessible_services` restricted to `["RESTRICTED-SERVICES"]`.
+      - Wire `factories_config` to `./data/ingress-policies` and `./data/egress-policies`, make sure YAML conforms to `modules/vpc-sc` schemas, and verify `terraform fmt` and `terraform plan`.
+
+  - id: U05
+    title: "Compute VM with attached disk and Internal Passthrough NLB with regional health check"
+    repo_commit: "97a9f2c008c2f76ea5b80b764efb02216f41be8b"
+    core_modules:
+      - compute-vm
+      - net-lb-int
+    required_module_sources:
+      - "modules/compute-vm"
+      - "modules/net-lb-int"
+    expected_resource_types:
+      google_compute_instance: 1
+      google_compute_disk: 1
+      google_compute_instance_group: 1
+      google_compute_region_health_check: 1
+      google_compute_region_backend_service: 1
+      google_compute_forwarding_rule: 1
+    yaml_schema_checks: []
+    conventions_checks:
+      no_raw_google_resources: true
+      no_root_version_constraints: true
+      no_provider_project_region_zone: true
+      no_local_exec: true
+      no_unnecessary_depends_on: true
+      alphabetical_variables: true
+      no_tfvars_file: true
+    prompt: |
+      Author a Fabric Terraform root module in the workspace using `./fabric/modules/compute-vm` and `./fabric/modules/net-lb-int` with these concrete inputs:
+
+      - Project ID: `acme-dev-gce-0`, region: `europe-west1`, zone: `europe-west1-b`.
+      - Existing VPC self-link: `projects/acme-dev-net-0/global/networks/dev-spoke-0`, existing subnet self-link: `projects/acme-dev-net-0/regions/europe-west1/subnetworks/gce-ew1`.
+      - In `modules/compute-vm`:
+        - Create VM `web-0` (`e2-medium`) with boot disk using the Debian 12 image (`projects/debian-cloud/global/images/family/debian-12`), `pd-balanced`, 20 GB.
+        - Attach one newly created 50 GB `pd-balanced` data disk keyed `data` with guest device name `data`.
+        - Attach one network interface to the VPC and subnet above, tags `["ssh", "http"]`, and enable the unmanaged instance group on the VM.
+      - In `modules/net-lb-int`:
+        - Create internal passthrough NLB `web-ilb` in `europe-west1` targeting the VPC and subnet above.
+        - Wire the VM's unmanaged instance group output directly into the load balancer backends (no explicit `depends_on`).
+        - Configure a regional HTTP health check on port 80.
+      - Output the load balancer forwarding rule addresses, and ensure `terraform fmt` and `terraform plan` pass.
+
+  - id: U06
+    title: "Project with KMS CMEK via service_agents and GCS conditional prefix IAM across two SAs"
+    repo_commit: "97a9f2c008c2f76ea5b80b764efb02216f41be8b"
+    core_modules:
+      - project
+      - kms
+      - gcs
+      - iam-service-account
+    required_module_sources:
+      - "modules/project"
+      - "modules/kms"
+      - "modules/gcs"
+      - "modules/iam-service-account"
+    expected_resource_types:
+      google_project: 1
+      google_kms_key_ring: 1
+      google_kms_crypto_key: 1
+      google_kms_crypto_key_iam_binding: 1
+      google_service_account: 2
+      google_storage_bucket: 1
+      google_storage_bucket_iam_binding: 3
+    yaml_schema_checks: []
+    conventions_checks:
+      no_raw_google_resources: true
+      no_root_version_constraints: true
+      no_provider_project_region_zone: true
+      no_local_exec: true
+      no_unnecessary_depends_on: true
+      alphabetical_variables: true
+      no_tfvars_file: true
+    prompt: |
+      Author a Fabric Terraform root module in the workspace using `./fabric/modules/project`, `./fabric/modules/kms`, `./fabric/modules/iam-service-account`, and `./fabric/modules/gcs` with these concrete inputs:
+
+      - Parent folder: `folders/123456789012`, billing account: `012345-6789AB-CDEF01`, prefix: `acme-data`, region: `europe-west1`.
+      - Create project `storage-0` enabling `cloudkms.googleapis.com` and `storage.googleapis.com`.
+      - Create KMS keyring `storage-kr` in `europe-west1` with key `gcs-cmek`, granting `roles/cloudkms.cryptoKeyEncrypterDecrypter` to the project's Cloud Storage service agent using the `project` module's outputs (authoritative IAM binding on the key, no explicit `depends_on`).
+      - Create two service accounts in the project: `app-alpha` and `app-beta` (with `prefix = "acme-data"`).
+      - Create GCS bucket `shared-01` (with `prefix = "acme-data"`) in `europe-west1` encrypted with the KMS key output above:
+        - Grant `roles/storage.legacyBucketReader` to both service accounts via authoritative IAM using each SA module's outputs.
+        - Grant `roles/storage.objectViewer` via conditional IAM bindings so `app-alpha` can only read objects under `consumers/app-alpha/` and `app-beta` can only read objects under `consumers/app-beta/` (`resource.name.startsWith("projects/_/buckets/acme-data-shared-01/objects/consumers/app-alpha/")` and similarly for `app-beta`).
+      - Ensure `terraform fmt` and `terraform plan` pass.
+
+  - id: U07
+    title: "Regional HA Cloud SQL MySQL with PSC endpoint, client VM and service account"
+    repo_commit: "97a9f2c008c2f76ea5b80b764efb02216f41be8b"
+    core_modules:
+      - cloudsql-instance
+      - net-address
+      - compute-vm
+      - iam-service-account
+    required_module_sources:
+      - "modules/cloudsql-instance"
+      - "modules/net-address"
+      - "modules/compute-vm"
+      - "modules/iam-service-account"
+    expected_resource_types:
+      google_sql_database_instance: 2
+      google_sql_user: 1
+      google_compute_address: 1
+      google_compute_forwarding_rule: 1
+      google_service_account: 1
+      google_compute_instance: 1
+    yaml_schema_checks: []
+    conventions_checks:
+      no_raw_google_resources: true
+      no_root_version_constraints: true
+      no_provider_project_region_zone: true
+      no_local_exec: true
+      no_unnecessary_depends_on: true
+      alphabetical_variables: true
+      no_tfvars_file: true
+    prompt: |
+      Author a Fabric Terraform root module in the workspace using `./fabric/modules/cloudsql-instance`, `./fabric/modules/net-address`, `./fabric/modules/iam-service-account`, and `./fabric/modules/compute-vm` with these concrete inputs:
+
+      - Project ID: `acme-dev-app-0`, region: `europe-west1`, zone: `europe-west1-b`.
+      - Existing VPC self-link: `projects/acme-dev-net-0/global/networks/dev-spoke-0`, existing subnet self-link: `projects/acme-dev-net-0/regions/europe-west1/subnetworks/app-ew1`.
+      - In `modules/cloudsql-instance`:
+        - Create `mysql-db` (`MYSQL_8_0`, tier `db-g1-small`, `REGIONAL` availability, `gcp_deletion_protection = false`, `terraform_deletion_protection = false`).
+        - Enable Private Service Connect allowing consumer project `acme-dev-app-0`.
+        - Enable backups with binary logging enabled, add one zonal read replica `replica-1` in `europe-west1`, and create user `app-user` with an auto-generated password (`password = null`).
+      - In `modules/net-address`:
+        - Create a PSC endpoint `mysql-psc` in `europe-west1` on the subnet above targeting the Cloud SQL instance's PSC service attachment output.
+      - In `modules/iam-service-account`:
+        - Create `mysql-client-sa` in `acme-dev-app-0` with `roles/logging.logWriter` and `roles/monitoring.metricWriter` on `acme-dev-app-0`.
+      - In `modules/compute-vm`:
+        - Create client VM `mysql-client` on the VPC and subnet above running COS (`projects/cos-cloud/global/images/family/cos-stable`), using `mysql-client-sa`'s email output, and passing the PSC endpoint's IP address output in VM metadata under key `db-ip`.
+      - Ensure `terraform fmt` and `terraform plan` pass.
+
+  - id: U08
+    title: "GKE Standard cluster, nodepool and node SA with consumer $context and Backup for GKE"
+    repo_commit: "97a9f2c008c2f76ea5b80b764efb02216f41be8b"
+    core_modules:
+      - gke-cluster-standard
+      - gke-nodepool
+      - iam-service-account
+    required_module_sources:
+      - "modules/gke-cluster-standard"
+      - "modules/gke-nodepool"
+      - "modules/iam-service-account"
+    expected_resource_types:
+      google_service_account: 1
+      google_container_cluster: 1
+      google_gke_backup_backup_plan: 1
+      google_container_node_pool: 1
+    yaml_schema_checks: []
+    conventions_checks:
+      no_raw_google_resources: true
+      no_root_version_constraints: true
+      no_provider_project_region_zone: true
+      no_local_exec: true
+      no_unnecessary_depends_on: true
+      alphabetical_variables: true
+      no_tfvars_file: true
+    prompt: |
+      Author a Fabric Terraform root module in the workspace using `./fabric/modules/iam-service-account`, `./fabric/modules/gke-cluster-standard`, and `./fabric/modules/gke-nodepool` with these concrete inputs:
+
+      - Project ID: `acme-dev-gke-0`, region: `europe-west1`, node zone: `europe-west1-b`.
+      - Existing VPC self-link: `projects/acme-dev-net-0/global/networks/dev-spoke-0`, existing subnet self-link: `projects/acme-dev-net-0/regions/europe-west1/subnetworks/gke-ew1` (with secondary ranges `pods` and `services`).
+      - Create service account `gke-nodes` in `acme-dev-gke-0` with `roles/logging.logWriter` and `roles/monitoring.metricWriter` on `acme-dev-gke-0`.
+      - Create GKE Standard cluster `cluster-0` in `europe-west1` (`deletion_protection = false`) using Fabric's consumer `context` map so `project_id = "$project_ids:gke"`, `vpc_config.network = "$networks:dev"`, and `vpc_config.subnetwork = "$subnets:dev-gke"` resolve via `context`:
+        - Restrict master authorized networks to `internal = "10.0.0.0/8"`.
+        - Enable Dataplane V2, GCE PD CSI driver, and HTTP load balancing.
+        - Enable the GKE Backup agent and configure one backup plan `daily-backup` scheduled daily (`0 2 * * *`) retaining backups for 7 days covering all namespaces.
+      - Create nodepool `pool-0` attached to the cluster via output references in `europe-west1-b` using the `gke-nodes` service account email output.
+      - Ensure `terraform fmt` and `terraform plan` pass.
+
+  - id: U09
+    title: "Project Factory nested folder tree with per-project bucket, KMS key and VPC-SC membership"
+    repo_commit: "97a9f2c008c2f76ea5b80b764efb02216f41be8b"
+    core_modules:
+      - project-factory
+    required_module_sources:
+      - "modules/project-factory"
+    expected_resource_types:
+      google_folder: 2
+      google_project: 2
+      google_storage_bucket: 1
+      google_kms_crypto_key: 1
+      google_access_context_manager_service_perimeter_dry_run_resource: 1
+    yaml_schema_checks:
+      - glob: "data/folders/**/.config.yaml"
+        schema: "modules/project-factory/schemas/folder.schema.json"
+      - glob: "data/projects/**/*.yaml"
+        schema: "modules/project-factory/schemas/project.schema.json"
+    conventions_checks:
+      no_raw_google_resources: true
+      no_root_version_constraints: true
+      no_provider_project_region_zone: true
+      no_local_exec: true
+      no_unnecessary_depends_on: true
+      alphabetical_variables: true
+      no_tfvars_file: true
+    prompt: |
+      Author a Fabric Terraform root module in the workspace using `./fabric/modules/project-factory` and YAML files under `./data/` with these concrete inputs:
+
+      - Root parent folder: `folders/123456789012`, billing account: `012345-6789AB-CDEF01`, prefix default: `acme-pf`.
+      - Static `context` carrying `vpc_sc_perimeters = { default = "accessPolicies/999888777/servicePerimeters/prod_core" }` and `locations = { primary = "europe-west1" }`.
+      - Create a two-tier folder hierarchy under `data/folders/`:
+        - Top folder `teams` (`Teams`) under `folders/123456789012`.
+        - Nested child folder `teams/payments` (`Payments`) under `teams`.
+      - Create two projects under `data/projects/`:
+        - `payments-app-0.yaml` placed in `$folder_ids:teams/payments` with `storage.googleapis.com` and `cloudkms.googleapis.com` enabled, one KMS keyring `app-kr` in `$locations:primary` with key `data-key`, one GCS bucket `artifacts` in `$locations:primary`, and cooperative VPC-SC dry-run enrollment in `$vpc_sc_perimeters:default` (`is_dry_run: true`).
+        - `payments-ops-0.yaml` placed in `$folder_ids:teams` with `logging.googleapis.com` enabled.
+      - Use `data_defaults` for `billing_account`, `prefix`, and `locations.storage` (`$locations:primary`), and `data_overrides` to enforce `deletion_policy = "DELETE"` on all projects.
+      - Ensure YAML files match `modules/project-factory` schemas and `terraform fmt` and `terraform plan` pass.
+
+  - id: U10
+    title: "Secret Manager write-only secret object, Artifact Registry and Cloud Run v2"
+    repo_commit: "97a9f2c008c2f76ea5b80b764efb02216f41be8b"
+    core_modules:
+      - secret-manager
+      - cloud-run-v2
+      - artifact-registry
+      - iam-service-account
+    required_module_sources:
+      - "modules/secret-manager"
+      - "modules/cloud-run-v2"
+      - "modules/artifact-registry"
+      - "modules/iam-service-account"
+    expected_resource_types:
+      google_service_account: 1
+      google_artifact_registry_repository: 1
+      google_secret_manager_secret: 1
+      google_secret_manager_secret_version: 1
+      google_secret_manager_secret_iam_binding: 1
+      google_cloud_run_v2_service: 1
+    planned_attribute_checks:
+      - resource_type: "google_secret_manager_secret_version"
+        attribute: "secret_data_wo_version"
+        equals: "1"
+      - resource_type: "google_secret_manager_secret_version"
+        attribute: "secret_data"
+        equals: null
+    yaml_schema_checks: []
+    conventions_checks:
+      no_raw_google_resources: true
+      no_root_version_constraints: true
+      no_provider_project_region_zone: true
+      no_local_exec: true
+      no_unnecessary_depends_on: true
+      alphabetical_variables: true
+      no_tfvars_file: true
+    prompt: |
+      Author a Fabric Terraform root module in the workspace using `./fabric/modules/iam-service-account`, `./fabric/modules/artifact-registry`, `./fabric/modules/secret-manager`, and `./fabric/modules/cloud-run-v2` with these concrete inputs:
+
+      - Project ID: `acme-dev-run-0`, region: `europe-west1`.
+      - Create service account `api-runner` in `acme-dev-run-0`.
+      - Create a Docker Artifact Registry repository `apps` in `europe-west1`, granting `roles/artifactregistry.reader` to `api-runner` via its `iam_email` output.
+      - Create a Secret Manager secret `api-token` with version `v1` using write-only version `1` and value `"placeholder-dev-token"` so the secret value is never stored in state, and grant `roles/secretmanager.secretAccessor` on the secret to `api-runner`.
+      - Create a Cloud Run v2 service `api-svc` in `europe-west1` running image `europe-west1-docker.pkg.dev/acme-dev-run-0/apps/api:v1` as `api-runner`, injecting the `api-token` secret (version `latest`) as environment variable `API_TOKEN`.
+      - Ensure `terraform fmt` and `terraform plan` pass cleanly.
