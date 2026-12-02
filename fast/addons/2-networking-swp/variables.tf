@@ -94,7 +94,7 @@ variable "certificate_authority" {
       }))
     }))
   })
-  nullable = false
+  default = null
 }
 
 variable "context" {
@@ -219,7 +219,7 @@ variable "tls_inspection_policy" {
         var.certificate_authority != null
       )
     )
-    error_message = "Either specify a CA pool or create one via the certification_authority variable."
+    error_message = "Either specify a CA pool or create one via the certificate_authority variable."
   }
   validation {
     condition = (
