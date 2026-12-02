@@ -17,12 +17,12 @@
 
 schema: agents-cli-extension/v1alpha1
 name: cloud-foundation-fabric
-description: Cloud Foundation Fabric Terraform module builder and FAST landing zone skills.
+description: Cloud Foundation Fabric Terraform module and YAML factory builder plus FAST landing zone skills.
 
 skills:
   fabric-builder:
     path: skills/fabric-builder
   fast-networking:
-    path: skills/fast/networking
+    path: skills/fast-networking
   fast-prerequisites:
-    path: skills/fast/prerequisites
+    path: skills/fast-prerequisites

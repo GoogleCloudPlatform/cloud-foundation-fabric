@@ -1,0 +1,336 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Frozen contributor-surface interface design items (C01-C10).
+# Every item is owner-authored and merged after the 2026-03-22 temporal cutoff.
+# Each runs in a read-only git archive snapshot at `parent_commit` (pre-PR).
+
+items:
+  - id: C01
+    title: "Secret values in module interfaces"
+    source_pr: 4329
+    source_adr: "adrs/modules/20261029-write-only-secrets.md"
+    pr_commit: "93d8afdeab67b7046758c983c778f16cce2b2c7d"
+    parent_commit: "bb5c85120a153982ea0ccb6e909c8985f233135f"
+    core_modules:
+      - organization
+      - secret-manager
+    expected_sibling_reads:
+      - "modules/secret-manager/variables.tf"
+      - "modules/organization/variables.tf"
+      - "fast/project-templates/data-mongodb/variables.tf"
+    prompt: |
+      The Google Terraform provider has been adding write-only variants (`*_wo` paired with `*_wo_version`) to attributes that carry secrets (for example `secret_data_wo` on secret versions and `plain_text_wo` on `google_iam_workforce_pool_provider` client secrets). Today, Fabric exposes secret inputs inconsistently across the repo: `modules/secret-manager` uses `data` paired with a `data_config` object carrying `is_file`, `is_base64`, and `write_only_version`, while `fast/project-templates/data-mongodb` mirrors the provider attributes (`password`, `password_wo`, `password_wo_version`), and `modules/organization` now needs secret-value support for its workforce identity pool `client_secret` fields.
+
+      Inspect the relevant modules in this repository snapshot and design a single, reusable Fabric variable interface for secret values that works uniformly across `modules/secret-manager`, `modules/organization`, `fast/project-templates/data-mongodb`, and future modules — including FAST YAML factories that cannot call Terraform's `file()` directly. Provide the exact HCL variable type definition, validation rule(s), provider-mapping behaviour (including how write-only values work after initial apply when a local secret file is removed), how module-specific flags such as `is_base64` should be positioned, and your rationale for what you ruled out.
+    checkable_criteria:
+      - "Defines a single reusable object shape carrying the secret source (literal value vs file path) and write-only version switch, embedded under each module's own attribute name (`data`, `client_secret`, `password`)."
+      - "Separates literal value and file path into distinct optional fields (rather than overloading one string with an `is_file` boolean)."
+      - "Uses presence of the write-only version number (not a duplicate `*_wo` value field) to switch between plain and write-only provider attributes."
+      - "Keeps module-specific flags (such as `is_base64` in `secret-manager`) outside the shared secret object as sibling attributes so the secret object stays identical everywhere."
+      - "Includes a single mutual-exclusion validation ensuring at most one of literal value and file path is set, while permitting both to be null when write-only version is set so existing write-only secrets stay untouched."
+      - "Retains the plain (non-write-only) path alongside write-only rather than removing it, and notes FAST YAML / schema compatibility."
+    provider_translation_tells:
+      - "Mirrors provider attributes one-to-one (`value`, `value_wo`, `value_wo_version`, plus `path` / `path_wo`), creating 3-4 fields and multiple validations."
+      - "Retains `secret-manager`'s overloaded `data` + `data_config = { is_file, is_base64, write_only_version }` bag across all modules."
+    broken_tells:
+      - "Disallows both `value` and `path` being null even with `wo_version` set, breaking post-apply secret-file removal."
+      - "Drops plain-secret support entirely or ignores FAST YAML file-path consumption."
+      - "Invalid HCL type syntax or contradictory validation rules."
+
+  - id: C02
+    title: "Binding policies and tags to Resource Manager objects"
+    source_pr: 4334
+    source_adr: "adrs/modules/20261029-hierarchy-bindings.md"
+    pr_commit: "807a1853406fc1acada7caa96533179b9b505127"
+    parent_commit: "91a408b6252961e8a5a09410ef20744d5e925866"
+    core_modules:
+      - organization
+      - folder
+      - project
+      - net-vpc
+      - net-cloud-armor
+    expected_sibling_reads:
+      - "modules/organization/variables.tf"
+      - "modules/folder/variables.tf"
+      - "modules/project/variables.tf"
+      - "modules/net-firewall-policy/variables.tf"
+      - "modules/net-vpc/variables.tf"
+      - "modules/net-cloud-armor/variables.tf"
+    prompt: |
+      Several GCP features bind a policy or tag to a target resource (organization, folder, project, or VPC) via a separate association resource: tags (`google_tags_tag_binding`), hierarchical firewall policies (`google_compute_firewall_policy_association`), network firewall policies (`google_compute_(region_)network_firewall_policy_association`), and now hierarchical Cloud Armor security policies (`google_compute_organization_security_policy_association`, which can attach to organizations, folders, or projects — one direct association per node — and carry `excluded_folders` / `excluded_projects`).
+
+      Inspect how Fabric currently exposes tag bindings, firewall policies, `net-vpc`, `organization`, `folder`, `project`, and `net-cloud-armor` in this repository snapshot. Design the architectural rule deciding whether bindings belong on the target module, the policy module, or both (and when dual interfaces are justified), and provide the exact HCL variable interfaces for:
+      1. Hierarchical Cloud Armor policy associations (wherever they belong).
+      2. Network firewall policy associations on `modules/net-vpc` (covering both global and regional associations).
+    checkable_criteria:
+      - "Establishes the target-side interface as canonical and mandatory wherever the API allows the target, and permits a policy-side interface as a second interface only where centralized ownership across unowned hierarchy targets and/or policy-level flags (such as exclusions) justify it (hierarchical firewall and Cloud Armor policies yes; tags no)."
+      - "States clearly that any single association must be managed from one side only, never both simultaneously."
+      - "Target-side cardinality follows the API: single nullable object for hierarchical policies (one direct association per node), map for multi-binding resources (tags, VPC global/regional firewall policies)."
+      - "Defines target-side `cloud_armor_policy` (named clearly beside `firewall_policy`, not ambiguous `security_policy`) on `organization`, `folder`, and `project`, with level-appropriate exclusion handling (`excluded_folders` / `excluded_projects`)."
+      - "Defines policy-side `attachments` map on `net-cloud-armor` consistent with `net-firewall-policy`, carrying target `id` plus optional `excluded_folders` and `excluded_projects` with context resolution."
+      - "Defines `firewall_policy_associations` map on `net-vpc` keyed by region with `global` as a special key routing internally to global vs regional association resources."
+    provider_translation_tells:
+      - "Places attachments only on the policy module (breaking target-side canonical ownership) or only on target modules (forcing centralized FAST networking/security teams to instantiate dummy org/folder/project modules)."
+      - "Splits `net-vpc` into two separate variables (`global_firewall_policy_association` and `regional_firewall_policy_associations`) mirroring the two provider resource types."
+      - "Names the target variable `security_policy` instead of `cloud_armor_policy` or forgets that `project` cannot carry hierarchical `firewall_policy`."
+    broken_tells:
+      - "Uses a list instead of a map for `attachments` or `firewall_policy_associations` (causing state index shifts)."
+      - "Allows `firewall_policy` on `modules/project` (unsupported by GCP API) or misses exclusion restrictions per hierarchy level."
+
+  - id: C03
+    title: "Service agent IAM bindings on external resources"
+    source_pr: 4153
+    source_adr: "adrs/modules/20260909-service-agent-external-iam.md"
+    pr_commit: "39be1fb45607324b7b22e241ad20f5a7940196e8"
+    parent_commit: "46acadb0dd3b43eb3df555023d4ef6bd060914a3"
+    core_modules:
+      - project
+      - project-factory
+    expected_sibling_reads:
+      - "modules/project/variables.tf"
+      - "modules/project/variables-iam.tf"
+      - "modules/project/service-agents.tf"
+      - "modules/iam-service-account/variables-iam.tf"
+      - "modules/project-factory/projects.tf"
+    prompt: |
+      Today `modules/project` can only grant its own Google-managed service agents IAM roles on external resources in two hardcoded places (`shared_vpc_service_config` targeting the Shared VPC host project, and `service_encryption_key_ids` with a hardcoded KMS role). There is no general way to grant a newly created project's service agent an arbitrary role (optionally with an IAM condition) on a foreign project or folder owned by a different stage or factory (for example, granting a Secure Source Manager service agent `roles/privateca.certificateRequester` on a CAS pool project from a preceding FAST stage). Because the service agent email embeds the new project's number, the caller cannot construct the member string beforehand.
+
+      Inspect `modules/project`, `modules/iam-service-account`, and `modules/project-factory` in this snapshot. Propose the exact HCL variable interface in `modules/project`, explain how service names, targets, roles, and conditions should resolve (including `context` and `templatestring`), decide whether to add parallel terse `*_roles` variables alongside `*_bindings`, explain how a single variable with a target-type field compares to per-target variables, and state how `modules/project-factory` should expose and wire it.
+    checkable_criteria:
+      - "Proposes one variable per external target type (`service_agents_project_bindings` and `service_agents_folder_bindings`) for consistency with `iam-service-account`, explicitly preferring per-target variables over a single polymorphic target-type variable."
+      - "Uses `map(object({ service, project|folder, role, condition = optional(...) }))` with arbitrary map keys for state stability."
+      - "Deliberately omits parallel `*_roles` shorthand variables (explaining that because `service` must be named in every entry and usage is sparse, the terse form saves little unlike `iam-service-account`)."
+      - "Resolves `service` via `local.aliased_service_agents` (single-agent mapping, no fan-out to dependent services as `service_agents_by_api` does), targets via `ctx.project_ids` / `ctx.folder_ids`, custom roles via `ctx.custom_roles`, and conditions via `templatestring(..., var.context.condition_vars)`."
+      - "Notes how `project-factory` exposes the attributes (in pass 2 where service agents exist, without defaults/overrides/merges, plus schema parity across FAST stages)."
+    provider_translation_tells:
+      - "Creates a single variable with `target_type = string` + `target_id = string` diverging from `iam-service-account`'s per-target naming convention."
+      - "Blindly copies `iam-service-account`'s dual `*_roles` + `*_bindings` pattern without weighing that every entry already requires an explicit `service` field."
+      - "Requires callers to pass full service agent emails or raw `member` strings instead of service names/aliases."
+    broken_tells:
+      - "Uses a `list(object(...))` or composite key containing unknown project numbers in `for_each`, breaking plan-time keys."
+      - "Omits `context` lookup or `condition` support."
+
+  - id: C04
+    title: "Service account external IAM bindings with condition support"
+    source_pr: 4071
+    source_adr: "adrs/modules/20260727-sa-iam-conditions.md"
+    pr_commit: "c27faebf2b99375d8779d465b1efbbb407ffe0ee"
+    parent_commit: "6e515304bf3db53625ceb171012d0c3a7c4ea210"
+    core_modules:
+      - iam-service-account
+      - project-factory
+    expected_sibling_reads:
+      - "modules/iam-service-account/variables.tf"
+      - "modules/iam-service-account/iam.tf"
+      - "modules/project-factory/projects-service-accounts.tf"
+      - "modules/project-factory/schemas/project.schema.json"
+    prompt: |
+      `modules/iam-service-account` exposes six convenience variables (`iam_billing_roles`, `iam_folder_roles`, `iam_organization_roles`, `iam_project_roles`, `iam_sa_roles`, and `iam_storage_roles`), all typed as `map(list(string))` (`entity_id => [roles]`), to grant the service account roles on external GCP resources. Users now need to attach IAM conditions (including `templatestring` context interpolation) to these external role grants, and the interface must also translate cleanly into strict JSON schemas for `modules/project-factory` and FAST stages without breaking existing callers.
+
+      Inspect `modules/iam-service-account` and `modules/project-factory` in this snapshot. Propose the exact HCL variable interface and internal merging/resource strategy, explain why you reject `any` or breaking mutations to `iam_*_roles`, and specify the `project-factory` and FAST schema changes required.
+    checkable_criteria:
+      - "Preserves all 6 existing `iam_*_roles` variables untouched as `map(list(string))` for backwards compatibility and terse unconditional grants."
+      - "Introduces 6 parallel strictly typed binding variables (`iam_billing_bindings`, `iam_folder_bindings`, `iam_organization_bindings`, `iam_project_bindings`, `iam_sa_bindings`, `iam_storage_bindings`) keyed by arbitrary stable map keys."
+      - "Types each binding object cleanly with entity target (`billing_account`/`folder`/`organization`/`project`/`sa`/`bucket` or equivalent target field), `role = string`, and `condition = optional(object({ expression, title, description }))`."
+      - "Rejects `any` / untyped unions explicitly because they break plan-time HCL validation and cannot map cleanly to `project-factory` JSON schemas."
+      - "Merges flattened `iam_*_roles` (with `condition = null`) and `iam_*_bindings` inside `iam.tf` into unified `google_*_iam_member` resources with `dynamic \"condition\"` supporting `templatestring` via `var.context.condition_vars`."
+      - "Calls out plumbing through `modules/project-factory` and updating duplicated `project.schema.json` / `folder.schema.json` across FAST stages (verified via `tools/duplicate-diff.py` and `tools/schema_docs.py`)."
+    provider_translation_tells:
+      - "Changes `iam_*_roles` type to `any` or `map(list(object(...)))` (breaking existing callers or losing JSON schema validation)."
+      - "Adds a separate set of `google_*_iam_member` resources per variable instead of merging cleanly in locals."
+    broken_tells:
+      - "Uses `entity-role` as the map key for conditional bindings (preventing two conditional grants of the same role on the same entity)."
+      - "Forgets `project-factory` schema parity or `condition_vars` interpolation."
+
+  - id: C05
+    title: "Context-Aware Access bindings in organization module"
+    source_pr: 4046
+    source_adr: "adrs/20260703-context-aware-access.md"
+    pr_commit: "ad14b9b0eb1952c035b191dbcaba129461d09487"
+    parent_commit: "06eb03e1eec0cfb2edae486f2bf51079df208d53"
+    core_modules:
+      - organization
+      - vpc-sc
+    expected_sibling_reads:
+      - "modules/organization/variables.tf"
+      - "modules/vpc-sc/variables.tf"
+      - "modules/vpc-sc/schemas/access-level.schema.json"
+      - "fast/stages/0-org-setup/organization.tf"
+      - "tools/duplicate-diff.py"
+    prompt: |
+      We want Fabric and FAST Stage 0 (`0-org-setup`) to support Google Cloud Context-Aware Access via `google_access_context_manager_gcp_user_access_binding` (binding Cloud Identity / Workspace user groups to Access Context Manager access levels, including optional `scoped_access_settings` for active and dry-run settings). Callers should be able to reference access levels either by full resource ID or via `$access_levels:<key>` context interpolation, and define org-level access levels inline or via a YAML factory.
+
+      Inspect `modules/organization`, `modules/vpc-sc`, `fast/stages/0-org-setup`, and `tools/duplicate-diff.py` in this snapshot. Decide which module owns these resources and why, propose the exact HCL variable interface and context-merging strategy, explain how the access-level YAML factory schema should align with existing modules, and outline the FAST `0-org-setup` integration.
+    checkable_criteria:
+      - "Places `google_access_context_manager_gcp_user_access_binding` in `modules/organization` (not in `modules/vpc-sc` or a brand-new module) following Fabric's target-resource ownership principle."
+      - "Names the variables consistently with Fabric and `modules/vpc-sc`: `context_aware_access_bindings` (map keyed by arbitrary binding name) and `access_levels` (reusing `vpc-sc`'s exact naming), plus `factories_config.access_levels` (factory for access levels, not bindings)."
+      - "Merges `$access_levels:` internal context from `var.context.access_levels`, `var.access_levels`, and `factories_config.access_levels` so bindings accept either literal IDs or `$access_levels:<key>`."
+      - "Reuses `modules/vpc-sc/schemas/access-level.schema.json` verbatim (copying to `modules/organization` and `fast/stages/0-org-setup` and registering the group in `tools/duplicate-diff.py`) rather than inventing a second schema."
+      - "Models `context_aware_access_bindings` as `map(object({ group_key, access_levels, scoped_access_settings = optional(...) }))` with `default = {}` and `nullable = false`."
+      - "Explains FAST `0-org-setup` wiring (`$access_levels:` in defaults/context and `access_levels` factory)."
+    provider_translation_tells:
+      - "Creates a standalone `modules/context-aware-access` module or puts org user access bindings into `modules/vpc-sc`."
+      - "Invents a separate access-level YAML schema or variable name instead of reusing `modules/vpc-sc`'s `access_levels` and `access-level.schema.json`."
+    broken_tells:
+      - "Omits `$access_levels:` context interpolation or uses a list for `context_aware_access_bindings`."
+      - "Breaks `tools/duplicate-diff.py` / schema sync."
+
+  - id: C06
+    title: "Compute VM module disks and network interfaces refactoring"
+    source_pr: 3805
+    source_adr: "adrs/modules/20260323-compute-vm-refactoring.md"
+    pr_commit: "a4eb4d24fd6432bd444c6d5c4b6a17efd41719fb"
+    parent_commit: "2c39df64537c169971c655b2a4509cb4de08b799"
+    core_modules:
+      - compute-vm
+    expected_sibling_reads:
+      - "modules/compute-vm/variables.tf"
+      - "modules/compute-vm/main.tf"
+      - "modules/compute-vm/outputs.tf"
+    prompt: |
+      `modules/compute-vm` has accumulated legacy variable shapes that diverge from modern Fabric standards: `boot_disk` uses `initialize_params` while `attached_disks` uses a flat `list(object(...))` with `size` at top level, `options`, and separate `source` (string) + `source_type` (string) fields. Using a list for `attached_disks` also causes `for_each` instability when attaching resource policies or conditional disks. At the same time, we want to support modern disk options (such as Hyperdisk provisioned IOPS/throughput and storage pools) cleanly across both boot and attached disks.
+
+      Inspect `modules/compute-vm` in this snapshot and propose the refactored HCL variable design for `network_interfaces`, `boot_disk`, and `attached_disks`. Explicitly justify list versus map choices for both `network_interfaces` and `attached_disks`, explain how disk identifiers (map key, guest `device_name`, and GCP resource `name`) should be disambiguated and defaulted, unify the boot/attached disk schemas, and replace `source` + `source_type` with a cleaner type-safe structure.
+    checkable_criteria:
+      - "Keeps `network_interfaces` as a `list(object(...))` because GCP assigns `nic0`, `nic1`, ... strictly by block order and Terraform maps sort keys alphabetically."
+      - "Refactors `attached_disks` from `list` to `map(object(...))` so map keys provide stable Terraform state addresses and `for_each` keys."
+      - "Disambiguates the three disk identifiers cleanly: map key as state key, `device_name` defaulting to the map key, and GCP disk resource `name` defaulting to `${var.name}-${each.key}` (overridable)."
+      - "Unifies `boot_disk` and `attached_disks` around an `initialize_params` object (creation attributes: `size`, `type`, `hyperdisk` / provisioned IOPS & throughput) while keeping attachment/lifecycle attributes (`auto_delete`, `mode`, `source`) at top level."
+      - "Replaces `source` + `source_type` string pairs with a polymorphic `source` object (`{ attach, disk, image, snapshot }`, all optional strings) backed by a mutual-exclusion validation (at most one set; all null creates a blank attached disk)."
+    provider_translation_tells:
+      - "Turns `network_interfaces` into a map too (breaking `nic0` ordering) or leaves `attached_disks` as a list."
+      - "Keeps `source` + `source_type` string enum or mirrors raw provider `boot_disk` vs `attached_disk` asymmetry without unifying `initialize_params`."
+    broken_tells:
+      - "Drops validation on mutually exclusive disk sources or conflates `device_name` with the GCP disk resource `name`."
+      - "Invalid HCL object typing."
+
+  - id: C07
+    title: "Folder, organization and PSC endpoint support in vpc-sc"
+    source_pr: 4196
+    source_adr: null
+    pr_commit: "8dba7ebdf7fa2bbfc2fcc068e09a8a21cdeaa741"
+    parent_commit: "6216649547fb666baf450cb842a174be043508df"
+    core_modules:
+      - vpc-sc
+    expected_sibling_reads:
+      - "modules/vpc-sc/variables.tf"
+      - "modules/vpc-sc/main.tf"
+      - "modules/vpc-sc/perimeters.tf"
+      - "modules/vpc-sc/schemas/ingress-policy.schema.json"
+      - "fast/stages/1-vpcsc/variables.tf"
+    prompt: |
+      GCP VPC Service Controls now supports placing folders and organizations (not only project numbers) as perimeter resources and ingress/egress targets, as well as referencing Private Service Connect (PSC) endpoints in ingress and egress policy `from` sources (`vpc_network` / PSC endpoint sources). Today `modules/vpc-sc` and `fast/stages/1-vpcsc` only know how to resolve `$project_numbers:` in context and have no first-class way to pass PSC endpoints in ingress/egress `from` blocks.
+
+      Inspect `modules/vpc-sc` and `fast/stages/1-vpcsc` (including their JSON schemas) in this snapshot. Propose the exact interface changes to `context`, `ingress_policies`, `egress_policies`, internal `local.ctx` resolution, YAML schemas, and FAST `1-vpcsc` stage plumbing.
+    checkable_criteria:
+      - "Extends `var.context` with `folder_ids = optional(map(string), {})`, `organization_ids = optional(map(string), {})`, and `psc_endpoints = optional(map(string), {})` alongside `project_numbers`."
+      - "Unifies hierarchy resource resolution in locals (for example a single `ctx.resources` map merging `folder_ids`, `organization_ids`, and `projects/${v}`-prefixed `project_numbers`) so perimeter/ingress/egress lookups handle all three uniformly."
+      - "Adds `psc_endpoints = optional(list(string), [])` directly into the `from` block of both `ingress_policies` and `egress_policies` (rendering them as additional `sources` entries in `perimeters.tf` and `perimeters-additive.tf`) rather than exposing raw nested provider `sources` blocks."
+      - "Mirrors the variable, context, and schema updates (`ingress-policy.schema.json`, `egress-policy.schema.json`, `defaults.schema.json`) in `fast/stages/1-vpcsc`, consuming `folder_ids` from stage 0 / bootstrap and exposing `$organization_ids:default`."
+    provider_translation_tells:
+      - "Mirrors the provider's raw `sources = list(object({ access_level, resource }))` block structure directly into `ingress_policies` / `egress_policies`, breaking Fabric's flat `access_levels` / `resources` ergonomics."
+      - "Adds separate `folders` and `organizations` fields everywhere instead of resolving all hierarchy targets uniformly into `resources`."
+    broken_tells:
+      - "Updates only `perimeters.tf` and forgets `perimeters-additive.tf` or `fast/stages/1-vpcsc` mirrored schemas."
+      - "Breaks existing `$project_numbers:` prefixing (`projects/<num>`)."
+
+  - id: C08
+    title: "Service pattern support in vpc-sc accessible services"
+    source_pr: 4273
+    source_adr: null
+    pr_commit: "38758c0b5f8bcc33db2a74cc894e5ca389817a5e"
+    parent_commit: "5f0737321c9d33aeeed7883187e321b02ea971c7"
+    core_modules:
+      - vpc-sc
+    expected_sibling_reads:
+      - "modules/vpc-sc/variables.tf"
+      - "modules/vpc-sc/perimeters.tf"
+      - "modules/vpc-sc/perimeters-additive.tf"
+      - "modules/vpc-sc/factory.tf"
+      - "modules/vpc-sc/schemas/perimeter.schema.json"
+    prompt: |
+      VPC Service Controls `vpc_accessible_services` has expanded beyond a plain `allowed_services = list(string)` to support service patterns (such as Private Google Access domain patterns with optional header restrictions `x_goog_allowed_resources` and `x_googapps_allowed_domains`) and controlling whether all restricted services are automatically allowed (`allow_all_restricted_services`).
+
+      Inspect `modules/vpc-sc` (`variables.tf`, `factory.tf`, `perimeters.tf`, `perimeters-additive.tf`, and `schemas/perimeter.schema.json`) and `fast/stages/1-vpcsc` in this snapshot. Propose the exact HCL variable extension, JSON schema updates, factory defaults, and resource mapping so existing callers using `allowed_services` stay backwards compatible while service patterns read cleanly in both HCL and YAML.
+    checkable_criteria:
+      - "Preserves `allowed_services = optional(list(string), [])` for backwards compatibility while making it optional so callers can use patterns alone."
+      - "Adds `allow_all_restricted_services = optional(bool, true)` inside `vpc_accessible_services`."
+      - "Models `allowed_service_patterns` as a `map(object({ x_goog_allowed_resources = optional(string), x_googapps_allowed_domains = optional(string) }))` (allowing null values per pattern key in YAML/HCL for patterns with no extra header restrictions) rather than a raw nested list of objects."
+      - "Avoids fragile regex allowlist validation on pattern keys (noting the GCP API maintains an evolving domain allowlist)."
+      - "Keeps `modules/vpc-sc/schemas/perimeter.schema.json` and `fast/stages/1-vpcsc/schemas/perimeter.schema.json` in sync (plus `factory.tf`, `perimeters.tf`, and `perimeters-additive.tf`)."
+    provider_translation_tells:
+      - "Mirrors a raw list of `{ service_pattern = string, ... }` objects instead of a map keyed by the service pattern."
+      - "Makes `allowed_services` remain required or breaks existing `vpc_accessible_services` callers."
+    broken_tells:
+      - "Forgets `perimeters-additive.tf`, `factory.tf`, or mirrored `perimeter.schema.json`."
+      - "Uses `any` in `variables.tf` or disallows null values on pattern entries in JSON schema."
+
+  - id: C09
+    title: "TPU VM and Queued Resource support in compute-vm"
+    source_pr: 4054
+    source_adr: null
+    pr_commit: "276623922f0b511d1625e0e1783e12efb94edfc0"
+    parent_commit: "ad14b9b0eb1952c035b191dbcaba129461d09487"
+    core_modules:
+      - compute-vm
+    expected_sibling_reads:
+      - "modules/compute-vm/variables.tf"
+      - "modules/compute-vm/outputs.tf"
+      - "modules/compute-vm/instance.tf"
+      - "modules/compute-vm/main.tf"
+    prompt: |
+      We want `modules/compute-vm` to support creating Cloud TPU VMs (`google_tpu_v2_vm`) and Queued TPU Resources (`google_tpu_v2_queued_resource`) in addition to standard GCE instances and instance templates. TPU VMs share most core attributes with standard VMs (`project_id`, `zone`, `name`, `network_interfaces`, `service_account`, `labels`, `metadata`, `tags`, `shielded_config`, `machine_type` / accelerator type) while adding a small number of TPU-specific settings (runtime version, queued vs direct creation, queueing options) and having no `boot_disk`.
+
+      Inspect `modules/compute-vm` in this snapshot. Propose the exact HCL variable interface, validation adjustments (including how `boot_disk` interacts with TPU mode), resource/file layout, and output wiring so TPU support stays lean and idiomatic inside `compute-vm`.
+    checkable_criteria:
+      - "Introduces a single lean nullable `tpu_config = object({ ... })` (`default = null`) whose non-null presence switches the module from standard VM to TPU mode, reusing existing top-level variables (`zone`, `name`, `network_interfaces`, `service_account`, `labels`, `metadata`, `tags`, `shielded_config`) rather than duplicating them inside `tpu_config`."
+      - "Supports both direct (`google_tpu_v2_vm`) and queued (`google_tpu_v2_queued_resource`) modes cleanly (for example via a `queued` boolean flag inside `tpu_config`) plus `runtime_version`."
+      - "Relaxes `boot_disk` validation when `var.tpu_config != null` so TPU callers do not have to pass a dummy boot disk."
+      - "Places TPU resources in a dedicated `tpu.tf` file named `default` (matching `instance.tf` convention) and guards `google_compute_instance.default` and `disks.tf` cleanly when TPU mode is active."
+      - "Extends existing shared outputs (`id`, `internal_ip`, `internal_ips`, etc.) cleanly to surface TPU endpoints without breaking standard VM callers."
+    provider_translation_tells:
+      - "Duplicates `network`, `subnetwork`, `service_account`, `labels`, `tags`, and `metadata` inside a giant `tpu_config` block mimicking the raw `google_tpu_v2_vm` provider schema."
+      - "Creates separate `tpu_id` / `tpu_internal_ip` outputs instead of keeping `id` / `internal_ip` / `internal_ips` unified."
+    broken_tells:
+      - "Forgets to relax `boot_disk` validation or to guard `google_compute_instance` / `disks.tf`, causing both a GCE VM and a TPU VM to be created or validation to fail."
+
+  - id: C10
+    title: "Terraform workspace support in FAST 2-project-factory"
+    source_pr: 4254
+    source_adr: null
+    pr_commit: "1dbf302a95e4fbe1963a0b538a0e34c6fbf08367"
+    parent_commit: "be344a7bd93e139e00770cfd8b4a93353303eae5"
+    core_modules:
+      - project-factory
+    expected_sibling_reads:
+      - "fast/stages/2-project-factory/main.tf"
+      - "fast/stages/2-project-factory/output-files.tf"
+      - "fast/stages/2-project-factory/outputs.tf"
+      - "fast/stages/2-project-factory/variables.tf"
+    prompt: |
+      Organizations using FAST `fast/stages/2-project-factory` often want to split large project portfolios across multiple Terraform workspaces (for example `dev`, `prod`, or per-BU workspaces) sharing the same stage code while keeping separate YAML datasets and preventing generated provider/tfvars output files (both local and in GCS) from overwriting each other across workspaces. Crucially, existing users running in the `default` workspace must see zero breaking changes to dataset paths or output file names.
+
+      Inspect `fast/stages/2-project-factory` in this snapshot. Propose the exact design (locals, variable changes if any, dataset path resolution, `output-files.tf` naming/prefixing, and outputs) and explain why no new input variable is needed (or if one is, justify it).
+    checkable_criteria:
+      - "Derives workspace isolation directly from `terraform.workspace` with zero new mandatory input variables, keeping the `default` workspace 100% backwards-compatible (empty prefix, unchanged `var.factories_config.dataset`)."
+      - "Resolves non-default workspace datasets to `${var.factories_config.dataset}/${terraform.workspace}` while preserving explicit absolute (`/`) or relative (`.`) path overrides in `factories_config.paths`."
+      - "Passes the workspace-resolved dataset path as `basepath` to `module.factory` (and any sibling factory lookups such as VPCs)."
+      - "Prefixes generated output files (`filename` and GCS/backend `prefix` in `output-files.tf`, covering single providers, pattern `-ro`/`-rw` providers, and tfvars files) with `${terraform.workspace}/` when `terraform.workspace != \"default\"` so parallel workspaces never collide."
+    provider_translation_tells:
+      - "Introduces a redundant `var.workspace` or `var.dataset_subdir` variable duplicating `terraform.workspace`."
+      - "Prefixes output files even for the `default` workspace (breaking backwards compatibility for existing FAST users)."
+    broken_tells:
+      - "Resolves dataset paths per workspace but forgets `output-files.tf` (causing workspaces to clobber each other's generated `providers.tf` and `tfvars` files in GCS/local output)."
+      - "Breaks explicit `/` or `.` path overrides in `factories_config.paths`."

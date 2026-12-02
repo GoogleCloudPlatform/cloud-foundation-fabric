@@ -1061,6 +1061,10 @@ values:
   : condition: []
     project: $project_ids:dev-spoke-0
     role: roles/compute.networkUser
+  ? module.project-factory.module.service-accounts["dev-ta-app0-be/app-0-fe"].google_project_iam_member.project_roles["$project_ids:dev-ta-app0-be-roles/cloudtrace.agent"]
+  : condition: []
+    project: test-pf-dev-ta-app0-be
+    role: roles/cloudtrace.agent
   ? module.project-factory.module.service-accounts["dev-ta-app0-be/app-0-fe"].google_project_iam_member.project_roles["$project_ids:dev-ta-app0-be-roles/logging.logWriter"]
   : condition: []
     project: test-pf-dev-ta-app0-be
@@ -1172,7 +1176,7 @@ counts:
   google_project_iam_audit_config: 1
   google_project_iam_binding: 7
   google_project_iam_custom_role: 1
-  google_project_iam_member: 25
+  google_project_iam_member: 26
   google_project_service: 14
   google_project_service_identity: 5
   google_pubsub_subscription: 1
@@ -1191,7 +1195,7 @@ counts:
   google_tags_tag_value: 2
   google_tags_tag_value_iam_binding: 1
   modules: 42
-  resources: 137
+  resources: 138
   terraform_data: 2
 
 outputs: {}
