@@ -25,6 +25,7 @@ Ready
   - [Results across models](#results-across-models)
   - [Design lessons from ablations](#design-lessons-from-ablations)
   - [Next steps for Wave 2](#next-steps-for-wave-2)
+  - [Skill change backlog](#skill-change-backlog)
 
 ## Context
 
@@ -40,7 +41,7 @@ We set 3 goals for this revamp:
 
 - rationalize existing and new Fabric skills into a clean hierarchy with consistent flat-install naming and clear boundaries at current `master`
 - replace ad-hoc skill editing and manual spot checks with a repeatable authoring workflow and quality gate backed by an evaluation bundle, so every future skill addition or revision is measured deterministically and qualitatively before merge
-- publish a sanitized version of that evaluation suite in the repository as a Wave 2 follow-up (task definitions, deterministic offline verifiers and rubric grading, excluding contributor session traces) so maintainers can test skills mechanically across agents and frozen snapshots
+- publish the sanitized evaluation harness and frozen suite directly in the repository under [`tools/skill-eval/`](../tools/skill-eval/README.md) (task definitions, deterministic offline verifiers and rubric grading, excluding contributor session traces) so maintainers can test skills mechanically across agents and frozen snapshots
 
 ## Decision
 
@@ -142,12 +143,12 @@ Previously, skill authoring followed an ad-hoc process of editing prose by intui
 1. Mine recurring principles and real failure modes from `CONTRIBUTING.md`, `adrs/`, `FACTORIES.md`, golden-path modules (`project`, `compute-vm`, `net-vpc`, `project-factory`, `net-vpc-factory` and `vpc-sc`), maintainer review threads and recorded sessions.
 2. Draft lean, rationale-first `SKILL.md` routers with role-separated reference files (`design/`, `conventions/` and `workflow/`) and Step 0 / Step 1 boundary checks at the top.
 3. Put every change through the evaluation gate across bare (`none`), baseline (`master`) and candidate skill trees using a compact local coding model for fast slice iteration and a stronger model for milestone validation, keeping decoding settings fixed and inspecting per-criterion hits alongside headline buckets.
-4. Publish the sanitized evaluation bundle and a revamped, model-agnostic `tools/skill-turn-harness/` in a Wave 2 pull request once Wave 1 stabilizes, excluding all raw contributor session traces and internal references.
+4. Maintain the sanitized evaluation harness, deterministic verifiers and frozen suite in-repo under [`tools/skill-eval/`](../tools/skill-eval/README.md) (alongside the Antigravity-SDK interactive playbook runner in `tools/skill-turn-harness/`), excluding raw contributor session traces, so every proposed skill change can be tested as an evaluation hypothesis rather than debated as static prose.
 
 ## Rollout plan
 
-1. Wave 1 (this branch) lands this ADR, refreshes `FACTORIES.md`, migrates existing skills into flat `skills/<name>/` directories with audience prefixes (`fabric-`, `fast-`, `cff-`), publishes the curated cloner set via `.agents/skills/` and `.claude/skills` symlinks, adds `cff-contributing`, `cff-pr-review` and `cff-issue-triage`, extends `fabric-builder` with YAML factory guidance and `scripts/fabric.py` validation, replaces `GEMINI.md` with a lean `AGENTS.md`, reconciles `CONTRIBUTING.md`, `skills/README.md`, `agents-cli-extension.yaml` and playbook `link_paths`, and adds repo-wide skill contract tests in `tests/skills/test_skills.py`.
-2. Wave 2 (follow-up pull request) publishes the sanitized evaluation suite in-repo and ports the runner, deterministic verifiers and A/B skill grading flow into `tools/skill-turn-harness/`.
+1. Wave 1 (this branch) lands this ADR, refreshes `FACTORIES.md`, migrates existing skills into flat `skills/<name>/` directories with audience prefixes (`fabric-`, `fast-`, `cff-`), publishes the curated cloner set via `.agents/skills/` and `.claude/skills` symlinks, adds `cff-contributing`, `cff-pr-review` and `cff-issue-triage`, extends `fabric-builder` with YAML factory guidance and `scripts/fabric.py` validation, replaces `GEMINI.md` with a lean `AGENTS.md`, reconciles `CONTRIBUTING.md`, `skills/README.md`, `agents-cli-extension.yaml` and playbook `link_paths`, adds repo-wide skill contract tests in `tests/skills/test_skills.py`, and publishes the offline evaluation runner and frozen 36-item suite under `tools/skill-eval/`.
+2. Wave 2 (follow-up pull requests) closes the residual `P03` and `C05` evaluation gaps, works through the candidate refinements in the skill change backlog below, and expands deep FAST stage guidance.
 
 ## Consequences
 
@@ -156,13 +157,13 @@ This architecture produces 4 operational effects:
 - flat-install portability and zero-setup clone discovery: every skill installs into a flat `.agents/skills/` or `~/.agents/skills/` directory with zero name collisions or manual remapping, and cloning the repository automatically exposes the curated consumer and contributor skills through `.agents/skills/` and `.claude/skills` while keeping incubating and maintainer-only skills opt-in
 - one source of design truth with a safe fallback: `cff-contributing`, `cff-pr-review` and `cff-issue-triage` share one canonical set of `design/`, `conventions/` and `workflow/` guides, while root `AGENTS.md` keeps core guardrails and direct file links visible even when skills are inactive
 - low migration friction: existing `agents-cli` users keep `fabric-builder`, `fast-networking` and `fast-prerequisites` under the same installed names because only internal repository paths in `agents-cli-extension.yaml` changed, while contributors referencing `skills/contributing`, `skills/maintenance/release-process` or `GEMINI.md` move to the new paths (documented with an `upgrade-note`)
-- repeatable skill evolution: pairing the mining-to-evaluation workflow with the upcoming public evaluation suite gives maintainers a mechanical way to evolve deep FAST skills and test new models against frozen snapshots
+- repeatable skill evolution: pairing the mining-to-evaluation workflow with the in-repo evaluation suite under [`tools/skill-eval/`](../tools/skill-eval/README.md) gives maintainers a mechanical way to test skill changes, evolve deep FAST skills and evaluate new models against frozen snapshots
 
 ## Validation
 
 ### Suite and measurement protocol
 
-We validated Wave 1 mechanically against a frozen 34-item post-cutoff evaluation suite. Every contributor and pull-request review task comes from Fabric pull requests merged after 22 March 2026 and is pinned to its pre-PR parent commit through `git archive`:
+We validated Wave 1 mechanically against the frozen post-cutoff evaluation suite published in [`tools/skill-eval/suite/`](../tools/skill-eval/suite/README.md) (34 items for the initial matrix below, expanded to 36 items in suite v1.1 with `P09` and `P10` covering FAST `Stage-Implemented (Module)` factory/schema parity on `#4107` and `#4293`). Every contributor and pull-request review task comes from Fabric pull requests merged after 22 March 2026 and is pinned to its pre-PR parent commit through `git archive`:
 
 | Slice | Items | Count | Sandbox surface | Grading |
 | --- | --- | --- | --- | --- |
@@ -214,4 +215,12 @@ Three focused items remain for Wave 2 once this branch merges:
 
 - close the residual `P03` PR-review gaps still missed on both tiers (`location = null` in `lower(v.location)`, nullable map-entry values in OpenTofu `validation` blocks, `local.ctx.locations` interpolation and `google_project_iam_member.service_agents` in `depends_on`)
 - raise Contributor Design alignment (`C01` to `C10`), starting with target-side ownership on `C05` (`modules/organization` and `modules/vpc-sc`) and the remaining `Provider/AdHoc` near-misses
-- expand deep FAST stage guidance and publish the sanitized evaluation suite alongside the revamped `tools/skill-turn-harness/`
+- expand deep FAST stage guidance (`0-org-setup`, `1-vpcsc`, `2-networking` and `2-security` internals) and evaluate the candidate refinements in the skill change backlog below
+
+### Skill change backlog
+
+Candidate prose and rule refinements from PR review are tracked here as evaluation hypotheses rather than applied blindly, so every edit is verified against the suite for real signal and no regression on smaller models:
+
+- `skills/cff-contributing/design/interfaces.md` (`storage_class` snippet): add `nullable = false` (or show the null-guarded validation form) so agents copying the ENUM validation example do not emit a `contains([...], null)` error when a caller passes `null`
+- `skills/cff-contributing/design/modules.md` (`local-exec` rule): test removing the `geap-gemini-enterprise` temporary-workaround exception (currently backed only by a `Proposed` ADR) so the contributor guide enforces a strict ban on `local-exec` instead of handing agents a corner-case escape hatch
+- `skills/cff-contributing/design/modules.md` (aggregation-module exception): test adding a single-clause rationale explaining why `project-factory` and `net-vpc-factory` are the only aggregation modules (bulk YAML building blocks reused across FAST stages and consumer repositories), checking that it strengthens boundary reasoning without hurting compact models
