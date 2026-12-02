@@ -1,4 +1,4 @@
-# Copyright 2024 Google LLC
+# Copyright 2026 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -284,6 +284,16 @@ resource "google_project_iam_member" "agents" {
   project  = google_project.project.project_id
   role     = each.value.role
   member   = each.value.iam_email
+  depends_on = [
+    google_project_service.project_service,
+    google_project_service_identity.jit_si
+  ]
+}
+
+resource "google_project_iam_member" "agentgateway_network_viewer" {
+  project = google_project.project.project_id
+  role    = "roles/compute.networkViewer"
+  member  = "serviceAccount:service-${google_project.project.number}@gcp-sa-agentgateway.iam.gserviceaccount.com"
   depends_on = [
     google_project_service.project_service,
     google_project_service_identity.jit_si
