@@ -2120,7 +2120,7 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-z0-9_/-]+$)"
+            "pattern": "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-z0-9_/-]+$|\\$service_agents:[a-z0-9_-]+$|\\$iam_principalsets:service_accounts/all$)"
           }
         }
       }
@@ -2137,7 +2137,7 @@
               "type": "array",
               "items": {
                 "type": "string",
-                "pattern": "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-z0-9_/-]+$)"
+                "pattern": "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-z0-9_/-]+$|\\$service_agents:[a-z0-9_-]+$|\\$iam_principalsets:service_accounts/all$)"
               }
             },
             "role": {
@@ -2177,7 +2177,7 @@
           "properties": {
             "member": {
               "type": "string",
-              "pattern": "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-z0-9_/-]+$)"
+              "pattern": "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-z0-9_/-]+$|\\$service_agents:[a-z0-9_-]+$|\\$iam_principalsets:service_accounts/all$)"
             },
             "role": {
               "type": "string",
@@ -2210,7 +2210,7 @@
       "type": "object",
       "additionalProperties": false,
       "patternProperties": {
-        "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-z0-9_/-]+$)": {
+        "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-z0-9_/-]+$|\\$service_agents:[a-z0-9_-]+$|\\$iam_principalsets:service_accounts/all$)": {
           "type": "array",
           "items": {
             "type": "string",
@@ -2223,7 +2223,7 @@
       "type": "object",
       "additionalProperties": false,
       "patternProperties": {
-        "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-z0-9_/-]+$)": {
+        "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-z0-9_/-]+$|\\$service_agents:[a-z0-9_-]+$|\\$iam_principalsets:service_accounts/all$)": {
           "type": "object",
           "additionalProperties": false,
           "required": [

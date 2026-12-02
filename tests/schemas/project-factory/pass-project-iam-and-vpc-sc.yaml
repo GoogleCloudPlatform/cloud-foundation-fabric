@@ -19,6 +19,8 @@ iam:
     - $iam_principals:my-group
     - $iam_principals:service_accounts/my-project/automation/rw
     - $iam_principals:service_accounts/_self_/app-0
+    - $service_agents:compute
+    - $iam_principalsets:service_accounts/all
 iam_by_principals:
   $iam_principals:service_accounts/my-project/automation/rw:
     - roles/editor
