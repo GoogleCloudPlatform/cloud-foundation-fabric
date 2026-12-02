@@ -17,6 +17,7 @@ name: standard
 region: $locations:primary
 auto_instance_config:
   instance_type: e2-standard-2
+  # explicit null tests defensive runtime handling of unvalidated YAML
   scheduling_config: null
   nics:
     - network: $networks:hub

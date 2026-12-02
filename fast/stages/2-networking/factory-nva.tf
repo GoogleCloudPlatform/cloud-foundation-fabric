@@ -221,12 +221,12 @@ locals {
       encryption = try(
         local.nva_configs[inst.nva_key].auto_instance_config.encryption, null
       )
-      scheduling_config = coalesce(
+      scheduling_config = merge(
+        {},
         try(
           local.nva_configs[inst.nva_key].auto_instance_config.scheduling_config,
           null
-        ),
-        {}
+        )
       )
       shielded_config = try(
         local.nva_configs[inst.nva_key].auto_instance_config.shielded_config,
