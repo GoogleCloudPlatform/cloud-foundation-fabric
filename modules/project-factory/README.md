@@ -860,6 +860,11 @@ service_accounts:
     iam_project_roles:
       $project_ids:dev-spoke-0:
         - roles/compute.networkUser
+      # roles on this project can also be set here, and are merged with
+      # iam_self_roles
+      $project_ids:dev-ta-app0-be:
+        - roles/cloudtrace.agent
+        - roles/logging.logWriter
     iam_self_roles:
       - roles/logging.logWriter
       - roles/monitoring.metricWriter
