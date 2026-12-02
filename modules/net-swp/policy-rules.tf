@@ -43,10 +43,12 @@ locals {
   }
   policy_rules = merge(var.policy_rules, {
     for k, v in local._policy_rules : k => {
-      priority            = v.priority
-      allow               = lookup(v, "allow", true)
-      description         = lookup(v, "description", null)
-      enabled             = lookup(v, "enabled", lookup(v, "enable", true))
+      priority    = v.priority
+      allow       = lookup(v, "allow", true)
+      description = lookup(v, "description", null)
+      enabled = coalesce(
+        lookup(v, "enabled", null), lookup(v, "enable", null), true
+      )
       application_matcher = lookup(v, "application_matcher", null)
       session_matcher     = lookup(v, "session_matcher", null)
       tls_inspect         = lookup(v, "tls_inspect", null)
