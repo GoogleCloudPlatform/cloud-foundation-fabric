@@ -11,7 +11,7 @@ Ready
 
 - [Context](#context)
 - [Decision](#decision)
-  - [Four audience buckets and flat install naming](#four-audience-buckets-and-flat-install-naming)
+  - [Flat layout with prefix-encoded grouping](#flat-layout-with-prefix-encoded-grouping)
   - [Auto-discovery publication via `.agents/skills/` and `.claude/skills`](#auto-discovery-publication-via-agentsskills-and-claudeskills)
   - [Consumer skills in Wave 1](#consumer-skills-in-wave-1)
   - [Repository skills for contributors](#repository-skills-for-contributors)
@@ -44,66 +44,61 @@ We set 3 goals for this revamp:
 
 ## Decision
 
-### Four audience buckets and flat install naming
+### Flat layout with prefix-encoded grouping
 
-We reorganize `skills/` into 4 top-level buckets grouped by audience, moving every existing and new skill into this layout immediately:
+We reorganize `skills/` into a single flat directory of skills whose directory names and `SKILL.md` frontmatter `name:` fields encode their audience prefix (`fabric-`, `fast-`, or `cff-`), moving every existing and new skill into this layout immediately:
 
 ```text
 skills/
-├── fabric/                              # user-facing Fabric consumer skills (self-contained)
-│   ├── fabric-builder/                  # module composition and YAML factory authoring/validation
-│   └── fabric-importer/                 # moved from skills/fabric-importer/
-├── fast/                                # user-facing FAST skills (self-contained)
-│   ├── fast-networking/                 # renamed from skills/fast/networking/
-│   └── fast-prerequisites/              # renamed from skills/fast/prerequisites/
-├── contributor/                         # repo-facing contributor skills (in-checkout)
-│   └── cff-contributing/                # replaces skills/contributing/
-└── maintainer/                          # repo-facing maintainer skills (in-checkout, replaces maintenance/)
-    ├── cff-issue-triage/                # new: maintainer issue triage with handoff into cff-contributing
-    ├── cff-pr-review/                   # new: maintainer pull-request review
-    └── cff-release/                     # moved/renamed from skills/maintenance/release-process/
+├── fabric-builder/                      # consumer: module composition and YAML factory authoring/validation
+├── fabric-importer/                     # consumer (incubating): live GCP resource import
+├── fast-networking/                     # consumer: renamed from skills/fast/networking/
+├── fast-prerequisites/                  # consumer: renamed from skills/fast/prerequisites/
+├── cff-contributing/                    # repo contributor: replaces skills/contributing/
+├── cff-issue-triage/                    # repo maintainer: issue triage with handoff into cff-contributing
+├── cff-pr-review/                       # repo maintainer: pull-request review
+└── cff-release/                         # repo maintainer: moved/renamed from skills/maintenance/release-process/
 ```
 
-Every skill's leaf directory name must match the `name:` field in its `SKILL.md` frontmatter and carry its audience prefix (`fabric-`, `fast-` or `cff-`). That rule allows any harness to symlink or install any skill straight into a flat `.agents/skills/<name>` or `~/.agents/skills/<name>` directory without path remapping or name collisions with other repositories. Using `fabric-` and `fast-` for consumer skills and `cff-` for repository skills keeps both groups visually distinct in `<available_skills>`. `fabric-builder` keeps its existing name so current `agents-cli` users face no breaking change, while its frontmatter description now names both module composition and YAML factory datasets.
+Every skill directory name must match the `name:` field in its `SKILL.md` frontmatter and carry its audience prefix (`fabric-`, `fast-`, or `cff-`). That rule allows any harness or user to copy or symlink any skill or prefix group (`cp -r skills/fabric-* ~/.agents/skills/`, `cp -r skills/cff-* ~/.agents/skills/`) straight into a flat `.agents/skills/<name>` or `~/.agents/skills/<name>` directory without path remapping or name collisions with other repositories. Using `fabric-` and `fast-` for consumer skills and `cff-` for repository skills keeps both groups visually distinct in `<available_skills>`. `fabric-builder` keeps its existing name so current `agents-cli` users face no breaking change, while its frontmatter description now names both module composition and YAML factory datasets.
 
 ### Auto-discovery publication via `.agents/skills/` and `.claude/skills`
 
-Canonical skill sources remain visible and audience-grouped under `skills/`, rather than moving into a hidden dot-directory. To give anyone cloning Fabric zero-setup skill auto-discovery across standard coding agents, we track `.agents/skills/` as a curated publication layer containing per-skill relative symlinks (`../../skills/<bucket>/<name>`) and alias `.claude/skills` to `../.agents/skills` for Claude Code:
+Canonical skill sources remain visible under `skills/`, rather than moving into a hidden dot-directory. To give anyone cloning Fabric zero-setup skill auto-discovery across standard coding agents, we track `.agents/skills/` as a curated publication layer containing per-skill relative symlinks (`../../skills/<name>`) and alias `.claude/skills` to `../.agents/skills` for Claude Code:
 
 ```text
 .agents/skills/
-├── cff-contributing -> ../../skills/contributor/cff-contributing
-├── fabric-builder -> ../../skills/fabric/fabric-builder
-├── fast-networking -> ../../skills/fast/fast-networking
-└── fast-prerequisites -> ../../skills/fast/fast-prerequisites
+├── cff-contributing -> ../../skills/cff-contributing
+├── fabric-builder -> ../../skills/fabric-builder
+├── fast-networking -> ../../skills/fast-networking
+└── fast-prerequisites -> ../../skills/fast-prerequisites
 
 .claude/skills -> ../.agents/skills
 ```
 
-Publishing per-skill symlinks rather than exposing the full `skills/` tree solves 3 constraints at once:
+Publishing per-skill symlinks rather than exposing the full `skills/` tree solves 2 constraints at once:
 
-- flat 1-level discovery without sacrificing audience buckets: most harnesses scan `.agents/skills/*/SKILL.md` at depth 1, while canonical sources keep their `skills/{fabric,fast,contributor,maintainer}/` organization and preserve depth-3 relative links cleanly across `skills/`, `.agents/skills/` and `.claude/skills/`
-- graduation gate for incubating skills: beta skills such as `fabric-importer` live under `skills/fabric/` without being auto-discovered by cloners until ready, matching `agents-cli-extension.yaml`
-- separation of contributor and maintainer surfaces: cloners (both fork-and-own FAST/Fabric consumers and contributors) auto-discover the stable consumer skills plus `cff-contributing`, while maintainer-only skills (`cff-issue-triage`, `cff-pr-review` and `cff-release`) stay opt-in; `.gitignore` allowlists only the published symlinks under `.agents/skills/` and `.claude/skills` so personal local `.agents/` or `.claude/` files and maintainer symlinks remain untracked
+- graduation gate for incubating skills: beta skills such as `fabric-importer` live under `skills/` without being auto-discovered by cloners until ready, matching `agents-cli-extension.yaml`
+- separation of contributor and maintainer surfaces: cloners (both fork-and-own FAST/Fabric consumers and contributors) auto-discover the stable consumer skills plus `cff-contributing`, while maintainer-only skills (`cff-issue-triage`, `cff-pr-review`, and `cff-release`) stay opt-in; `.gitignore` allowlists only the published symlinks under `.agents/skills/` and `.claude/skills` so personal local `.agents/` or `.claude/` files and maintainer symlinks remain untracked
 
-Note on single-skill installs and relative links: consumer skills under `skills/fabric/` and `skills/fast/` have zero links outside their own directory and can be installed standalone anywhere (`~/.agents/skills/` or another repository). Repo-facing contributor and maintainer skills (`cff-contributing`, `cff-pr-review` and `cff-issue-triage`) link to repository files (`adrs/`, `CURSED_KNOWLEDGE.md`, `default-versions.*`, `FACTORIES.md`, `tools/`) and cross-link via repo root (`../../../skills/...`) at depth 3, so they should always be installed by symlinking inside a Fabric checkout (`.agents/skills/<name> -> ../../skills/<bucket>/<name>`, already tracked for `cff-contributing` and gitignored for opt-in maintainer skills) rather than copied standalone; each of those 3 `SKILL.md` files also ends with a short path-resolution fallback telling agents to strip leading `../` segments and resolve from the Fabric repository root if a link ever fails under a global install.
+Cross-skill and repository links under a flat layout: consumer skills (`fabric-*` and `fast-*`) have zero links outside their own directory and resolve any bundled scripts relative to `<skill-dir>`, so they work standalone anywhere. Repo-facing contributor and maintainer skills (`cff-contributing`, `cff-pr-review`, and `cff-issue-triage`) cross-link using flat sibling paths (`../cff-contributing/...`, `../cff-pr-review/SKILL.md`, `../../cff-issue-triage/SKILL.md`), which resolve identically in `skills/`, via `.agents/skills/` and `.claude/skills/`, and when copied together (`cp -r skills/cff-* ~/.agents/skills/`) into any system skills folder.
 
-We considered flattening `skills/` directly to `skills/<name>/` because the `fabric-`, `fast-` and `cff-` prefixes already encode audience and flat sibling links (`../cff-contributing/SKILL.md`) would simplify cross-skill references. Keeping the 4 audience buckets is preferable as long as `.agents/skills/` acts as a curated symlink layer over visible `skills/` sources: `skills/<bucket>/<name>/` sits at depth 3 from the repository root, matching `.agents/skills/<name>/` and `.claude/skills/<name>/`, so every repo-root relative link (`../../../adrs/...`, `../../../../FACTORIES.md`, `../../../tools/...`) resolves identically both physically and lexically across all three paths while staying clickable on GitHub and verified by `tools/check_links.py`. Flattening `skills/` to depth 2 would introduce a 1-level lexical mismatch whenever a harness loads a skill through `.agents/skills/<name>/SKILL.md` (turning `../../FACTORIES.md` into `.agents/FACTORIES.md`), which could only be avoided by dropping relative Markdown links to repository files or moving canonical sources into `.agents/skills/` and giving up the visible tree and opt-in publication boundary.
+For references to repository files outside `skills/` (`adrs/`, `CURSED_KNOWLEDGE.md`, `default-versions.*`, `FACTORIES.md`, `modules/*`, `tools/*`), we keep relative Markdown links from `skills/<name>/` (`../../...` in `SKILL.md` and `../../../...` in subguides) so links remain clickable on GitHub and verified by `tools/check_links.py`, while putting the exact repo-root path in backticks as the link text (for example, ``[`default-versions.tf`](../../default-versions.tf)`` and ``[`adrs/20251013-context-locals.md`](../../../adrs/20251013-context-locals.md)``). We considered nesting skills inside 4 audience buckets (`skills/{fabric,fast,contributor,maintainer}/<name>/`) so canonical sources sat at depth 3 matching `.agents/skills/<name>/`, but extra directory nesting complicated plain-copy installation into system folders and broke cross-skill links whenever `cff-*` skills were copied into a flat directory. Putting the literal repo-root path in backticks inside the link text plus a short path-resolution fallback note at the end of each `cff-*` `SKILL.md` gives both frontier and local models unambiguous paths whether loaded from `skills/`, `.agents/skills/`, or a system skills folder, without giving up GitHub clickability or `tools/check_links.py` coverage.
 
 ### Consumer skills in Wave 1
 
-Consumer skills under `skills/fabric/` and `skills/fast/` stay self-contained and never reference repository-only files such as `CONTRIBUTING.md` or `AGENTS.md`, because users install them into external repositories through `agents-cli`.
+Consumer skills (`fabric-*` and `fast-*`) stay self-contained and never reference repository-only files such as `CONTRIBUTING.md` or `AGENTS.md`, because users install them into external repositories through `agents-cli` or plain copy.
 
-We keep module composition and YAML factories together inside `skills/fabric/fabric-builder/` (`SKILL.md`, `references/conventions.md`, `references/factories.md` and `scripts/fabric.py`). Users routinely mix HCL root modules and YAML factory datasets in the same workspace, so keeping both in one lean skill ensures that an agent loading factory guidance also sees root-module conventions. We extended `scripts/fabric.py` so agents can look up `FACTORIES.md` entries on demand (`factories [target]`), fetch module or FAST stage schemas (`fetch schemas [--stage] [--ref] [--out]`) and validate YAML modelines against JSON schemas (`validate`) without ingesting a static catalog table. Both reference files stay short and orthogonal so agents load only the file that applies.
+We keep module composition and YAML factories together inside `skills/fabric-builder/` (`SKILL.md`, `references/conventions.md`, `references/factories.md`, and `scripts/fabric.py`). Users routinely mix HCL root modules and YAML factory datasets in the same workspace, so keeping both in one lean skill ensures that an agent loading factory guidance also sees root-module conventions. We extended `scripts/fabric.py` so agents can look up `FACTORIES.md` entries on demand (`factories [target]`), fetch module or FAST stage schemas (`fetch schemas [--stage] [--ref] [--out]`), and validate YAML modelines against JSON schemas (`validate`) without ingesting a static catalog table. Both reference files stay short and orthogonal so agents load only the file that applies.
 
-We moved `fabric/fabric-importer`, `fast/fast-networking` and `fast/fast-prerequisites` into the new hierarchy in Wave 1 while keeping their contents unchanged, because interactive FAST skills follow a separate track.
+We moved `fabric-importer`, `fast-networking`, and `fast-prerequisites` into the flat `skills/` layout in Wave 1 while keeping their core workflows unchanged (updating `fast-networking` script invocations to `<skill-dir>/scripts/validate_dataset.py` so plain-copy installs work cleanly), because interactive FAST skills follow a separate track.
 
 ### Repository skills for contributors
 
-In Fabric, modules and factories are tightly coupled (21 modules under `modules/` declare `variable "factories_config"` as of `master` `2fd071954`). Splitting contributor rules into separate module and factory skills risks an agent editing a module and missing schema synchronization or `duplicate-diff.py` copies. We therefore use `skills/contributor/cff-contributing/` as one lean, design-first router whose subdirectories separate architecture, HCL craft and pull-request mechanics:
+In Fabric, modules and factories are tightly coupled (21 modules under `modules/` declare `variable "factories_config"` as of `master` `2fd071954`). Splitting contributor rules into separate module and factory skills risks an agent editing a module and missing schema synchronization or `duplicate-diff.py` copies. We therefore use `skills/cff-contributing/` as one lean, design-first router whose subdirectories separate architecture, HCL craft, and pull-request mechanics:
 
 ```text
-skills/contributor/cff-contributing/
+skills/cff-contributing/
 ├── SKILL.md                             # lean router: Step 0 fit check, Fabric Zen, verification habit, routing table
 ├── design/                              # architectural and interface design
 │   ├── interfaces.md                    # caller-facing ergonomics, compact optional(), canonical IAM/context/secrets
@@ -117,11 +112,11 @@ skills/contributor/cff-contributing/
     └── pr-lifecycle.md                  # branches, lint.sh, tfdoc, schema_docs, duplicate-diff, versions.py, PR body
 ```
 
-Wave 1 scopes `design/fast.md` to cross-cutting module-to-FAST boundaries (where factories belong, `duplicate-diff.py` schema copies into FAST stages and `tftest.yaml` coverage), so deep FAST stage architecture (`0-org-setup`, `1-vpcsc`, `2-networking` and `2-security` internals) stays deferred to Wave 2. We will add that depth either by expanding `design/fast.md` or by introducing a dedicated `skills/contributor/cff-fast/` skill.
+Wave 1 scopes `design/fast.md` to cross-cutting module-to-FAST boundaries (where factories belong, `duplicate-diff.py` schema copies into FAST stages, and `tftest.yaml` coverage), so deep FAST stage architecture (`0-org-setup`, `1-vpcsc`, `2-networking`, and `2-security` internals) stays deferred to Wave 2. We will add that depth either by expanding `design/fast.md` or by introducing a dedicated `skills/cff-fast/` skill.
 
 ### Repository skills for maintainers
 
-We added 2 standalone maintainer skills under `skills/maintainer/` alongside the moved `cff-release` skill. Both run inside a `cloud-foundation-fabric` checkout and point directly to `../../../skills/contributor/cff-contributing/` for all canonical design, HCL and testing rules so there is one source of truth (working both from `skills/maintainer/` and when symlinked locally into `.agents/skills/`).
+We added 2 standalone maintainer skills (`skills/cff-pr-review/` and `skills/cff-issue-triage/`) alongside the moved `skills/cff-release/` skill. Both run inside a `cloud-foundation-fabric` checkout and point directly to `../cff-contributing/` for all canonical design, HCL, and testing rules so there is one source of truth (working identically from `skills/`, when symlinked locally into `.agents/skills/`, and when copied together into a system skills folder).
 
 `cff-pr-review` starts from an existing pull request or branch diff. It enforces Step 1 architectural triage (rejecting thin single-resource wrappers, companion project IAM inside service modules, `project-factory` two-pass DAG breaks and unrelated cross-module churn), routes selectively to 1 to 2 diff-triggered guides and sweeps every modified block for nesting, explicit-`null` and empty-`dynamic` defects. All GitHub write commands stay behind explicit maintainer approval.
 
@@ -136,9 +131,9 @@ To keep every agent harness aligned with the new skill tree, we reconciled the r
 - renamed `GEMINI.md` to `AGENTS.md` and dropped the symlink so `AGENTS.md` is the single real repository instruction file across `agy`, `pi` and standard coding agents
 - trimmed `AGENTS.md` to a concise 1 to 2 page compass carrying the repository map, core architectural principles, mechanical gotchas (`tfdoc`, alphabetical variables, `lint.sh` and `pytest`) and direct links to the `cff-*` skills, so agents without skill auto-loading still get core guardrails immediately
 - aligned `CONTRIBUTING.md` with the same design principles so human readers keep the full handbook while agents rely on the concise skill files
-- updated `agents-cli-extension.yaml`, `skills/README.md` and `tools/skill-turn-harness/` playbook `link_paths` to point to `skills/fabric/*` and `skills/fast/*` (keeping `fabric-importer` excluded from `agents-cli-extension.yaml` and `.agents/skills/` for now)
+- updated `agents-cli-extension.yaml`, `skills/README.md` and `tools/skill-turn-harness/` playbook `link_paths` to point to `skills/fabric-*` and `skills/fast-*` (keeping `fabric-importer` excluded from `agents-cli-extension.yaml` and `.agents/skills/` for now)
 - narrowed `.gitignore` to track only the curated symlinks under `.agents/skills/` and the `.claude/skills` alias while keeping personal local `.agents/` and `.claude/` entries untracked
-- relocated `test_agents_cli_extension_manifest_is_valid` from `skills/fast/fast-networking/tests/test_validate_dataset.py` into `tests/skills/test_skills.py`, which validates `agents-cli-extension.yaml`, the flat-install naming rule across every directory under `skills/*/*/` and the `.agents/skills/` and `.claude/skills` publication symlinks
+- relocated `test_agents_cli_extension_manifest_is_valid` from `skills/fast-networking/tests/test_validate_dataset.py` into `tests/skills/test_skills.py`, which validates `agents-cli-extension.yaml`, the flat-install naming and prefix rules across every directory under `skills/*/`, and the `.agents/skills/` and `.claude/skills` publication symlinks
 
 ### Repeatable skill authoring and evaluation gate
 
@@ -151,7 +146,7 @@ Previously, skill authoring followed an ad-hoc process of editing prose by intui
 
 ## Rollout plan
 
-1. Wave 1 (this branch) lands this ADR, refreshes `FACTORIES.md`, migrates existing skills into `skills/{fabric,fast,contributor,maintainer}/` with flat-safe names, publishes the curated cloner set via `.agents/skills/` and `.claude/skills` symlinks, adds `cff-contributing`, `cff-pr-review` and `cff-issue-triage`, extends `fabric-builder` with YAML factory guidance and `scripts/fabric.py` validation, replaces `GEMINI.md` with a lean `AGENTS.md`, reconciles `CONTRIBUTING.md`, `skills/README.md`, `agents-cli-extension.yaml` and playbook `link_paths`, and adds repo-wide skill contract tests in `tests/skills/test_skills.py`.
+1. Wave 1 (this branch) lands this ADR, refreshes `FACTORIES.md`, migrates existing skills into flat `skills/<name>/` directories with audience prefixes (`fabric-`, `fast-`, `cff-`), publishes the curated cloner set via `.agents/skills/` and `.claude/skills` symlinks, adds `cff-contributing`, `cff-pr-review` and `cff-issue-triage`, extends `fabric-builder` with YAML factory guidance and `scripts/fabric.py` validation, replaces `GEMINI.md` with a lean `AGENTS.md`, reconciles `CONTRIBUTING.md`, `skills/README.md`, `agents-cli-extension.yaml` and playbook `link_paths`, and adds repo-wide skill contract tests in `tests/skills/test_skills.py`.
 2. Wave 2 (follow-up pull request) publishes the sanitized evaluation suite in-repo and ports the runner, deterministic verifiers and A/B skill grading flow into `tools/skill-turn-harness/`.
 
 ## Consequences
@@ -196,7 +191,7 @@ We measured Bare, pre-revamp `master` and Wave 1 across 2 model tiers (a compact
 | `Qwen3.8-Flash-Next` | `master` | `1 / 7 / 2` (`57.7%`) | `3 / 5 / 0` (`63.5%`) | `9/10` / `9/10` | `5/6` / `5/6` | `1` | `18/34` | `24.6t · 15.1k` |
 | `Qwen3.8-Flash-Next` | Wave 1 | `3 / 5 / 2` (`68.9%`) | `7 / 1 / 0` (`80.9%`) | `10/10` / `10/10` | `6/6` / `6/6` | `0` | `26/34` | `24.6t · 14.5k` |
 
-We also verified a final tightening pass on `skills/maintainer/cff-pr-review/SKILL.md` (leaving every other skill file unchanged) on the `pr_review` slice across both tiers. On `Qwen3.8-Flash-Next`, PR review held `7 / 1 / 0` (0 broken) while lifting per-criterion accuracy from 80.9% to 85.0% (`34/40`) and cutting average PR-review turns from `23.4t` to `20.1t`. On `Qwen3.8-27B`, PR review held `4/8` `+` and recovered Step 1 single-resource-wrapper rejection on `P02` (`4/4` in 10 turns).
+We also verified a final tightening pass on `skills/cff-pr-review/SKILL.md` (leaving every other skill file unchanged) on the `pr_review` slice across both tiers. On `Qwen3.8-Flash-Next`, PR review held `7 / 1 / 0` (0 broken) while lifting per-criterion accuracy from 80.9% to 85.0% (`34/40`) and cutting average PR-review turns from `23.4t` to `20.1t`. On `Qwen3.8-27B`, PR review held `4/8` `+` and recovered Step 1 single-resource-wrapper rejection on `P02` (`4/4` in 10 turns).
 
 Four broad shifts explain the `14 -> 18/34` (`Qwen3.8-27B`) and `18 -> 26/34` (`Qwen3.8-Flash-Next`) lift over `master`:
 

@@ -6,7 +6,7 @@ Cloud Foundation Fabric is a monorepo of composable Terraform/OpenTofu modules (
 
 - `modules/` — Composable GCP modules, including in-module YAML factories (`factories_config`) and pure aggregation factories (`project-factory`, `net-vpc-factory`).
 - `fast/` — Sequential landing-zone stages (`0-org-setup`, `1-vpcsc`, `2-networking`, `2-project-factory`, `2-security`, `3-secops-dev`), addons, and `project-templates/` reference designs.
-- `skills/` — Audience-scoped agent skills (`fabric/`, `fast/`, `contributor/`, `maintainer/`). See [skills/README.md](skills/README.md).
+- `skills/` - Prefix-grouped agent skills (`fabric-*`, `fast-*`, `cff-*`). See [skills/README.md](skills/README.md).
 - `tests/` — Plan-based `pytest` + `tftest` suites (`tests/examples/`, `tests/modules/`, `tests/fast/`, `tests/schemas/`, `tests/skills/`).
 - `tools/` — Linting, documentation (`tfdoc.py`), schema docs (`schema_docs.py`), version sync (`versions.py`), duplicate-file sync (`duplicate-diff.py`), and inventory generation (`generate_plan_summary.py`).
 - `adrs/` — Architecture Decision Records (ignore `Rejected`; treat `Draft`/`Proposed` as directional; on conflict, current golden-path code wins).
@@ -17,14 +17,14 @@ Cloud Foundation Fabric is a monorepo of composable Terraform/OpenTofu modules (
 
 ## Skills and Canonical Guides
 
-Cloning this repository automatically exposes `cff-contributing` and the published consumer skills via `.agents/skills/` (and `.claude/skills/` for Claude Code). Maintainer skills (`cff-pr-review`, `cff-issue-triage`, `cff-release`) stay opt-in (install by symlinking into `.agents/skills/` inside the checkout, which `.gitignore` keeps untracked). If your harness does not auto-load skills, read the relevant plain-Markdown file directly before designing, coding, reviewing, or triaging:
+Cloning this repository automatically exposes `cff-contributing` and the published consumer skills via `.agents/skills/` (and `.claude/skills/` for Claude Code). Maintainer skills (`cff-pr-review`, `cff-issue-triage`, `cff-release`) stay opt-in (symlink into `.agents/skills/` inside the checkout, which `.gitignore` keeps untracked, or copy `skills/cff-*` into a user-level skills folder). If your harness does not auto-load skills, read the relevant plain-Markdown file directly before designing, coding, reviewing, or triaging:
 
 | Task | Entry guide | Canonical references |
 | :--- | :--- | :--- |
-| Implement a feature, module, factory, test, or PR | [cff-contributing](skills/contributor/cff-contributing/SKILL.md) | [design/modules.md](skills/contributor/cff-contributing/design/modules.md), [design/interfaces.md](skills/contributor/cff-contributing/design/interfaces.md), [design/factories.md](skills/contributor/cff-contributing/design/factories.md), [design/fast.md](skills/contributor/cff-contributing/design/fast.md), [conventions/hcl.md](skills/contributor/cff-contributing/conventions/hcl.md), [workflow/testing.md](skills/contributor/cff-contributing/workflow/testing.md), [workflow/pr-lifecycle.md](skills/contributor/cff-contributing/workflow/pr-lifecycle.md) |
-| Review a PR or local branch diff | [cff-pr-review](skills/maintainer/cff-pr-review/SKILL.md) | Delegates design, HCL, and testing criteria to `cff-contributing` above |
-| Triage GitHub issues or sweep the backlog | [cff-issue-triage](skills/maintainer/cff-issue-triage/SKILL.md) | Delegates fit and design criteria to `cff-contributing`; hands off at Design Sign-off |
-| Cut a new Fabric release | [cff-release](skills/maintainer/cff-release/SKILL.md) | Release tagging, changelog generation, and version updates |
+| Implement a feature, module, factory, test, or PR | [cff-contributing](skills/cff-contributing/SKILL.md) | [design/modules.md](skills/cff-contributing/design/modules.md), [design/interfaces.md](skills/cff-contributing/design/interfaces.md), [design/factories.md](skills/cff-contributing/design/factories.md), [design/fast.md](skills/cff-contributing/design/fast.md), [conventions/hcl.md](skills/cff-contributing/conventions/hcl.md), [workflow/testing.md](skills/cff-contributing/workflow/testing.md), [workflow/pr-lifecycle.md](skills/cff-contributing/workflow/pr-lifecycle.md) |
+| Review a PR or local branch diff | [cff-pr-review](skills/cff-pr-review/SKILL.md) | Delegates design, HCL, and testing criteria to `cff-contributing` above |
+| Triage GitHub issues or sweep the backlog | [cff-issue-triage](skills/cff-issue-triage/SKILL.md) | Delegates fit and design criteria to `cff-contributing`; hands off at Design Sign-off |
+| Cut a new Fabric release | [cff-release](skills/cff-release/SKILL.md) | Release tagging, changelog generation, and version updates |
 
 ## Architectural Compass
 
@@ -40,7 +40,7 @@ Cloning this repository automatically exposes `cff-contributing` and the publish
 - **Alphabetical order (`[SV]` error):** Keep `variables*.tf` and `outputs*.tf` in strict alphabetical order; `check_documentation.py` fails otherwise.
 - **Generated docs and schemas:** Keep `<!-- BEGIN TFDOC -->` sections in sync via `python3 tools/tfdoc.py --replace <dir>` rather than editing them by hand. Whenever a `.schema.json` changes, regenerate `.schema.md` (`python3 tools/schema_docs.py`), sync copies (`python3 tools/duplicate-diff.py`), and keep [FACTORIES.md](FACTORIES.md) aligned.
 - **Formatting and hygiene:** Keep HCL lines within 79 characters; format Terraform with `terraform fmt -recursive`, Python with `yapf -i` (`.style.yapf`), and YAML with `yamllint -c .yamllint --no-warnings`; include the Apache 2.0 header checked by `tools/check_boilerplate.py`.
-- **OpenTofu and permadiff traps:** Avoid `provider::` functions (breaks OpenTofu), guard nullable collections, use `!= null` (not `== true`) on dynamic blocks, remember `try(var.x.y, {})` returns `null` (not `{}`) when `var.x.y` is explicitly `null`, and use `== null` instead of `try()` on partially-known `for_each` maps. See [conventions/hcl.md](skills/contributor/cff-contributing/conventions/hcl.md) for details and [workflow/testing.md](skills/contributor/cff-contributing/workflow/testing.md) for the `terraform_data` local-dump debugging pattern.
+- **OpenTofu and permadiff traps:** Avoid `provider::` functions (breaks OpenTofu), guard nullable collections, use `!= null` (not `== true`) on dynamic blocks, remember `try(var.x.y, {})` returns `null` (not `{}`) when `var.x.y` is explicitly `null`, and use `== null` instead of `try()` on partially-known `for_each` maps. See [conventions/hcl.md](skills/cff-contributing/conventions/hcl.md) for details and [workflow/testing.md](skills/cff-contributing/workflow/testing.md) for the `terraform_data` local-dump debugging pattern.
 - **PR conventions:** Use capitalized imperative PR titles (no Conventional Commits prefixes), leave `CHANGELOG.md` to release automation, scrub all real project IDs/numbers/emails, and include `**Breaking Changes**` + an `upgrade-note` block for breaking changes.
 
 ### Common Commands

@@ -21,8 +21,8 @@ description: Cloud Foundation Fabric Terraform module and YAML factory builder p
 
 skills:
   fabric-builder:
-    path: skills/fabric/fabric-builder
+    path: skills/fabric-builder
   fast-networking:
-    path: skills/fast/fast-networking
+    path: skills/fast-networking
   fast-prerequisites:
-    path: skills/fast/fast-prerequisites
+    path: skills/fast-prerequisites
