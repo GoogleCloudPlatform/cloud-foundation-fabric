@@ -387,6 +387,14 @@ values:
     member: user:user1@example.com
     project: foo-test-0
     role: roles/viewer
+  module.project-factory.module.projects-iam["test-0"].google_project_iam_member.bindings["test_self_project"]:
+    condition:
+    - description: null
+      expression: resource.name.startsWith('projects/_/buckets/foo-test-0-')
+      title: Test self project
+    member: user:user1@example.com
+    project: foo-test-0
+    role: roles/storage.objectViewer
   ? module.project-factory.module.projects-iam["test-0"].google_tags_tag_value_iam_binding.default["context/project-factory:roles/resourcemanager.tagUser"]
   : condition: []
     members:
@@ -686,7 +694,7 @@ counts:
   google_logging_project_bucket_config: 1
   google_org_policy_policy: 4
   google_project: 4
-  google_project_iam_member: 9
+  google_project_iam_member: 10
   google_project_service: 12
   google_project_service_identity: 3
   google_pubsub_topic: 1
@@ -702,7 +710,7 @@ counts:
   google_tags_tag_value: 1
   google_tags_tag_value_iam_binding: 1
   modules: 29
-  resources: 70
+  resources: 71
   terraform_data: 2
 
 outputs:
