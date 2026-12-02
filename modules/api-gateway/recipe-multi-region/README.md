@@ -43,5 +43,5 @@ module "test" {
     number = 1234567890
   }
 }
-# tftest modules=8 resources=47
+# tftest modules=8 resources=50
 ```

@@ -56,22 +56,41 @@ ALIASES = {
 IGNORED_AGENTS = []
 
 # SKIP_IAM_AGENTS defines the GLOBAL/STATIC skip list.
-# These service agents are known to be created lazily by GCP and will ALWAYS
-# fail on API enablement if Fabric tries to grant default roles automatically.
-# Running this script marks them with `skip_iam: true` in `service-agents.yaml`.
+# Running this script marks these agents with `skip_iam: true` in
+# `service-agents.yaml`.
+#
+# Live probe audit (2026-12-02, #4453) against fresh projects:
+# - None of the agents below are created by API enablement alone (even after
+#   waiting 60s).
+# - All of them CAN be provisioned by calling generateServiceIdentity on their
+#   API, including bq-@bigquery-encryption and ns-authz, but are kept skipped
+#   for the specific reasons noted per group so we can periodically reverify.
 SKIP_IAM_AGENTS = [
-    'service-PROJECT_NUMBER@gcp-sa-apigateway-mgmt.iam.gserviceaccount.com',
-    'service-PROJECT_NUMBER@gcp-sa-apigateway.iam.gserviceaccount.com',
+    # bigquery.googleapis.com: generateServiceIdentity creates all four agents
+    # (plus bq-@bigquery-encryption), but async fan-out lags ~5-15s and flaked
+    # on live upgrade apply (prod-bigqueryomni and connectedsheets failed with
+    # 400 "does not exist" past Terraform's single IAM retry). CMEK is already
+    # covered by data.google_bigquery_default_service_account.bq_sa.
     'service-PROJECT_NUMBER@gcp-sa-bigqueryspark.iam.gserviceaccount.com',
     'service-PROJECT_NUMBER@gcp-sa-bigquerytardis.iam.gserviceaccount.com',
     'service-PROJECT_NUMBER@gcp-sa-connectedsheets.iam.gserviceaccount.com',
-    'service-PROJECT_NUMBER@gcp-sa-firebase.iam.gserviceaccount.com',
+    'service-PROJECT_NUMBER@gcp-sa-prod-bigqueryomni.iam.gserviceaccount.com',
+    # krmapihosting.googleapis.com: generateServiceIdentity returns
+    # gcp-sa-yakima and provisions both agents asynchronously, but
+    # gcp-sa-krmapihosting reproducibly fails solo cold apply (400 "does not
+    # exist", materializing ~15-20s after generateServiceIdentity).
     'service-PROJECT_NUMBER@gcp-sa-krmapihosting-dataplane.iam.gserviceaccount.com',
     'service-PROJECT_NUMBER@gcp-sa-krmapihosting.iam.gserviceaccount.com',
+    # logging.googleapis.com: generateServiceIdentity creates gcp-sa-logging,
+    # but direct probing failed at 5s and succeeded at 20s (borderline against
+    # Terraform's single IAM retry on a core API enabled across FAST). CMEK is
+    # already covered by data.google_logging_project_settings.logging_sa.
     'service-PROJECT_NUMBER@gcp-sa-logging.iam.gserviceaccount.com',
-    'service-PROJECT_NUMBER@gcp-sa-prod-bigqueryomni.iam.gserviceaccount.com',
-    'service-PROJECT_NUMBER@gcp-sa-scc-notification.iam.gserviceaccount.com',
-    'service-PROJECT_NUMBER@gcp-sa-securitycenter.iam.gserviceaccount.com',
+    # networksecurity.googleapis.com: API already has primary agent
+    # networksecurity and generateServiceIdentity now provisions ns-authz
+    # cleanly (verified in solo and upgrade probes); kept skipped for now to
+    # avoid broad FAST 0-org-setup / 2-networking churn while no module needs
+    # its default role pre-granted.
     'service-PROJECT_NUMBER@gcp-sa-ns-authz.iam.gserviceaccount.com',
 ]
 
@@ -82,13 +101,15 @@ AGENT_NAME_OVERRIDE = {
     'PROJECT_NUMBER@cloudbuild.gserviceaccount.com': 'cloudbuild-sa',
 }
 
+# APIs with no documented primary agent in upstream docs where API enablement
+# alone does not create their service agents, but a single
+# generateServiceIdentity call reliably provisions all of them cleanly.
 PRIMARY_OVERRIDE = {
-    'storage-transfer-service': True,
-    # networkservices.googleapis.com has no documented primary agent, and API
-    # enablement alone creates none of its agents. A single
-    # generateServiceIdentity call on the API creates all of them (dep,
-    # agentgateway, networkactions, securewebproxy), so force one to primary.
+    'apigateway': True,
     'dep': True,
+    'firebase': True,
+    'securitycenter': True,
+    'storage-transfer-service': True,
 }
 
 
