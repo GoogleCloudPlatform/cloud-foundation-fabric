@@ -54,18 +54,18 @@ automation:
 
 iam:
   roles/viewer:
-    - automation/rw
+    - $iam_principals:service_accounts/dev-build-ssm-0/automation/rw
   # the instance, the repositories and their IAM
   roles/securesourcemanager.admin:
-    - automation/rw
+    - $iam_principals:service_accounts/dev-build-ssm-0/automation/rw
   # the repository-level service accounts and their IAM
   roles/iam.serviceAccountAdmin:
-    - automation/rw
+    - $iam_principals:service_accounts/dev-build-ssm-0/automation/rw
   roles/resourcemanager.projectIamAdmin:
-    - automation/rw
+    - $iam_principals:service_accounts/dev-build-ssm-0/automation/rw
   # the load balancer pair
   roles/compute.loadBalancerAdmin:
-    - automation/rw
+    - $iam_principals:service_accounts/dev-build-ssm-0/automation/rw
 
 org_policies:
   # the repository-level service accounts live here and the builds they

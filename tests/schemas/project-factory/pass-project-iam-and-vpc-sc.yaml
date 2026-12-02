@@ -1,0 +1,38 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# tftest schema=modules/project-factory/schemas/project.schema.json
+iam:
+  roles/viewer:
+    - user:tester@example.com
+    - $iam_principals:my-group
+    - $iam_principals:service_accounts/my-project/automation/rw
+    - $iam_principals:service_accounts/_self_/app-0
+iam_by_principals:
+  $iam_principals:service_accounts/my-project/automation/rw:
+    - roles/editor
+shared_vpc_service_config:
+  host_project: $project_ids:host-0
+  service_agent_iam:
+    roles/compute.networkUser:
+      - $service_agents:compute
+  service_agent_subnet_iam:
+    europe-west1/subnet-0:
+      - $service_agents:compute
+  network_subnet_users:
+    europe-west1/subnet-0:
+      - $iam_principals:my-group
+vpc_sc:
+  perimeter_name: default
+  is_dry_run: true
