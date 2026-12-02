@@ -203,6 +203,8 @@
   <br>*additional properties: false*
   - **cidr_ranges_sets**: *object*
     <br>*additional properties: array*
+  - **condition_vars**: *object*
+    <br>*additional properties: object*
   - **custom_roles**: *object*
     <br>*additional properties: string*
   - **email_addresses**: *object*
