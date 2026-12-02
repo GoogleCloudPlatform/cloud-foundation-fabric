@@ -533,15 +533,15 @@
   role: roles/apigateway_management.serviceAgent
   is_primary: false
   aliases: []
-  skip_iam: true
+  skip_iam: false
 - name: apigateway
   display_name: Cloud API Gateway Service Account
   api: apigateway.googleapis.com
   identity: service-${project_number}@gcp-sa-apigateway.${universe_domain}iam.gserviceaccount.com
   role: roles/apigateway.serviceAgent
-  is_primary: false
+  is_primary: true
   aliases: []
-  skip_iam: true
+  skip_iam: false
 - name: cloudasset
   display_name: Cloud Asset Service Agent
   api: cloudasset.googleapis.com
@@ -815,15 +815,15 @@
   role: roles/securitycenter.notificationServiceAgent
   is_primary: false
   aliases: []
-  skip_iam: true
+  skip_iam: false
 - name: securitycenter
   display_name: Cloud Security Command Center Service Account
   api: securitycenter.googleapis.com
   identity: service-${project_number}@gcp-sa-securitycenter.${universe_domain}iam.gserviceaccount.com
   role: roles/securitycenter.serviceAgent
-  is_primary: false
+  is_primary: true
   aliases: []
-  skip_iam: true
+  skip_iam: false
 - name: security-center-api
   display_name: Cloud Security Command Center Service Agent
   api: securitycenter.googleapis.com
@@ -1302,9 +1302,9 @@
   api: firebase.googleapis.com
   identity: service-${project_number}@gcp-sa-firebase.${universe_domain}iam.gserviceaccount.com
   role: roles/firebase.managementServiceAgent
-  is_primary: false
+  is_primary: true
   aliases: []
-  skip_iam: true
+  skip_iam: false
 - name: firebasedatabase
   display_name: Firebase Realtime Database Service Agent
   api: firebasedatabase.googleapis.com
