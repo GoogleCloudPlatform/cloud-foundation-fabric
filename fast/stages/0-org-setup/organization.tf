@@ -118,7 +118,7 @@ module "organization" {
 
 module "organization-iam" {
   source          = "../../../modules/organization"
-  count           = local.organization.id != null ? 1 : 0
+  count           = local.organization_id != null ? 1 : 0
   organization_id = module.organization[0].id
   asset_feeds     = lookup(local.organization, "asset_feeds", {})
   context = merge(local.ctx, {

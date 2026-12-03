@@ -9,6 +9,7 @@
   - [First apply cycle](#first-apply-cycle)
     - [Default project](#default-project)
     - [Importing org policies](#importing-org-policies)
+    - [Importing custom roles and essential contacts](#importing-custom-roles-and-essential-contacts)
     - [Importing existing organization level IAM bindings](#importing-existing-organization-level-iam-bindings)
     - [Local output files storage](#local-output-files-storage)
     - [Init and apply the stage](#init-and-apply-the-stage)
@@ -221,6 +222,25 @@ org_policies_imports = [
 ```
 
 Once org policies have been imported, the variable definition can be removed from the tfvars file.
+
+#### Importing custom roles and essential contacts
+
+Brownfield organizations may also have pre-existing organization-level custom roles or essential contacts defined in your dataset. Use `custom_roles_imports` and `contacts_imports` in your tfvars file to import them on the first apply:
+
+- `custom_roles_imports` maps each custom role key (the YAML filename without `.yaml`) to its GCP role ID (`name` in the YAML file, listed via `gcloud iam roles list --organization 1234567890`).
+- `contacts_imports` maps each contact key from `organization/.config.yaml` (for example `$email_addresses:gcp-organization-admins`) to its server-assigned numeric contact ID (the last segment of `name` in `gcloud essential-contacts list --organization 1234567890`).
+
+```tfvars
+custom_roles_imports = {
+  network_firewall_policies_admin = "networkFirewallPoliciesAdmin"
+}
+
+contacts_imports = {
+  "$email_addresses:gcp-organization-admins" = "1234567890123456"
+}
+```
+
+Once imported, both variable definitions can be removed from the tfvars file.
 
 #### Importing existing organization level IAM bindings
 
@@ -916,9 +936,11 @@ Define values for the `var.environments` variable in a tfvars file.
 
 | name | description | type | required | default |
 |---|---|:---:|:---:|:---:|
-| [context](variables.tf#L17) | Context-specific interpolations. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [factories_config](variables.tf#L46) | Configuration for the resource factories or external data. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [org_policies_imports](variables.tf#L66) | List of org policies to import. These need to also be defined in data files. | <code>list&#40;string&#41;</code> |  | <code>&#91;&#93;</code> |
+| [contacts_imports](variables.tf#L17) | Map of essential contacts to import, in contact key => numeric contact id format. These need to also be defined in data files. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
+| [context](variables.tf#L24) | Context-specific interpolations. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [custom_roles_imports](variables.tf#L53) | Map of custom roles to import, in role key (YAML filename) => GCP role id format. These need to also be defined in data files. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
+| [factories_config](variables.tf#L60) | Configuration for the resource factories or external data. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [org_policies_imports](variables.tf#L80) | List of org policies to import. These need to also be defined in data files. | <code>list&#40;string&#41;</code> |  | <code>&#91;&#93;</code> |
 
 ## Outputs
 
