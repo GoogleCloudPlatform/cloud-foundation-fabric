@@ -623,7 +623,7 @@ module "org" {
 
 ## Custom Roles
 
-Custom roles can be defined via the `custom_roles` variable, and referenced via the `custom_role_id` output (this also provides explicit dependency on the custom role):
+Custom roles can be defined via the `custom_roles` variable, and referenced via the `custom_role_id` output. IAM bindings managed by the module always wait for its custom roles, so role IDs can also be passed as plain strings (for example from YAML):
 
 ```hcl
 module "org" {
