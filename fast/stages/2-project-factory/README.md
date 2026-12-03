@@ -331,6 +331,8 @@ Project-level organization policies and tag bindings are created after the proje
 
 An exception that must be in place for one of those resources to be created, for example an allowed issuer in `iam.workloadIdentityPoolProviders` for the project's own providers, or the tag binding that a conditional policy matches on, cannot be introduced in the same change as the resources that need it. Organization policies can also take several minutes to become effective, so a single apply would not work even if they were created first: apply the exception first, at folder or project level, and add the resources that need it in a later change.
 
+When retiring individual projects selectively, set `deletion_policy: PREVENT` on sibling projects that hold out-of-band state or commercial licenses to guard against accidental deletion. Because `force_destroy` defaults to `false` on managed buckets, retiring a project or running `terraform destroy` on this stage fails if any bucket is non-empty, including downstream Terraform state buckets (such as `automation.bucket` or per-project `*-iac-state` buckets) that still retain a `default.tfstate` object or noncurrent versions after you destroy the downstream root. After confirming each downstream state is empty, either delete all object versions with `gcloud storage rm -a 'gs://<bucket>/**'` first, or enable `force_destroy: true` on the target buckets in an initial `terraform apply` before either running `terraform destroy` or removing the retiring project YAML file (along with any cross-project references, such as shared IAM bindings or automation resources) and applying again.
+
 ### Automation Resources for Projects
 
 When created projects are meant to be managed via IaC downstream, an initial set of automation resources can be created in a "controlling project". The preferred pattern is to first create one or more controlling projects for the project factory, and then leverage them for service account and GCS bucket creation.
@@ -378,6 +380,9 @@ automation:
         - $iam_principals:service_accounts/dev-ta-app-0/automation/ro
         - group:devops@example.org
 ```
+
+> [!NOTE]
+> Newly created per-project automation service accounts and impersonation bindings (`roles/iam.serviceAccountTokenCreator`) typically take 1 to 2 minutes (occasionally up to 7 minutes) to propagate across Google Cloud IAM. If a downstream stage fails immediately with permission errors when impersonating a newly provisioned service account, wait briefly and retry.
 
 ### Generated provider and Terraform variables for projects
 
