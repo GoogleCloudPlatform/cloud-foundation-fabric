@@ -17,6 +17,13 @@ name: managed
 region: $locations:primary
 auto_instance_config:
   instance_type: e2-standard-2
+  scheduling_config:
+    automatic_restart: false
+    max_run_duration:
+      seconds: 3600
+    on_host_maintenance: TERMINATE
+    provisioning_model: SPOT
+    termination_action: STOP
   nics:
     - network: $networks:untrusted
       subnet: $subnets:untrusted/europe-west1/untrusted-default
