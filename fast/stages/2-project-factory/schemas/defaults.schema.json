@@ -699,6 +699,15 @@
             }
           }
         },
+        "condition_vars": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
         "custom_roles": {
           "type": "object",
           "additionalProperties": {
