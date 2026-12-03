@@ -1,0 +1,175 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+values:
+  google_storage_bucket_object.providers["app-0-rw"]:
+    bucket: test-iac-0-outputs
+    cache_control: null
+    content: "/**\n * Copyright 2022 Google LLC\n *\n * Licensed under the Apache\
+      \ License, Version 2.0 (the \"License\");\n * you may not use this file except\
+      \ in compliance with the License.\n * You may obtain a copy of the License at\n\
+      \ *\n *      http://www.apache.org/licenses/LICENSE-2.0\n *\n * Unless required\
+      \ by applicable law or agreed to in writing, software\n * distributed under\
+      \ the License is distributed on an \"AS IS\" BASIS,\n * WITHOUT WARRANTIES OR\
+      \ CONDITIONS OF ANY KIND, either express or implied.\n * See the License for\
+      \ the specific language governing permissions and\n * limitations under the\
+      \ License.\n */\n\nterraform {\n  backend \"gcs\" {\n    bucket            \
+      \          = \"test-iac-0-stage-state\"\n    impersonate_service_account = \"\
+      iac-rw@test-app-0.iam.gserviceaccount.com\"\n    prefix = \"app-0\"\n  }\n}\n\
+      provider \"google\" {\n  impersonate_service_account = \"iac-rw@test-app-0.iam.gserviceaccount.com\"\
+      \n}\nprovider \"google-beta\" {\n  impersonate_service_account = \"iac-rw@test-app-0.iam.gserviceaccount.com\"\
+      \n}\n"
+    content_disposition: null
+    content_encoding: null
+    content_language: null
+    contexts: []
+    customer_encryption: []
+    deletion_policy: DELETE
+    detect_md5hash: null
+    event_based_hold: null
+    force_empty_content_type: null
+    metadata: null
+    name: providers/app-0-rw-providers.tf
+    retention: []
+    source: null
+    temporary_hold: null
+    timeouts: null
+  google_storage_bucket_object.tfvars["app-0"]:
+    bucket: test-iac-0-outputs
+    cache_control: null
+    content_disposition: null
+    content_encoding: null
+    content_language: null
+    contexts: []
+    customer_encryption: []
+    deletion_policy: DELETE
+    detect_md5hash: null
+    event_based_hold: null
+    force_empty_content_type: null
+    metadata: null
+    name: tfvars/app-0.auto.tfvars.json
+    retention: []
+    source: null
+    temporary_hold: null
+    timeouts: null
+  google_storage_bucket_object.version[0]:
+    bucket: fast2-prod-iac-core-outputs
+    cache_control: null
+    content_disposition: null
+    content_encoding: null
+    content_language: null
+    contexts: []
+    customer_encryption: []
+    deletion_policy: DELETE
+    detect_md5hash: null
+    event_based_hold: null
+    force_empty_content_type: null
+    metadata: null
+    name: versions/2-project-factory-version.txt
+    retention: []
+    source: fast_version.txt
+    temporary_hold: null
+    timeouts: null
+  module.factory.module.folder-1-iam["team-a"].google_folder_iam_member.bindings["vpc_net_user"]:
+    condition:
+    - description: null
+      expression: resource.name == 'https://www.googleapis.com/compute/v1/projects/test-net-prod/global/networks/prod-spoke-0'
+      title: restrict_vpc
+    member: group:team-a@example.com
+    role: roles/compute.networkUser
+  module.factory.module.folder-1-iam["team-a"].google_logging_folder_sink.sink["audit_gcs"]:
+    deletion_policy: DELETE
+    description: audit_gcs (Terraform-managed).
+    destination: storage.googleapis.com/test-log-0-audit
+    disabled: false
+    exclusions: []
+    filter: null
+    include_children: true
+    intercept_children: false
+    name: audit_gcs
+  module.factory.module.folder-1-iam["team-a"].google_storage_bucket_iam_member.gcs_sinks_binding["audit_gcs"]:
+    bucket: test-log-0-audit
+    condition: []
+    role: roles/storage.objectCreator
+    timeouts: null
+  module.factory.module.folder-1["team-a"].google_folder.folder[0]:
+    deletion_policy: DELETE
+    deletion_protection: false
+    display_name: Team A
+    parent: folders/1234567890
+    tags: null
+    timeouts: null
+  module.factory.module.projects["app-0"].google_project.project[0]:
+    auto_create_network: false
+    billing_account: 000000-111111-222222
+    deletion_policy: DELETE
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    labels: null
+    name: test-app-0
+    org_id: null
+    project_id: test-app-0
+    tags: null
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts: null
+  module.factory.module.service-accounts["app-0/iac-rw"].google_service_account.service_account[0]:
+    account_id: iac-rw
+    create_ignore_already_exists: null
+    deletion_policy: DELETE
+    description: null
+    disabled: false
+    display_name: Terraform-managed.
+    email: iac-rw@test-app-0.iam.gserviceaccount.com
+    member: serviceAccount:iac-rw@test-app-0.iam.gserviceaccount.com
+    project: test-app-0
+    timeouts: null
+  module.factory.terraform_data.defaults_preconditions:
+    input: null
+    output: null
+    triggers_replace: null
+  module.factory.terraform_data.project_preconditions:
+    input: null
+    output: null
+    triggers_replace: null
+  module.output-pattern-folders[0].google_storage_managed_folder.folder["app-0/"]:
+    bucket: test-iac-0-stage-state
+    force_destroy: false
+    name: app-0/
+    rapid_cache_config: []
+    timeouts: null
+  module.output-pattern-folders[0].google_storage_managed_folder_iam_member.members["app-0/automation_rw"]:
+    bucket: test-iac-0-stage-state
+    condition: []
+    managed_folder: app-0/
+    member: serviceAccount:iac-rw@test-app-0.iam.gserviceaccount.com
+    role: roles/storage.objectAdmin
+
+counts:
+  google_folder: 1
+  google_folder_iam_member: 1
+  google_logging_folder_sink: 1
+  google_project: 1
+  google_service_account: 1
+  google_storage_bucket_iam_member: 1
+  google_storage_bucket_object: 3
+  google_storage_managed_folder: 1
+  google_storage_managed_folder_iam_member: 1
+  modules: 6
+  resources: 13
+  terraform_data: 2
+
+outputs:
+  projects: __missing__
+  vpcs: {}

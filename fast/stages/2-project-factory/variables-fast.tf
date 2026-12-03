@@ -131,6 +131,14 @@ variable "service_accounts" {
   default     = {}
 }
 
+variable "storage_buckets" {
+  # tfdoc:variable:source 0-org-setup
+  description = "Storage buckets created in the bootstrap stage."
+  type        = map(string)
+  nullable    = false
+  default     = {}
+}
+
 variable "subnet_self_links" {
   # tfdoc:variable:source 2-networking
   description = "Shared VPC subnet IDs."
@@ -169,4 +177,12 @@ variable "universe" {
     unavailable_service_identities = optional(list(string), [])
   })
   default = null
+}
+
+variable "vpc_self_links" {
+  # tfdoc:variable:source 2-networking
+  description = "VPC network self links."
+  type        = map(string)
+  nullable    = false
+  default     = {}
 }
