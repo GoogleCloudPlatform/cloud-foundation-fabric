@@ -695,21 +695,23 @@ values:
     project: fast-prod-net-core-0
     resource_policies: null
     scheduling:
-    - automatic_restart: true
+    - automatic_restart: false
       availability_domain: null
       graceful_shutdown: []
       host_error_timeout_seconds: null
-      instance_termination_action: null
+      instance_termination_action: STOP
       local_ssd_recovery_timeout: []
       maintenance_interval: null
-      max_run_duration: []
+      max_run_duration:
+      - nanos: null
+        seconds: 3600
       min_node_cpus: null
       node_affinities: []
-      on_host_maintenance: MIGRATE
+      on_host_maintenance: TERMINATE
       on_instance_stop_action: []
-      preemptible: false
+      preemptible: true
       preemption_notice_duration: []
-      provisioning_model: STANDARD
+      provisioning_model: SPOT
       skip_guest_os_shutdown: false
       termination_time: null
     scratch_disk: []
