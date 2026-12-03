@@ -24,7 +24,7 @@ values:
     application_matcher: null
     basic_profile: ALLOW
     description: Managed by Terraform.
-    enabled: true
+    enabled: false
     gateway_security_policy: secure-web-proxy
     location: europe-west4
     name: service-account-0
