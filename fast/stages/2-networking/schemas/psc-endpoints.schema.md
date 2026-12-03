@@ -7,10 +7,33 @@
 *additional properties: false*
 
 - **global_apis**: *object*
-  <br>*additional properties: object*
+  <br>*additional properties: dict*
+  - **`^[a-z][a-z0-9]{0,19}$`**: *reference([global_api](#refs-global_api))*
 - **published_services**: *object*
   <br>*additional properties: object*
 - **regional_apis**: *object*
   <br>*additional properties: object*
 
 ## Definitions
+
+- **global_api**<a name="refs-global_api"></a>: *object*
+  <br>*additional properties: false*
+  - ⁺**address**: *string*
+  - ⁺**network**: *string*
+  - ⁺**target**: *string*
+    <br>*enum: ['all-apis', 'vpc-sc']*
+  - **address_create**: *boolean*
+  - **deletion_policy**: *string*
+    <br>*enum: ['ABANDON', 'DELETE', 'PREVENT']*
+  - **description**: *string*
+  - **labels**: *object*
+    <br>*additional properties: false*
+    - **`^[a-z][a-z0-9_-]{0,62}$`**: *string*
+      <br>*pattern: ^[a-z0-9_-]{0,63}$*
+  - **name**: *string*
+    <br>*pattern: ^[a-z][a-z0-9]{0,19}$*
+  - **no_automate_dns_zone**: *boolean*
+  - **service_directory_registration**: *object*
+    <br>*additional properties: false*
+    - **namespace**: *string*
+    - **region**: *string*
