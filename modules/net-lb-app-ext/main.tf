@@ -45,6 +45,11 @@ locals {
     [for k, v in google_compute_ssl_certificate.default : v.id],
     [for k, v in google_compute_managed_ssl_certificate.default : v.id]
   )
+  proxy_ssl_policy = (
+    length(google_compute_ssl_policy.default) == 0
+    ? var.https_proxy_config.ssl_policy
+    : google_compute_ssl_policy.default[0].id
+  )
 }
 
 moved {
@@ -96,6 +101,23 @@ resource "google_compute_managed_ssl_certificate" "default" {
   }
 }
 
+resource "google_compute_ssl_policy" "default" {
+  count = (
+    var.protocol == "HTTPS" && var.https_proxy_config.ssl_policy_create != null
+    ? 1
+    : 0
+  )
+  project = local.project_id
+  name = coalesce(
+    var.https_proxy_config.ssl_policy_create.name, var.name
+  )
+  description               = var.https_proxy_config.ssl_policy_create.description
+  custom_features           = var.https_proxy_config.ssl_policy_create.custom_features
+  min_tls_version           = var.https_proxy_config.ssl_policy_create.min_tls_version
+  post_quantum_key_exchange = var.https_proxy_config.ssl_policy_create.post_quantum_key_exchange
+  profile                   = var.https_proxy_config.ssl_policy_create.profile
+}
+
 # proxies
 
 resource "google_compute_target_http_proxy" "default" {
@@ -119,7 +141,7 @@ resource "google_compute_target_https_proxy" "default" {
   certificate_manager_certificates = var.https_proxy_config.certificate_manager_certificates
   quic_override                    = var.https_proxy_config.quic_override
   ssl_certificates                 = length(local.proxy_ssl_certificates) == 0 ? null : local.proxy_ssl_certificates
-  ssl_policy                       = var.https_proxy_config.ssl_policy
+  ssl_policy                       = local.proxy_ssl_policy
   url_map                          = google_compute_url_map.default.id
   server_tls_policy                = var.https_proxy_config.mtls_policy
 }
@@ -147,7 +169,7 @@ resource "google_compute_target_https_proxy" "new" {
   http_keep_alive_timeout_sec      = var.https_proxy_config.http_keepalive_timeout
   quic_override                    = var.https_proxy_config.quic_override
   ssl_certificates                 = length(local.proxy_ssl_certificates) == 0 ? null : local.proxy_ssl_certificates
-  ssl_policy                       = var.https_proxy_config.ssl_policy
+  ssl_policy                       = local.proxy_ssl_policy
   url_map                          = google_compute_url_map.default.id
   server_tls_policy                = var.https_proxy_config.mtls_policy
 }
