@@ -264,7 +264,6 @@ variable "cluster_autoscaling" {
           unavailable = optional(number)
         }))
       }))
-      # add validation rule to ensure only one is present if upgrade settings is defined
     }))
     auto_provisioning_locations = optional(list(string))
     cpu_limits = optional(object({
@@ -299,13 +298,15 @@ variable "cluster_autoscaling" {
     error_message = "Invalid disk_type."
   }
   validation {
-    condition = (
-      try(var.cluster_autoscaling.upgrade_settings, null) == null || (
-        try(var.cluster_autoscaling.upgrade_settings.blue_green, null) == null ? 0 : 1
-        +
-        try(var.cluster_autoscaling.upgrade_settings.surge, null) == null ? 0 : 1
-      ) == 1
-    )
+    condition = alltrue([
+      for us in [
+        try(
+          var.cluster_autoscaling.auto_provisioning_defaults.upgrade_settings,
+          null
+        )
+      ] : (us.blue_green == null ? 0 : 1) + (us.surge == null ? 0 : 1) == 1
+      if us != null
+    ])
     error_message = "Upgrade settings can only use blue/green or surge."
   }
 }
