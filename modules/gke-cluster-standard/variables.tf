@@ -298,15 +298,14 @@ variable "cluster_autoscaling" {
     error_message = "Invalid disk_type."
   }
   validation {
-    condition = alltrue([
-      for us in [
-        try(
-          var.cluster_autoscaling.auto_provisioning_defaults.upgrade_settings,
-          null
-        )
-      ] : (us.blue_green == null ? 0 : 1) + (us.surge == null ? 0 : 1) == 1
-      if us != null
-    ])
+    condition = (
+      try(var.cluster_autoscaling.auto_provisioning_defaults.upgrade_settings, null) == null
+      ? true
+      : (
+        (var.cluster_autoscaling.auto_provisioning_defaults.upgrade_settings.blue_green == null) !=
+        (var.cluster_autoscaling.auto_provisioning_defaults.upgrade_settings.surge == null)
+      )
+    )
     error_message = "Upgrade settings can only use blue/green or surge."
   }
 }
