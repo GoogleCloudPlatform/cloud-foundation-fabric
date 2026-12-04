@@ -16,6 +16,30 @@
 
 locals {
   _ctx_p = "$"
+  _factory_path = pathexpand(
+    coalesce(var.factories_config.services, "-")
+  )
+  _factory_services = {
+    for f in try(fileset(local._factory_path, "*.yaml"), []) :
+    trimsuffix(f, ".yaml") => yamldecode(
+      file("${local._factory_path}/${f}")
+    )
+  }
+  # services defined in the variable override those from the factory
+  _services = merge(
+    {
+      for k, v in local._factory_services : k => {
+        content      = try(tostring(v.content), null)
+        description  = try(v.description, null)
+        display_name = try(v.display_name, null)
+        location     = try(v.location, null)
+        protocol     = try(v.protocol, null)
+        type         = coalesce(try(v.type, null), "endpoint")
+        url          = try(v.url, null)
+      }
+    },
+    var.services
+  )
   # The spec type is derived from the presence of spec content: each
   # service type only supports NO_SPEC and the value below.
   _spec_types = {
@@ -35,7 +59,7 @@ locals {
     local.ctx.project_ids, var.project_id, var.project_id
   )
   services = {
-    for k, v in var.services : k => merge(v, {
+    for k, v in local._services : k => merge(v, {
       # try() treats strings that cannot be a path, such as long inline
       # JSON, as inline content instead of failing on stat.
       content = (
@@ -56,7 +80,9 @@ locals {
         v.protocol, v.type == "mcp_server" ? "JSONRPC" : "HTTP_JSON"
       )
       spec_type = (
-        v.content == null ? "NO_SPEC" : local._spec_types[v.type]
+        v.content == null
+        ? "NO_SPEC"
+        : lookup(local._spec_types, v.type, null)
       )
     })
   }
@@ -100,6 +126,59 @@ resource "google_agent_registry_service" "default" {
     content {
       type    = each.value.spec_type
       content = each.value.content
+    }
+  }
+
+  # factory data bypasses variable validation, so the same rules are
+  # checked here against both factory and variable services
+  lifecycle {
+    precondition {
+      condition     = can(regex("^[a-z0-9-]{4,63}$", each.key))
+      error_message = "Service '${each.key}': the service id must be 4-63 characters and contain only lowercase letters, digits, and hyphens."
+    }
+    precondition {
+      condition = contains(
+        ["agent", "endpoint", "mcp_server"], each.value.type
+      )
+      error_message = "Service '${each.key}': the type must be one of 'agent', 'endpoint', 'mcp_server'."
+    }
+    precondition {
+      condition = contains(
+        ["GRPC", "HTTP_JSON", "JSONRPC"], each.value.protocol
+      )
+      error_message = "Service '${each.key}': the protocol must be one of 'GRPC', 'HTTP_JSON', 'JSONRPC'."
+    }
+    precondition {
+      condition = (
+        each.value.type != "mcp_server" || each.value.protocol == "JSONRPC"
+      )
+      error_message = "Service '${each.key}': the protocol must be 'JSONRPC' when 'type' is 'mcp_server'."
+    }
+    precondition {
+      condition = (
+        each.value.type == "endpoint" || each.value.content != null
+      )
+      error_message = "Service '${each.key}': the 'content' must be set when 'type' is not 'endpoint'."
+    }
+    precondition {
+      condition = (
+        each.value.type != "endpoint" || each.value.content == null
+      )
+      error_message = "Service '${each.key}': the 'content' must not be set when 'type' is 'endpoint'."
+    }
+    precondition {
+      condition = (
+        each.value.content == null || can(jsondecode(each.value.content))
+      )
+      error_message = "Service '${each.key}': the 'content' must be valid JSON, inline or in an existing file."
+    }
+    precondition {
+      condition     = each.value.type == "agent" || each.value.url != null
+      error_message = "Service '${each.key}': the 'url' must be set when 'type' is not 'agent'."
+    }
+    precondition {
+      condition     = try(length(each.value.display_name), 0) <= 63
+      error_message = "Service '${each.key}': the display_name of a service must be at most 63 characters."
     }
   }
 }

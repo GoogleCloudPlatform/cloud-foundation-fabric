@@ -29,6 +29,7 @@ The following table provides a granular overview of modules that implement facto
 | **folder** | Folder | `pam_entitlements` (folder, `*.yaml`) | PAM Entitlements | `id` (Folder ID), `context` | [pam-entitlements.schema.json](modules/folder/schemas/pam-entitlements.schema.json) |
 | **folder** | Folder | `scc_mute_configs` (folder, `*.yaml`) | SCC Mute Configs | `id` (Folder ID) | [scc-mute-config.schema.json](modules/folder/schemas/scc-mute-config.schema.json) |
 | **folder** | Folder | `scc_sha_custom_modules` (folder, `*.yaml`) | SCC SHA Custom Modules | `id` (Folder ID) | [scc-sha-custom-modules.schema.json](modules/folder/schemas/scc-sha-custom-modules.schema.json) |
+| **geap-agent-registry** | N/A | `services` (folder, `*.yaml`) | Agent Registry Services (merged with `services`) | `project_id`, `location`, `services`, `context` | [service.schema.json](modules/geap-agent-registry/schemas/service.schema.json) |
 | **net-cloud-armor** | Cloud Armor Security Policy | `rules_file_path` (file) | Security Policy Rules | `name`, `parent_id`, `region`, `context` | [rules.schema.json](modules/net-cloud-armor/schemas/rules.schema.json) |
 | **net-firewall-policy** | Firewall Policy | `cidr_file_path` (file) | Named CIDR Ranges (interpolated into factory rules) | — | — |
 | **net-firewall-policy** | Firewall Policy | `egress_mirroring_rules_file_path` (file) | Egress Packet Mirroring Rules | `name`, `parent_id`, `region`, `context` | [firewall-policy-mirroring-rules.schema.json](modules/net-firewall-policy/schemas/firewall-policy-mirroring-rules.schema.json) |

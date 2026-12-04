@@ -6,6 +6,7 @@ This module manages the services registered in Agent Registry for a project: age
 - [API](#api)
 - [Registering agents, endpoints and MCP servers](#registering-agents-endpoints-and-mcp-servers)
   - [Spec content from files](#spec-content-from-files)
+- [Services factory](#services-factory)
 - [Agent Gateway integration](#agent-gateway-integration)
 - [Context](#context)
 - [Variables](#variables)
@@ -101,6 +102,52 @@ module "agent-registry" {
 }
 ```
 
+## Services factory
+
+Services can also be defined in YAML files, one per service, in the folder set in `factories_config.services`. The file name without the `.yaml` extension is the service ID, so it must be 4-63 lowercase letters, digits and hyphens. The file content follows the attributes of the `services` variable, as described in the [service schema](schemas/service.schema.json). Services defined in the variable are merged with those coming from the factory, and replace them in case of duplicate service IDs. As in the variable, `content` file paths are resolved from the working directory of the root module, not from the factory folder. Factory services are checked at plan time against the same rules as the `services` variable.
+
+```hcl
+module "agent-registry" {
+  source     = "./fabric/modules/geap-agent-registry"
+  project_id = var.project_id
+  location   = var.region
+  factories_config = {
+    services = "data/services"
+  }
+  services = {
+    logging = {
+      location = "global"
+      url      = "https://logging.googleapis.com"
+    }
+  }
+}
+# tftest modules=1 resources=3 files=aiplatform,logging,weather-mcp inventory=factory.yaml
+```
+
+```yaml
+display_name: Vertex AI
+url: https://aiplatform.googleapis.com
+
+# tftest-file id=aiplatform path=data/services/aiplatform.yaml schema=service.schema.json
+```
+
+```yaml
+display_name: Cloud Logging
+url: https://logging.googleapis.com
+
+# tftest-file id=logging path=data/services/logging.yaml schema=service.schema.json
+```
+
+```yaml
+description: Weather tools.
+display_name: Weather MCP server
+type: mcp_server
+content: '{"tools": []}'
+url: https://weather-mcp-123456789.europe-west8.run.app/mcp
+
+# tftest-file id=weather-mcp path=data/services/weather-mcp.yaml schema=service.schema.json
+```
+
 ## Agent Gateway integration
 
 The `id` and `registry_uris` outputs are in the format expected by the `registries` variable of the [Agent Gateway module](../geap-agent-gateway/), and the `registry_resources` output can target individual services in its `access_policies` rules.
@@ -177,11 +224,12 @@ module "agent-registry" {
 
 | name | description | type | required | default |
 |---|---|:---:|:---:|:---:|
-| [location](variables.tf#L43) | Default Agent Registry location for services: 'global', a multi-region ('us', 'eu') or a region. | <code>string</code> | ✓ |  |
-| [project_id](variables.tf#L49) | The ID of the project where the Agent Registry services are created. | <code>string</code> | ✓ |  |
+| [location](variables.tf#L52) | Default Agent Registry location for services: 'global', a multi-region ('us', 'eu') or a region. | <code>string</code> | ✓ |  |
+| [project_id](variables.tf#L58) | The ID of the project where the Agent Registry services are created. | <code>string</code> | ✓ |  |
 | [context](variables.tf#L17) | Context-specific interpolations. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [deletion_policy](variables.tf#L27) | Deletion policy applied to the registered services: 'DELETE', 'PREVENT' or 'ABANDON'. Uses the provider default when null. | <code>string</code> |  | <code>null</code> |
-| [services](variables.tf#L55) | Agent Registry services, keyed by service ID. Spec content is a JSON string or the path to a file containing it: the spec type is 'NO_SPEC' when content is null, otherwise 'A2A_AGENT_CARD' for agents and 'TOOL_SPEC' for MCP servers. Agents with an agent card have no interface, so their 'url' and 'protocol' are ignored. The protocol defaults to 'JSONRPC' for MCP servers and to 'HTTP_JSON' otherwise. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [factories_config](variables.tf#L43) | Paths to folders that enable factory functionality. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [services](variables.tf#L64) | Agent Registry services, keyed by service ID. Merged with factory services, and take precedence on duplicate service IDs. Spec content is a JSON string or the path to a file containing it: the spec type is 'NO_SPEC' when content is null, otherwise 'A2A_AGENT_CARD' for agents and 'TOOL_SPEC' for MCP servers. Agents with an agent card have no interface, so their 'url' and 'protocol' are ignored. The protocol defaults to 'JSONRPC' for MCP servers and to 'HTTP_JSON' otherwise. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 
 ## Outputs
 
