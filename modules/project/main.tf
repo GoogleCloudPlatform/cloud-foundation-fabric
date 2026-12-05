@@ -221,3 +221,22 @@ resource "google_compute_project_default_network_tier" "default_network_tier" {
   network_tier = var.default_network_tier
   project      = local.project.project_id
 }
+
+resource "google_compute_snapshot_settings" "default" {
+  count   = var.snapshot_settings == null ? 0 : 1
+  project = local.project.project_id
+  storage_location {
+    policy = var.snapshot_settings.policy
+    dynamic "locations" {
+      for_each = toset([
+        for v in coalesce(var.snapshot_settings.locations, []) :
+        lookup(local.ctx.locations, v, v)
+      ])
+      content {
+        name     = locations.key
+        location = locations.key
+      }
+    }
+  }
+  depends_on = [google_project_service.project_services]
+}
