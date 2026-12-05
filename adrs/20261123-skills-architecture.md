@@ -217,7 +217,9 @@ Four broad shifts explain the `14 -> 18/34` (`Qwen3.8-27B`), `14 -> 20/34` (`Qwe
 
 ### Design lessons from ablations
 
-Three empirical findings from Wave 1 iterations and controlled ablations should guide future skill authoring:
+Four empirical findings from Wave 1 iterations and controlled ablations should guide future skill authoring:
+
+- unfocused checklist skills can actively degrade design quality relative to no skills once a model's bare baseline is strong: legacy `master` (`GEMINI.md` plus the 25 KB `skills/contributing/SKILL.md` PR checklist) lowered Contributor Design criteria below Bare on both `Qwen3.8-Flash-Next` (`59.5%` to `57.7%`) and `Qwen4-35B-A3B` (`0/10/0` `62.0%` to `0/7/3` `55.9%`, introducing three `Broken` designs on `C01`, `C04`, and `C05`), whereas Wave 1's design-first router lifted both models cleanly above Bare (`68.9%` and `67.1%`)
 
 - selective progressive disclosure ('Open only the 1–2 guides whose trigger appears in the diff') protects attention on both compact and larger models: a controlled 1-line ablation that relaxed the rule to opening every triggered guide regressed both `Qwen3.8-Flash-Next` (`7/1/0` 85.0% to `4/4/0` 76.2%, `20.1t` to `25.5t`) and `Qwen3.8-27B` (`4/3/1` 66.0% to `3/5/0` 64.4%)
 - rationale-first rules prevent fabricated blocking nits because explaining why per-module `versions.*` stay synced from `default-versions.*`, why `project-factory` stays at 2 passes and why older single-resource modules are legacy gives models the reasoning needed to judge edge cases accurately
@@ -228,7 +230,7 @@ Three empirical findings from Wave 1 iterations and controlled ablations should 
 Three focused items remain for Wave 2 once this branch merges:
 
 - close the residual `P03` PR-review gaps still missed on both tiers (`location = null` in `lower(v.location)`, nullable map-entry values in OpenTofu `validation` blocks, `local.ctx.locations` interpolation and `google_project_iam_member.service_agents` in `depends_on`)
-- raise Contributor Design alignment (`C01` to `C10`), starting with target-side ownership on `C05` (`modules/organization` and `modules/vpc-sc`) and the remaining `Provider/AdHoc` near-misses
+- raise Contributor Design alignment (`C01` to `C10`), starting with target-side ownership on `C05` (`modules/organization` and `modules/vpc-sc`), preserving arbitrary binding map keys in `for_each` locals when merging conditional IAM bindings on `C04` (where `Qwen4-35B-A3B` nailed the `iam_*_bindings` interface from `design/interfaces.md` but discarded key `k` for `"${v.entity}-${v.role}"`), workspace dataset-path and backend-prefix scoping in `fast/stages/2-project-factory` on `C10`, and the remaining `Provider/AdHoc` near-misses
 - expand deep FAST stage guidance (`0-org-setup`, `1-vpcsc`, `2-networking` and `2-security` internals) and evaluate the candidate refinements in the skill change backlog below
 
 ### Skill change backlog
