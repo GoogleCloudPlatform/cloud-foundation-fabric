@@ -103,19 +103,19 @@ resource "google_compute_managed_ssl_certificate" "default" {
 
 resource "google_compute_ssl_policy" "default" {
   count = (
-    var.protocol == "HTTPS" && var.https_proxy_config.ssl_policy_create != null
+    var.protocol == "HTTPS" && var.https_proxy_config.ssl_policy_config != null
     ? 1
     : 0
   )
   project = local.project_id
   name = coalesce(
-    var.https_proxy_config.ssl_policy_create.name, var.name
+    var.https_proxy_config.ssl_policy_config.name, var.name
   )
-  description               = var.https_proxy_config.ssl_policy_create.description
-  custom_features           = var.https_proxy_config.ssl_policy_create.custom_features
-  min_tls_version           = var.https_proxy_config.ssl_policy_create.min_tls_version
-  post_quantum_key_exchange = var.https_proxy_config.ssl_policy_create.post_quantum_key_exchange
-  profile                   = var.https_proxy_config.ssl_policy_create.profile
+  description               = var.https_proxy_config.ssl_policy_config.description
+  custom_features           = var.https_proxy_config.ssl_policy_config.custom_features
+  min_tls_version           = var.https_proxy_config.ssl_policy_config.min_tls_version
+  post_quantum_key_exchange = var.https_proxy_config.ssl_policy_config.post_quantum_key_exchange
+  profile                   = var.https_proxy_config.ssl_policy_config.profile
 }
 
 # proxies

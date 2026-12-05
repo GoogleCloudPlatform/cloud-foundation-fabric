@@ -876,7 +876,7 @@ module "glb-0" {
 
 ### SSL Policy
 
-An existing SSL policy can be attached to the HTTPS proxy via its id in `https_proxy_config.ssl_policy`. Alternatively, the module can create and attach a dedicated policy via `https_proxy_config.ssl_policy_create`; the policy name defaults to the load balancer name.
+An existing SSL policy can be attached to the HTTPS proxy via its id in `https_proxy_config.ssl_policy`. Alternatively, the module can create and attach a dedicated policy via `https_proxy_config.ssl_policy_config`; the policy name defaults to the load balancer name.
 
 ```hcl
 module "glb-0" {
@@ -893,7 +893,7 @@ module "glb-0" {
     }
   }
   https_proxy_config = {
-    ssl_policy_create = {
+    ssl_policy_config = {
       min_tls_version = "TLS_1_2"
       profile         = "MODERN"
     }

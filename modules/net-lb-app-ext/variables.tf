@@ -125,10 +125,10 @@ variable "https_proxy_config" {
     http_keepalive_timeout           = optional(string)
     quic_override                    = optional(string)
     ssl_policy                       = optional(string)
-    ssl_policy_create = optional(object({
+    ssl_policy_config = optional(object({
       name                      = optional(string)
       description               = optional(string, "Terraform managed.")
-      custom_features           = optional(list(string))
+      custom_features           = optional(set(string))
       min_tls_version           = optional(string)
       post_quantum_key_exchange = optional(string)
       profile                   = optional(string)
@@ -140,26 +140,26 @@ variable "https_proxy_config" {
   validation {
     condition = (
       var.https_proxy_config.ssl_policy == null ||
-      var.https_proxy_config.ssl_policy_create == null
+      var.https_proxy_config.ssl_policy_config == null
     )
-    error_message = "Only one of ssl_policy and ssl_policy_create can be set."
+    error_message = "Only one of ssl_policy and ssl_policy_config can be set."
   }
   validation {
     condition = (
-      try(var.https_proxy_config.ssl_policy_create.profile, null) == null ||
+      try(var.https_proxy_config.ssl_policy_config.profile, null) == null ||
       contains(
         ["COMPATIBLE", "CUSTOM", "FIPS_202205", "MODERN", "RESTRICTED"],
-        try(var.https_proxy_config.ssl_policy_create.profile, "")
+        try(var.https_proxy_config.ssl_policy_config.profile, "")
       )
     )
     error_message = "Invalid SSL policy profile."
   }
   validation {
     condition = (
-      try(var.https_proxy_config.ssl_policy_create.min_tls_version, null) == null ||
+      try(var.https_proxy_config.ssl_policy_config.min_tls_version, null) == null ||
       contains(
         ["TLS_1_0", "TLS_1_1", "TLS_1_2", "TLS_1_3"],
-        try(var.https_proxy_config.ssl_policy_create.min_tls_version, "")
+        try(var.https_proxy_config.ssl_policy_config.min_tls_version, "")
       )
     )
     error_message = "Invalid SSL policy minimum TLS version."
@@ -167,12 +167,12 @@ variable "https_proxy_config" {
   validation {
     condition = (
       try(
-        var.https_proxy_config.ssl_policy_create.post_quantum_key_exchange, null
+        var.https_proxy_config.ssl_policy_config.post_quantum_key_exchange, null
       ) == null ||
       contains(
         ["DEFAULT", "DEFERRED", "ENABLED"],
         try(
-          var.https_proxy_config.ssl_policy_create.post_quantum_key_exchange, ""
+          var.https_proxy_config.ssl_policy_config.post_quantum_key_exchange, ""
         )
       )
     )
@@ -180,9 +180,9 @@ variable "https_proxy_config" {
   }
   validation {
     condition = (
-      try(var.https_proxy_config.ssl_policy_create.custom_features, null) == null
+      try(var.https_proxy_config.ssl_policy_config.custom_features, null) == null
       ||
-      try(var.https_proxy_config.ssl_policy_create.profile, null) == "CUSTOM"
+      try(var.https_proxy_config.ssl_policy_config.profile, null) == "CUSTOM"
     )
     error_message = "SSL policy custom features can only be set with the CUSTOM profile."
   }
