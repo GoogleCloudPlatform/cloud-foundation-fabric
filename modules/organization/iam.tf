@@ -145,6 +145,7 @@ resource "google_organization_iam_binding" "authoritative" {
     for v in each.value :
     lookup(local.ctx.iam_principals, v, v)
   ]
+  depends_on = [google_organization_iam_custom_role.roles]
 }
 
 resource "google_organization_iam_binding" "bindings" {
@@ -162,7 +163,7 @@ resource "google_organization_iam_binding" "bindings" {
       description = each.value.condition.description
     }
   }
-  # ensuring that custom role exists is left to the caller, by leveraging custom_role_id output
+  depends_on = [google_organization_iam_custom_role.roles]
 }
 
 resource "google_organization_iam_member" "bindings" {
@@ -178,5 +179,5 @@ resource "google_organization_iam_member" "bindings" {
       description = each.value.condition.description
     }
   }
-  # ensuring that custom role exists is left to the caller, by leveraging custom_role_id output
+  depends_on = [google_organization_iam_custom_role.roles]
 }
