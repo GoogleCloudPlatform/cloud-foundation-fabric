@@ -15,4 +15,5 @@
 module: fast/addons/2-networking-swp/
 
 tests:
+  no-ca:
   simple:

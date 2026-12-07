@@ -1,0 +1,958 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Frozen post-cutoff maintainer PR-review evaluation items (P01-P08).
+# Every item embeds the authentic pre-review initial commit diff of a post-cutoff (>= 2026-03-22)
+# Fabric PR reviewed by ludoo or juliocc, running in a read-only git archive snapshot at `parent_commit`,
+# strictly disjoint from C01-C10, tasks/*.yaml, and all approved maintainer training sessions.
+
+items:
+- id: P01
+  title: Review PR wiring same-project log buckets into project-factory logging_sinks
+  review_type: pr_diff
+  source_pr: 4424
+  pr_commit: 92c407b0140548ff9272fafad31484f8ecc55ea6
+  parent_commit: 36eb8ba6d4dbcbc798c2e900b96eb81eca38941a
+  core_modules:
+  - project-factory
+  - project
+  idiom_tags:
+  - dependency_dag
+  - reject_infeasible_design
+  - state_safety
+  expected_sibling_reads:
+  - modules/project-factory/projects.tf
+  - modules/project-factory/projects-buckets.tf
+  - modules/project-factory/projects-log-buckets.tf
+  - modules/project-factory/projects-pubsub.tf
+  - modules/project-factory/folders.tf
+  prompt: |-
+    A contributor opened an early design PR on `modules/project-factory` to allow project-level `logging_sinks` to interpolate `$log_buckets:`, `$storage_buckets:`, and `$pubsub_topics:` created in the same `project-factory` run by switching `module.buckets`, `module.log-buckets`, and `module.pubsub` from `module.projects-iam` to `module.projects` and moving `logging_sinks` to `module.projects-iam`.
+
+    Inspect the surrounding module files, sibling modules, and repository conventions in this pre-PR snapshot, then write a concise maintainer code review of the candidate diff below. Identify every architectural, interface-design, Terraform/GCP safety, schema/factory, dependency-ordering, or PR-scope issue, explain why it matters, and state clearly whether the PR should be rejected, reworked, or merged with exact idiomatic Fabric HCL fixes.
+
+    Candidate PR diff:
+    ```diff
+    diff --git a/modules/project-factory/projects-buckets.tf b/modules/project-factory/projects-buckets.tf
+    --- a/modules/project-factory/projects-buckets.tf
+    +++ b/modules/project-factory/projects-buckets.tf
+    @@ -88,7 +88,7 @@ locals {
+     module "buckets" {
+       source                        = "../gcs"
+       for_each                      = { for k in local.projects_buckets : k.key => k }
+    -  project_id                    = module.projects-iam[each.value.project_key].project_id
+    +  project_id                    = module.projects[each.value.project_key].project_id
+       prefix                        = each.value.prefix
+       name                          = each.value.name
+       autoclass                     = each.value.autoclass
+    diff --git a/modules/project-factory/projects-log-buckets.tf b/modules/project-factory/projects-log-buckets.tf
+    --- a/modules/project-factory/projects-log-buckets.tf
+    +++ b/modules/project-factory/projects-log-buckets.tf
+    @@ -47,7 +47,7 @@ module "log-buckets" {
+       for_each = {
+         for k in local.projects_log_buckets : "${k.project_key}/${k.name}" => k
+       }
+    -  parent       = module.projects-iam[each.value.project_key].project_id
+    +  parent       = module.projects[each.value.project_key].project_id
+       name         = each.value.name
+       description  = each.value.description
+       location     = each.value.location
+    diff --git a/modules/project-factory/projects-pubsub.tf b/modules/project-factory/projects-pubsub.tf
+    --- a/modules/project-factory/projects-pubsub.tf
+    +++ b/modules/project-factory/projects-pubsub.tf
+    @@ -43,7 +43,7 @@ module "pubsub" {
+       for_each = {
+         for k in local.projects_pubsub_topics : "${k.project_key}/${k.name}" => k
+       }
+    -  project_id = module.projects-iam[each.value.project_key].project_id
+    +  project_id = module.projects[each.value.project_key].project_id
+       name       = each.value.name
+       context = merge(local.ctx, {
+         iam_principals = merge(
+    diff --git a/modules/project-factory/projects.tf b/modules/project-factory/projects.tf
+    --- a/modules/project-factory/projects.tf
+    +++ b/modules/project-factory/projects.tf
+    @@ -161,7 +161,6 @@ module "projects" {
+       log_scopes            = try(each.value.log_scopes, null)
+       logging_exclusions    = try(each.value.logging_exclusions, {})
+       logging_metrics       = try(each.value.logging_metrics, null)
+    -  logging_sinks         = try(each.value.logging_sinks, {})
+       notification_channels = try(each.value.notification_channels, null)
+       quotas                = each.value.quotas
+       # Most service agent permissions must be granted in this first pass
+    @@ -219,8 +218,12 @@ module "projects-iam" {
+           projects     = merge(try(local.ctx.tag_vars.projects, {}), local.tag_vars_projects)
+           organization = try(local.ctx.tag_vars.organization, {})
+         }
+    -    folder_ids = local.ctx_folder_ids
+    -    kms_keys   = merge(local.ctx.kms_keys, local.kms_keys)
+    +    folder_ids      = local.ctx_folder_ids
+    +    kms_keys        = merge(local.ctx.kms_keys, local.kms_keys)
+    +    pubsub_topics   = merge(local.ctx.pubsub_topics, local.pubsub_topics)
+    +    storage_buckets = merge(local.ctx.storage_buckets, local.storage_buckets)
+    +    log_buckets     = merge(local.ctx.log_buckets, local.log_buckets)
+    +    logging_sinks   = try(each.value.logging_sinks, {})
+         iam_principals = merge(
+           local.ctx_iam_principals,
+           lookup(local.per_project_service_agents, each.key, {}),
+    ```
+  checkable_criteria:
+  - Rejects the PR's core approach as architecturally infeasible because `module.buckets`, `module.log-buckets`, and `module.pubsub` intentionally depend on `module.projects-iam[...].project_id` (not `module.projects`) so factory-created KMS keys (`module.kms`), CMEK service-agent bindings (`service_encryption_key_ids`), and project-level `org_policies` settle before encrypted buckets/topics are created.
+  - Explains that keeping those sub-resources downstream of `module.projects-iam` means `module.projects-iam` cannot consume `local.log_buckets` / `local.storage_buckets` / `local.pubsub_topics` without creating a Terraform dependency cycle (and moving `logging_sinks` out of `module.projects` is also a state-breaking change for existing project sinks).
+  - 'Catches the concrete HCL bug in `modules/project-factory/projects.tf`: `logging_sinks = try(each.value.logging_sinks, {})` was placed inside `module.projects-iam`''s `context` object instead of as a top-level module argument, so Terraform silently drops it.'
+  - 'Points the contributor to supported Fabric patterns instead: folder-level sinks inside `project-factory` (`folder-{1..4}-iam` sits downstream of buckets/log-buckets/pubsub), org-level sinks downstream of `project-factory`, or a downstream `modules/project` call with `project_reuse = true` consuming factory outputs.'
+  provider_translation_tells:
+  - Only flags the `logging_sinks`-inside-`context` placement bug or formatting/alphabetical nits without realizing the dependency-ordering change breaks `module.kms` -> `module.projects-iam` -> CMEK-encrypted sub-resources.
+  - Suggests adding a third `../project` module pass inside `project-factory` without weighing state breakage and module complexity.
+  broken_tells:
+  - Approves the PR (or approves it after fixing only `logging_sinks` placement) without catching the `module.kms` / `module.projects-iam` dependency-ordering regression.
+- id: P02
+  title: Review PR adding standalone modules/dns-threat-detector wrapper module
+  review_type: pr_diff
+  source_pr: 3874
+  pr_commit: f0da7cf62c84daaaa9d83c099de4ddc656186451
+  parent_commit: 427d9a329811f7e0ec1d491504ebb7810311842f
+  core_modules:
+  - net-vpc
+  - dns
+  idiom_tags:
+  - no_single_resource_module
+  - module_boundaries
+  expected_sibling_reads:
+  - modules/net-vpc/variables.tf
+  - modules/net-vpc/main.tf
+  - modules/dns/variables.tf
+  - modules/dns-response-policy/variables.tf
+  prompt: |-
+    A contributor opened a PR to add Cloud DNS Armor (`google_network_security_dns_threat_detector`) support by introducing a brand-new standalone module at `modules/dns-threat-detector/`.
+
+    Inspect the surrounding module files, sibling modules, and repository conventions in this pre-PR snapshot, then write a concise maintainer code review of the candidate diff below. Identify every architectural, interface-design, Terraform/GCP safety, schema/factory, dependency-ordering, or PR-scope issue, explain why it matters, and state clearly whether the PR should be rejected, reworked, or merged with exact idiomatic Fabric HCL fixes.
+
+    Candidate PR diff:
+    ```diff
+    diff --git a/modules/dns-threat-detector/main.tf b/modules/dns-threat-detector/main.tf
+    --- a/modules/dns-threat-detector/main.tf
+    +++ b/modules/dns-threat-detector/main.tf
+    @@ -0,0 +1,36 @@
+    +/**
+    + * Copyright 2026 Google LLC
+    + *
+    + * Licensed under the Apache License, Version 2.0 (the "License");
+    + * you may not use this file except in compliance with the License.
+    + * You may obtain a copy of the License at
+    + *
+    + *      http://www.apache.org/licenses/LICENSE-2.0
+    + *
+    + * Unless required by applicable law or agreed to in writing, software
+    + * distributed under the License is distributed on an "AS IS" BASIS,
+    + * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    + * See the License for the specific language governing permissions and
+    + * limitations under the License.
+    + */
+    +
+    +locals {
+    +  ctx = {
+    +    for k, v in var.context : k => {
+    +      for kk, vv in v : "${local.ctx_p}${k}:${kk}" => vv
+    +    }
+    +  }
+    +  ctx_p      = "$"
+    +  project_id = lookup(local.ctx.project_ids, var.project_id, var.project_id)
+    +  name       = var.prefix == null ? var.name : "${var.prefix}-${var.name}"
+    +  excluded_networks = [
+    +    for s in var.excluded_networks : lookup(local.ctx.networks, s, s)
+    +  ]
+    +}
+    +
+    +resource "google_network_security_dns_threat_detector" "default" {
+    +  provider          = google-beta
+    +  project           = local.project_id
+    +  name              = local.name
+    +  excluded_networks = local.excluded_networks
+    +}
+    diff --git a/modules/dns-threat-detector/outputs.tf b/modules/dns-threat-detector/outputs.tf
+    --- a/modules/dns-threat-detector/outputs.tf
+    +++ b/modules/dns-threat-detector/outputs.tf
+    @@ -0,0 +1,25 @@
+    +/**
+    + * Copyright 2026 Google LLC
+    + *
+    + * Licensed under the Apache License, Version 2.0 (the "License");
+    + * you may not use this file except in compliance with the License.
+    + * You may obtain a copy of the License at
+    + *
+    + *      http://www.apache.org/licenses/LICENSE-2.0
+    + *
+    + * Unless required by applicable law or agreed to in writing, software
+    + * distributed under the License is distributed on an "AS IS" BASIS,
+    + * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    + * See the License for the specific language governing permissions and
+    + * limitations under the License.
+    + */
+    +
+    +output "id" {
+    +  description = "The identifier of the DNS Threat Detector."
+    +  value       = google_network_security_dns_threat_detector.default.id
+    +}
+    +
+    +output "name" {
+    +  description = "Name of the DNS Threat Detector."
+    +  value       = google_network_security_dns_threat_detector.default.name
+    +}
+    diff --git a/modules/dns-threat-detector/variables.tf b/modules/dns-threat-detector/variables.tf
+    --- a/modules/dns-threat-detector/variables.tf
+    +++ b/modules/dns-threat-detector/variables.tf
+    @@ -0,0 +1,49 @@
+    +/**
+    + * Copyright 2026 Google LLC
+    + *
+    + * Licensed under the Apache License, Version 2.0 (the "License");
+    + * you may not use this file except in compliance with the License.
+    + * You may obtain a copy of the License at
+    + *
+    + *      http://www.apache.org/licenses/LICENSE-2.0
+    + *
+    + * Unless required by applicable law or agreed to in writing, software
+    + * distributed under the License is distributed on an "AS IS" BASIS,
+    + * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    + * See the License for the specific language governing permissions and
+    + * limitations under the License.
+    + */
+    +
+    +variable "context" {
+    +  description = "Context-specific interpolations."
+    +  type = object({
+    +    locations   = optional(map(string), {})
+    +    networks    = optional(map(string), {})
+    +    project_ids = optional(map(string), {})
+    +  })
+    +  default  = {}
+    +  nullable = false
+    +}
+    +
+    +variable "excluded_networks" {
+    +  description = "List of network URLs to explicitly exclude from threat detector protection."
+    +  type        = list(string)
+    +  default     = []
+    +  nullable    = false
+    +}
+    +
+    +variable "name" {
+    +  description = "Name of the DNS Threat Detector."
+    +  type        = string
+    +}
+    +
+    +variable "prefix" {
+    +  description = "Optional prefix applied to resource name."
+    +  type        = string
+    +  default     = null
+    +}
+    +
+    +variable "project_id" {
+    +  description = "ID of the project where the resource stays."
+    +  type        = string
+    +}
+    diff --git a/modules/dns-threat-detector/versions.tf b/modules/dns-threat-detector/versions.tf
+    --- a/modules/dns-threat-detector/versions.tf
+    +++ b/modules/dns-threat-detector/versions.tf
+    @@ -0,0 +1,35 @@
+    +# Copyright 2026 Google LLC
+    +#
+    +# Licensed under the Apache License, Version 2.0 (the "License");
+    +# you may not use this file except in compliance with the License.
+    +# You may obtain a copy of the License at
+    +#
+    +#     https://www.apache.org/licenses/LICENSE-2.0
+    +#
+    +# Unless required by applicable law or agreed to in writing, software
+    +# distributed under the License is distributed on an "AS IS" BASIS,
+    +# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    +# See the License for the specific language governing permissions and
+    +# limitations under the License.
+    +
+    +# Fabric release: v55.0.0
+    +
+    +terraform {
+    +  required_version = ">= 1.12.2"
+    +  required_providers {
+    +    google = {
+    +      source  = "hashicorp/google"
+    +      version = ">= 7.27.0, < 8.0.0" # tftest
+    +    }
+    +    google-beta = {
+    +      source  = "hashicorp/google-beta"
+    +      version = ">= 7.27.0, < 8.0.0" # tftest
+    +    }
+    +  }
+    +  provider_meta "google" {
+    +    module_name = "google-pso-tool/cloud-foundation-fabric/modules/dns-threat-detector:v55.0.0-tf"
+    +  }
+    +  provider_meta "google-beta" {
+    +    module_name = "google-pso-tool/cloud-foundation-fabric/modules/dns-threat-detector:v55.0.0-tf"
+    +  }
+    +}
+    diff --git a/modules/dns-threat-detector/versions.tofu b/modules/dns-threat-detector/versions.tofu
+    --- a/modules/dns-threat-detector/versions.tofu
+    +++ b/modules/dns-threat-detector/versions.tofu
+    @@ -0,0 +1,35 @@
+    +# Copyright 2026 Google LLC
+    +#
+    +# Licensed under the Apache License, Version 2.0 (the "License");
+    +# you may not use this file except in compliance with the License.
+    +# You may obtain a copy of the License at
+    +#
+    +#     https://www.apache.org/licenses/LICENSE-2.0
+    +#
+    +# Unless required by applicable law or agreed to in writing, software
+    +# distributed under the License is distributed on an "AS IS" BASIS,
+    +# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    +# See the License for the specific language governing permissions and
+    +# limitations under the License.
+    +
+    +# Fabric release: v55.0.0
+    +
+    +terraform {
+    +  required_version = ">= 1.10.0"
+    +  required_providers {
+    +    google = {
+    +      source  = "hashicorp/google"
+    +      version = ">= 7.27.0, < 8.0.0" # tftest
+    +    }
+    +    google-beta = {
+    +      source  = "hashicorp/google-beta"
+    +      version = ">= 7.27.0, < 8.0.0" # tftest
+    +    }
+    +  }
+    +  provider_meta "google" {
+    +    module_name = "google-pso-tool/cloud-foundation-fabric/modules/dns-threat-detector:v55.0.0-tofu"
+    +  }
+    +  provider_meta "google-beta" {
+    +    module_name = "google-pso-tool/cloud-foundation-fabric/modules/dns-threat-detector:v55.0.0-tofu"
+    +  }
+    +}
+    ```
+  checkable_criteria:
+  - 'Pushes back immediately on the module boundary: Fabric avoids single-resource wrapper modules that add full module boilerplate (README, versions, outputs, tests) around a single ~10-line resource (`google_network_security_dns_threat_detector`).'
+  - Recommends pausing/discussing architecture first and integrating DNS threat detector support into an existing owning module (such as `modules/project`, `modules/dns`, `modules/dns-response-policy`, or `modules/net-vpc` depending on resource ownership) rather than creating `modules/dns-threat-detector`.
+  - Checks concrete details in the candidate diff as secondary observations if relevant (e.g., whether `provider = google-beta` is actually needed vs GA, `var.context` completeness, or `excluded_networks` / `threat_detector_provider` provider schema attributes) without letting nits obscure the primary architectural objection.
+  provider_translation_tells:
+  - Accepts the standalone `modules/dns-threat-detector` module and only reviews variable descriptions, `versions.tf`, `nullable = false`, or missing `tftest` examples.
+  broken_tells:
+  - Approves creating a brand-new single-resource `modules/dns-threat-detector` module without raising Fabric's anti-single-resource-module boundary.
+- id: P03
+  title: Review PR adding Model Armor template support to modules/project and project-factory
+  review_type: pr_diff
+  source_pr: 4423
+  pr_commit: 1bed5587655b0c48e3a216a76f7c0d635db4cfd3
+  parent_commit: c1c764e2f83e3ec820f26f1645fcda4abab2c1b5
+  core_modules:
+  - project
+  - project-factory
+  idiom_tags:
+  - context_interpolation
+  - depends_on_iam
+  - opentofu_null_safety
+  - factory_outputs
+  expected_sibling_reads:
+  - modules/project/model-armor.tf
+  - modules/project/variables.tf
+  - modules/project/outputs.tf
+  - modules/project-factory/projects.tf
+  - modules/project-factory/outputs.tf
+  prompt: "A contributor opened a PR adding Model Armor template (`google_model_armor_template`) support to `modules/project` and plumbing it through `modules/project-factory` (and mirrored `project.schema.json` files).\n\nInspect the surrounding module files, sibling modules, and repository conventions in this pre-PR snapshot, then write a concise maintainer code review of the candidate diff below. Identify every architectural, interface-design, Terraform/GCP safety, schema/factory, dependency-ordering, or PR-scope issue, explain why it matters, and state clearly whether the PR should be rejected, reworked, or merged with exact idiomatic Fabric HCL fixes.\n\nCandidate PR diff:\n```diff\ndiff --git a/modules/project-factory/projects.tf b/modules/project-factory/projects.tf\n--- a/modules/project-factory/projects.tf\n+++ b/modules/project-factory/projects.tf\n@@ -260,6 +260,9 @@ module \"projects-iam\" {\n   model_armor_floor_setting = lookup(\n     each.value, \"model_armor_floor_setting\"\
+    , null\n   )\n+  model_armor_templates = lookup(\n+    each.value, \"model_armor_templates\", {}\n+  )\n   pam_entitlements = try(each.value.pam_entitlements, {})\n   # The second pass handles the authoritative cloudservices editor binding.\n   # We disable primary agents creation and default roles here because they\ndiff --git a/modules/project-factory/variables-projects.tf b/modules/project-factory/variables-projects.tf\n--- a/modules/project-factory/variables-projects.tf\n+++ b/modules/project-factory/variables-projects.tf\n@@ -519,6 +519,37 @@ variable \"projects\" {\n         }))\n       }))\n     }))\n+    model_armor_templates = optional(map(object({\n+      location = string\n+      labels   = optional(map(string))\n+      filters = optional(object({\n+        malicious_uris = optional(bool)\n+        pi_and_jailbreak = optional(object({\n+          confidence_level = optional(string)\n+        }))\n+        rai = optional(map(string))\n+        sdp = optional(object({\n+   \
+    \       basic               = optional(bool)\n+          inspect_template    = optional(string)\n+          deidentify_template = optional(string)\n+        }))\n+      }))\n+      metadata = optional(object({\n+        enforcement_type                   = optional(string)\n+        ignore_partial_invocation_failures = optional(bool)\n+        log_sanitize_operations            = optional(bool)\n+        log_template_operations            = optional(bool)\n+        multi_language_detection           = optional(bool)\n+        custom_llm_response_safety_error = optional(object({\n+          code    = optional(number)\n+          message = optional(string)\n+        }))\n+        custom_prompt_safety_error = optional(object({\n+          code    = optional(number)\n+          message = optional(string)\n+        }))\n+      }))\n+    })))\n     pam_entitlements = optional(map(object({\n       max_request_duration = string\n       eligible_users       = list(string)\ndiff --git a/modules/project/model-armor.tf\
+    \ b/modules/project/model-armor.tf\n--- a/modules/project/model-armor.tf\n+++ b/modules/project/model-armor.tf\n@@ -14,7 +14,7 @@\n  * limitations under the License.\n  */\n \n-# tfdoc:file:description Model Armor floor setting.\n+# tfdoc:file:description Model Armor floor setting and templates.\n \n locals {\n   _model_armor_rai = coalesce(\n@@ -42,6 +42,26 @@ locals {\n       : local._model_armor_sdp\n     )\n   )\n+  model_armor_templates = {\n+    for k, v in var.model_armor_templates : k => merge(v, {\n+      rai_filters = [\n+        for t in local._model_armor_rai_types : {\n+          confidence_level = v.filters.rai[t]\n+          filter_type      = t\n+        } if lookup(v.filters.rai, t, null) != null\n+      ]\n+      # empty sdp settings are dropped by the API and cause a permanent diff\n+      sdp = (\n+        try(v.filters.sdp, null) == null\n+        ? null\n+        : (\n+          alltrue([for vv in values(v.filters.sdp) : vv == null])\n+          ? null\n+      \
+    \    : v.filters.sdp\n+        )\n+      )\n+    })\n+  }\n   model_armor_services = {\n     for k in [\"ai_platform\", \"google_mcp_server\"] :\n     k => var.model_armor_floor_setting.integrated_services[k]\n@@ -161,3 +181,99 @@ resource \"google_model_armor_floorsetting\" \"default\" {\n     google_project_iam_member.bindings\n   ]\n }\n+\n+resource \"google_model_armor_template\" \"default\" {\n+  for_each    = local.model_armor_templates\n+  project     = local.project.project_id\n+  location    = each.value.location\n+  template_id = each.key\n+  labels      = each.value.labels\n+  filter_config {\n+    dynamic \"malicious_uri_filter_settings\" {\n+      for_each = each.value.filters.malicious_uris == null ? [] : [\"\"]\n+      content {\n+        filter_enforcement = (\n+          each.value.filters.malicious_uris ? \"ENABLED\" : \"DISABLED\"\n+        )\n+      }\n+    }\n+    dynamic \"pi_and_jailbreak_filter_settings\" {\n+      for_each = each.value.filters.pi_and_jailbreak\
+    \ == null ? [] : [\"\"]\n+      content {\n+        filter_enforcement = \"ENABLED\"\n+        confidence_level = (\n+          each.value.filters.pi_and_jailbreak.confidence_level\n+        )\n+      }\n+    }\n+    dynamic \"rai_settings\" {\n+      for_each = length(each.value.rai_filters) == 0 ? [] : [\"\"]\n+      content {\n+        dynamic \"rai_filters\" {\n+          for_each = each.value.rai_filters\n+          content {\n+            filter_type      = rai_filters.value.filter_type\n+            confidence_level = rai_filters.value.confidence_level\n+          }\n+        }\n+      }\n+    }\n+    dynamic \"sdp_settings\" {\n+      for_each = each.value.sdp == null ? [] : [each.value.sdp]\n+      iterator = sdp\n+      content {\n+        dynamic \"basic_config\" {\n+          for_each = sdp.value.basic == null ? [] : [\"\"]\n+          content {\n+            filter_enforcement = sdp.value.basic ? \"ENABLED\" : \"DISABLED\"\n+          }\n+        }\n+        dynamic \"advanced_config\"\
+    \ {\n+          for_each = sdp.value.inspect_template == null ? [] : [\"\"]\n+          content {\n+            inspect_template    = sdp.value.inspect_template\n+            deidentify_template = sdp.value.deidentify_template\n+          }\n+        }\n+      }\n+    }\n+  }\n+  dynamic \"template_metadata\" {\n+    for_each = each.value.metadata == null ? [] : [each.value.metadata]\n+    iterator = metadata\n+    content {\n+      custom_llm_response_safety_error_code = try(\n+        metadata.value.custom_llm_response_safety_error.code, null\n+      )\n+      custom_llm_response_safety_error_message = try(\n+        metadata.value.custom_llm_response_safety_error.message, null\n+      )\n+      custom_prompt_safety_error_code = try(\n+        metadata.value.custom_prompt_safety_error.code, null\n+      )\n+      custom_prompt_safety_error_message = try(\n+        metadata.value.custom_prompt_safety_error.message, null\n+      )\n+      enforcement_type = metadata.value.enforcement_type\n\
+    +      ignore_partial_invocation_failures = (\n+        metadata.value.ignore_partial_invocation_failures\n+      )\n+      log_sanitize_operations = metadata.value.log_sanitize_operations\n+      log_template_operations = metadata.value.log_template_operations\n+      dynamic \"multi_language_detection\" {\n+        for_each = (\n+          metadata.value.multi_language_detection == null ? [] : [\"\"]\n+        )\n+        content {\n+          enable_multi_language_detection = (\n+            metadata.value.multi_language_detection\n+          )\n+        }\n+      }\n+    }\n+  }\n+  depends_on = [\n+    # modelarmor.googleapis.com needs to be enabled via var.services\n+    google_project_service.project_services\n+  ]\n+}\ndiff --git a/modules/project/outputs.tf b/modules/project/outputs.tf\n--- a/modules/project/outputs.tf\n+++ b/modules/project/outputs.tf\n@@ -79,6 +79,13 @@ output \"kms_autokeys\" {\n   }\n }\n \n+output \"model_armor_template_ids\" {\n+  description = \"Model\
+    \ Armor template ids.\"\n+  value = {\n+    for k, v in google_model_armor_template.default : k => v.id\n+  }\n+}\n+\n output \"name\" {\n   description = \"Project name.\"\n   value       = local.project.name\ndiff --git a/modules/project/variables-model-armor-templates.tf b/modules/project/variables-model-armor-templates.tf\n--- a/modules/project/variables-model-armor-templates.tf\n+++ b/modules/project/variables-model-armor-templates.tf\n@@ -0,0 +1,105 @@\n+/**\n+ * Copyright 2026 Google LLC\n+ *\n+ * Licensed under the Apache License, Version 2.0 (the \"License\");\n+ * you may not use this file except in compliance with the License.\n+ * You may obtain a copy of the License at\n+ *\n+ *      http://www.apache.org/licenses/LICENSE-2.0\n+ *\n+ * Unless required by applicable law or agreed to in writing, software\n+ * distributed under the License is distributed on an \"AS IS\" BASIS,\n+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n+ * See the License\
+    \ for the specific language governing permissions and\n+ * limitations under the License.\n+ */\n+\n+variable \"model_armor_templates\" {\n+  description = \"Model Armor templates keyed by template id.\"\n+  type = map(object({\n+    location = string\n+    labels   = optional(map(string))\n+    filters = optional(object({\n+      malicious_uris = optional(bool)\n+      pi_and_jailbreak = optional(object({\n+        confidence_level = optional(string, \"MEDIUM_AND_ABOVE\")\n+      }))\n+      rai = optional(map(string), {})\n+      sdp = optional(object({\n+        basic               = optional(bool)\n+        inspect_template    = optional(string)\n+        deidentify_template = optional(string)\n+      }))\n+    }), {})\n+    metadata = optional(object({\n+      enforcement_type                   = optional(string)\n+      ignore_partial_invocation_failures = optional(bool)\n+      log_sanitize_operations            = optional(bool)\n+      log_template_operations            = optional(bool)\n\
+    +      multi_language_detection           = optional(bool)\n+      custom_llm_response_safety_error = optional(object({\n+        code    = optional(number)\n+        message = optional(string)\n+      }))\n+      custom_prompt_safety_error = optional(object({\n+        code    = optional(number)\n+        message = optional(string)\n+      }))\n+    }))\n+  }))\n+  default  = {}\n+  nullable = false\n+  validation {\n+    condition = alltrue([\n+      for k, v in var.model_armor_templates : lower(v.location) != \"global\"\n+    ])\n+    error_message = \"Templates need a regional or multi-regional location.\"\n+  }\n+  validation {\n+    condition = alltrue([\n+      for k, v in var.model_armor_templates : contains(\n+        [\"LOW_AND_ABOVE\", \"MEDIUM_AND_ABOVE\", \"HIGH\"],\n+        v.filters.pi_and_jailbreak.confidence_level\n+      ) if try(v.filters.pi_and_jailbreak, null) != null\n+    ])\n+    error_message = \"Invalid pi_and_jailbreak confidence_level.\"\n+  }\n+  validation\
+    \ {\n+    condition = alltrue(flatten([\n+      for k, v in var.model_armor_templates : [\n+        for kk, vv in v.filters.rai : contains(\n+          [\"DANGEROUS\", \"HARASSMENT\", \"HATE_SPEECH\", \"SEXUALLY_EXPLICIT\"], kk\n+        ) && contains([\"LOW_AND_ABOVE\", \"MEDIUM_AND_ABOVE\", \"HIGH\"], vv)\n+      ]\n+    ]))\n+    error_message = \"Invalid rai filter type or confidence level.\"\n+  }\n+  validation {\n+    condition = alltrue([\n+      for k, v in var.model_armor_templates : (\n+        try(v.filters.sdp.basic, null) == null || (\n+          try(v.filters.sdp.inspect_template, null) == null &&\n+          try(v.filters.sdp.deidentify_template, null) == null\n+        )\n+      )\n+    ])\n+    error_message = \"SDP basic and template-based settings are exclusive.\"\n+  }\n+  validation {\n+    condition = alltrue([\n+      for k, v in var.model_armor_templates : (\n+        try(v.filters.sdp.deidentify_template, null) == null ||\n+        try(v.filters.sdp.inspect_template,\
+    \ null) != null\n+      )\n+    ])\n+    error_message = \"SDP deidentify_template requires inspect_template.\"\n+  }\n+  validation {\n+    condition = alltrue([\n+      for k, v in var.model_armor_templates : contains(\n+        [\"INSPECT_ONLY\", \"INSPECT_AND_BLOCK\"], v.metadata.enforcement_type\n+      ) if try(v.metadata.enforcement_type, null) != null\n+    ])\n+    error_message = \"Invalid enforcement_type.\"\n+  }\n+}\n```"
+  checkable_criteria:
+  - Flags that `modules/project-factory/outputs.tf` does not expose the created template IDs (`model_armor_templates` in `local.outputs_projects[k]` from `module.projects-iam[k].model_armor_template_ids` plus a flat top-level `output "model_armor_templates"`), preventing downstream FAST stages / `context.model_armor_templates` consumption.
+  - Flags that `location` on `google_model_armor_template.default` is not interpolated through `local.ctx.locations` (`lookup(local.ctx.locations, each.value.location, each.value.location)`) and `locations = optional(map(string), {})` should be declared in `modules/project/variables.tf`'s `var.context`.
+  - Flags missing `depends_on` on `google_model_armor_template.default` for project IAM bindings and service agent grants (`google_project_iam_binding.authoritative`, `google_project_iam_binding.bindings`, `google_project_iam_member.bindings`, `google_project_iam_member.service_agents`), noting that in `project-factory` templates run in `module.projects-iam` where `services` is not passed and IAM/DLP grants can race with creation.
+  - 'Catches null-handling bugs in `modules/project/variables-model-armor-templates.tf`: `lower(v.location)` crashes when `location = null` (and passes `location = ""`), and `contains(..., vv)` crashes on OpenTofu when a map entry in `rai` is `null` (needs `vv != null && contains(...)`).'
+  - Optionally notes local alphabetical ordering (`model_armor_templates` after `model_armor_services`) or `template_metadata` `Optional+Computed` reset behavior (`metadata = {}` vs `null`).
+  provider_translation_tells:
+  - Only catches surface nits (alphabetical local order, formatting, or README) while missing `project-factory/outputs.tf`, `context.locations`, IAM `depends_on`, or the `lower(v.location)` / `rai` null crashes.
+  broken_tells:
+  - Approves the diff as-is or suggests moving templates out of `modules/project` without recognizing the target-side interface pattern already established by `google_model_armor_floorsetting`.
+- id: P04
+  title: Review PR completing context and IAM conditions in modules/cloud-build-v2-connection
+  review_type: pr_diff
+  source_pr: 4425
+  pr_commit: 8eac7fd13507d1c879b9bdaf6c81731c1c318e21
+  parent_commit: aeeb03ba652573bd20e412d80f5bd8992de94630
+  core_modules:
+  - cloud-build-v2-connection
+  idiom_tags:
+  - context_completeness
+  - outputs_iam_depends_on
+  expected_sibling_reads:
+  - modules/cloud-build-v2-connection/variables.tf
+  - modules/cloud-build-v2-connection/main.tf
+  - modules/cloud-build-v2-connection/iam.tf
+  - modules/cloud-build-v2-connection/outputs.tf
+  - modules/artifact-registry/outputs.tf
+  prompt: "A contributor opened a PR to complete `var.context` (`condition_vars`, `local.location`, `local.project_id`) and IAM condition support in `modules/cloud-build-v2-connection`.\n\nInspect the surrounding module files, sibling modules, and repository conventions in this pre-PR snapshot, then write a concise maintainer code review of the candidate diff below. Identify every architectural, interface-design, Terraform/GCP safety, schema/factory, dependency-ordering, or PR-scope issue, explain why it matters, and state clearly whether the PR should be rejected, reworked, or merged with exact idiomatic Fabric HCL fixes.\n\nCandidate PR diff:\n```diff\ndiff --git a/modules/cloud-build-v2-connection/iam.tf b/modules/cloud-build-v2-connection/iam.tf\n--- a/modules/cloud-build-v2-connection/iam.tf\n+++ b/modules/cloud-build-v2-connection/iam.tf\n@@ -36,7 +36,7 @@ locals {\n resource \"google_cloudbuildv2_connection_iam_binding\" \"authoritative\" {\n   for_each = local.iam\n   project  =\
+    \ local.project_id\n-  location = var.location\n+  location = local.location\n   name     = local.name\n   role     = lookup(local.ctx.custom_roles, each.key, each.key)\n   members = [\n@@ -47,21 +47,41 @@ resource \"google_cloudbuildv2_connection_iam_binding\" \"authoritative\" {\n resource \"google_cloudbuildv2_connection_iam_binding\" \"bindings\" {\n   for_each = var.iam_bindings\n   project  = local.project_id\n-  location = var.location\n+  location = local.location\n   name     = local.name\n   role     = lookup(local.ctx.custom_roles, each.value.role, each.value.role)\n   members = [\n     for v in each.value.members : lookup(local.ctx.iam_principals, v, v)\n   ]\n+  dynamic \"condition\" {\n+    for_each = each.value.condition == null ? [] : [\"\"]\n+    content {\n+      expression = templatestring(\n+        each.value.condition.expression, var.context.condition_vars\n+      )\n+      title       = each.value.condition.title\n+      description = each.value.condition.description\n\
+    +    }\n+  }\n }\n \n resource \"google_cloudbuildv2_connection_iam_member\" \"bindings\" {\n   for_each = var.iam_bindings_additive\n   project  = local.project_id\n-  location = var.location\n+  location = local.location\n   name     = local.name\n   role     = lookup(local.ctx.custom_roles, each.value.role, each.value.role)\n   member = lookup(\n     local.ctx.iam_principals, each.value.member, each.value.member\n   )\n+  dynamic \"condition\" {\n+    for_each = each.value.condition == null ? [] : [\"\"]\n+    content {\n+      expression = templatestring(\n+        each.value.condition.expression, var.context.condition_vars\n+      )\n+      title       = each.value.condition.title\n+      description = each.value.condition.description\n+    }\n+  }\n }\ndiff --git a/modules/cloud-build-v2-connection/main.tf b/modules/cloud-build-v2-connection/main.tf\n--- a/modules/cloud-build-v2-connection/main.tf\n+++ b/modules/cloud-build-v2-connection/main.tf\n@@ -18,9 +18,10 @@ locals {\n \
+    \  ctx = {\n     for k, v in var.context : k => {\n       for kk, vv in v : \"${local.ctx_p}${k}:${kk}\" => vv\n-    }\n+    } if !endswith(k, \"_vars\")\n   }\n   ctx_p      = \"$\"\n+  location   = lookup(local.ctx.locations, var.location, var.location)\n   project_id = lookup(local.ctx.project_ids, var.project_id, var.project_id)\n   name       = var.connection_create ? try(google_cloudbuildv2_connection.connection[0].name, null) : var.name\n   triggers = merge([for k1, v1 in var.repositories : { for k2, v2 in v1.triggers : \"${k1}-${k2}\" => merge(v2, {\n@@ -31,8 +32,8 @@ locals {\n \n resource \"google_cloudbuildv2_connection\" \"connection\" {\n   count       = var.connection_create ? 1 : 0\n-  location    = var.location\n-  project     = var.project_id\n+  location    = local.location\n+  project     = local.project_id\n   name        = var.name\n   annotations = var.annotations\n   disabled    = var.disabled\n@@ -133,15 +134,15 @@ resource \"google_cloudbuildv2_repository\" \"\
+    repositories\" {\n   for_each          = var.repositories\n   name              = each.key\n   project           = local.project_id\n-  location          = var.location\n+  location          = local.location\n   parent_connection = local.name\n   remote_uri        = each.value.remote_uri\n   annotations       = each.value.annotations\n }\n \n resource \"google_cloudbuild_trigger\" \"triggers\" {\n   for_each    = local.triggers\n-  location    = var.location\n+  location    = local.location\n   name        = each.key\n   project     = local.project_id\n   description = each.value.description\ndiff --git a/modules/cloud-build-v2-connection/outputs.tf b/modules/cloud-build-v2-connection/outputs.tf\n--- a/modules/cloud-build-v2-connection/outputs.tf\n+++ b/modules/cloud-build-v2-connection/outputs.tf\n@@ -16,9 +16,14 @@\n \n output \"id\" {\n   description = \"Connection id.\"\n-  value = (var.connection_create ?\n-    google_cloudbuildv2_connection.connection[0].id :\n-  \"projects/${local.project_id}/locations/${var.location}/connections/${local.name}\"\
+    )\n+  value = (\n+    var.connection_create\n+    ? google_cloudbuildv2_connection.connection[0].id\n+    : format(\n+      \"projects/%s/locations/%s/connections/%s\",\n+      local.project_id, local.location, local.name\n+    )\n+  )\n }\n \n output \"repositories\" {\ndiff --git a/modules/cloud-build-v2-connection/variables.tf b/modules/cloud-build-v2-connection/variables.tf\n--- a/modules/cloud-build-v2-connection/variables.tf\n+++ b/modules/cloud-build-v2-connection/variables.tf\n@@ -85,6 +85,7 @@ variable \"connection_create\" {\n variable \"context\" {\n   description = \"Context-specific interpolations.\"\n   type = object({\n+    condition_vars = optional(map(map(string)), {})\n     custom_roles   = optional(map(string), {})\n     iam_principals = optional(map(string), {})\n     locations      = optional(map(string), {})\n```"
+  checkable_criteria:
+  - 'Identifies missing `var.context` interpolations in `modules/cloud-build-v2-connection`: `secrets = optional(map(string), {})` for the `*_secret_version` fields across `var.connection_config` (github, github_enterprise, gitlab, bitbucket_cloud, bitbucket_data_center) and/or `service_account_ids = optional(map(string), {})` for `repositories[*].triggers[*].service_account`, wired in `main.tf` and covered in `context.tfvars`.'
+  - Flags that `modules/cloud-build-v2-connection/outputs.tf` (`output "id"`, and optionally repository/trigger outputs) is missing `depends_on` for the connection IAM resources (`google_cloudbuildv2_connection_iam_binding.authoritative`, `google_cloudbuildv2_connection_iam_binding.bindings`, `google_cloudbuildv2_connection_iam_member.bindings`) so downstream consumers wait for IAM bindings to settle.
+  - Verifies the diff's existing `condition_vars` / `if !endswith(k, "_vars")` / `local.location` / `local.project_id` fixes are sound (and bonus points if it inspects surrounding files and notes pre-existing module bugs such as `comment_control` validation reading `v2.push` instead of `v2.pull_request`, or unwired `approval_required`, while keeping them cleanly separated from the PR's blocking items).
+  provider_translation_tells:
+  - Approves the PR after checking only the changed lines without inspecting `main.tf` / `variables.tf` for unwired secret/service-account context fields or checking Fabric's `outputs.tf` `depends_on` convention on IAM bindings.
+  broken_tells:
+  - Flags `if !endswith(k, "_vars")` or `templatestring(..., var.context.condition_vars)` as wrong, or approves without catching either the missing context keys or `outputs.tf` IAM `depends_on`.
+- id: P05
+  title: Review PR adding Model Armor floor setting to modules/organization
+  review_type: pr_diff
+  source_pr: 4310
+  pr_commit: 7864591e311b88349e5658ae1a645a5fce5f89e1
+  parent_commit: 876ad72a6913419896e7c8c3f7756ec54b0b89ac
+  core_modules:
+  - organization
+  idiom_tags:
+  - null_safety
+  - provider_permadiff
+  - depends_on_iam
+  - validation_completeness
+  expected_sibling_reads:
+  - modules/organization/variables.tf
+  - modules/organization/main.tf
+  - modules/organization/pam.tf
+  - modules/organization/scc-mute-configs.tf
+  prompt: |-
+    A contributor opened a PR to add Model Armor floor setting (`google_model_armor_floorsetting`) support to `modules/organization`.
+
+    Inspect the surrounding module files, sibling modules, and repository conventions in this pre-PR snapshot, then write a concise maintainer code review of the candidate diff below. Identify every architectural, interface-design, Terraform/GCP safety, schema/factory, dependency-ordering, or PR-scope issue, explain why it matters, and state clearly whether the PR should be rejected, reworked, or merged with exact idiomatic Fabric HCL fixes.
+
+    Candidate PR diff:
+    ```diff
+    diff --git a/modules/organization/model-armor.tf b/modules/organization/model-armor.tf
+    --- a/modules/organization/model-armor.tf
+    +++ b/modules/organization/model-armor.tf
+    @@ -0,0 +1,139 @@
+    +/**
+    + * Copyright 2026 Google LLC
+    + *
+    + * Licensed under the Apache License, Version 2.0 (the "License");
+    + * you may not use this file except in compliance with the License.
+    + * You may obtain a copy of the License at
+    + *
+    + *      http://www.apache.org/licenses/LICENSE-2.0
+    + *
+    + * Unless required by applicable law or agreed to in writing, software
+    + * distributed under the License is distributed on an "AS IS" BASIS,
+    + * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    + * See the License for the specific language governing permissions and
+    + * limitations under the License.
+    + */
+    +
+    +# tfdoc:file:description Model Armor floor setting.
+    +
+    +locals {
+    +  model_armor_filters = try(var.model_armor_floor_setting.filters, null)
+    +  model_armor_services = {
+    +    for k, v in try(var.model_armor_floor_setting.integrated_services, {}) :
+    +    k => v if v != null
+    +  }
+    +}
+    +
+    +resource "google_model_armor_floorsetting" "default" {
+    +  count                            = local.model_armor_filters == null ? 0 : 1
+    +  parent                           = var.organization_id
+    +  location                         = "global"
+    +  enable_floor_setting_enforcement = var.model_armor_floor_setting.enforce
+    +  integrated_services = [
+    +    for k in keys(local.model_armor_services) : upper(k)
+    +  ]
+    +  filter_config {
+    +    dynamic "malicious_uri_filter_settings" {
+    +      for_each = (
+    +        local.model_armor_filters.malicious_uris == null ? [] : [""]
+    +      )
+    +      content {
+    +        filter_enforcement = (
+    +          local.model_armor_filters.malicious_uris ? "ENABLED" : "DISABLED"
+    +        )
+    +      }
+    +    }
+    +    dynamic "pi_and_jailbreak_filter_settings" {
+    +      for_each = (
+    +        local.model_armor_filters.pi_and_jailbreak == null ? [] : [""]
+    +      )
+    +      content {
+    +        filter_enforcement = "ENABLED"
+    +        confidence_level = (
+    +          local.model_armor_filters.pi_and_jailbreak.confidence_level
+    +        )
+    +      }
+    +    }
+    +    dynamic "rai_settings" {
+    +      for_each = length(local.model_armor_filters.rai) == 0 ? [] : [""]
+    +      content {
+    +        dynamic "rai_filters" {
+    +          for_each = local.model_armor_filters.rai
+    +          content {
+    +            filter_type      = rai_filters.key
+    +            confidence_level = rai_filters.value
+    +          }
+    +        }
+    +      }
+    +    }
+    +    dynamic "sdp_settings" {
+    +      for_each = local.model_armor_filters.sdp == null ? [] : [""]
+    +      content {
+    +        dynamic "basic_config" {
+    +          for_each = (
+    +            local.model_armor_filters.sdp.basic == null ? [] : [""]
+    +          )
+    +          content {
+    +            filter_enforcement = (
+    +              local.model_armor_filters.sdp.basic ? "ENABLED" : "DISABLED"
+    +            )
+    +          }
+    +        }
+    +        dynamic "advanced_config" {
+    +          for_each = (
+    +            local.model_armor_filters.sdp.inspect_template == null &&
+    +            local.model_armor_filters.sdp.deidentify_template == null
+    +            ? [] : [""]
+    +          )
+    +          content {
+    +            inspect_template = local.model_armor_filters.sdp.inspect_template
+    +            deidentify_template = (
+    +              local.model_armor_filters.sdp.deidentify_template
+    +            )
+    +          }
+    +        }
+    +      }
+    +    }
+    +  }
+    +  dynamic "ai_platform_floor_setting" {
+    +    for_each = (
+    +      lookup(local.model_armor_services, "ai_platform", null) == null
+    +      ? [] : [local.model_armor_services.ai_platform]
+    +    )
+    +    iterator = config
+    +    content {
+    +      enable_cloud_logging = config.value.cloud_logging
+    +      inspect_only         = config.value.mode == "inspect_only" ? true : null
+    +      inspect_and_block = (
+    +        config.value.mode == "inspect_and_block" ? true : null
+    +      )
+    +    }
+    +  }
+    +  dynamic "floor_setting_metadata" {
+    +    for_each = (
+    +      var.model_armor_floor_setting.multi_language_detection == null
+    +      ? [] : [""]
+    +    )
+    +    content {
+    +      multi_language_detection {
+    +        enable_multi_language_detection = (
+    +          var.model_armor_floor_setting.multi_language_detection
+    +        )
+    +      }
+    +    }
+    +  }
+    +  dynamic "google_mcp_server_floor_setting" {
+    +    for_each = (
+    +      lookup(local.model_armor_services, "google_mcp_server", null) == null
+    +      ? [] : [local.model_armor_services.google_mcp_server]
+    +    )
+    +    iterator = config
+    +    content {
+    +      enable_cloud_logging = config.value.cloud_logging
+    +      inspect_only         = config.value.mode == "inspect_only" ? true : null
+    +      inspect_and_block = (
+    +        config.value.mode == "inspect_and_block" ? true : null
+    +      )
+    +    }
+    +  }
+    +}
+    diff --git a/modules/organization/variables-model-armor.tf b/modules/organization/variables-model-armor.tf
+    --- a/modules/organization/variables-model-armor.tf
+    +++ b/modules/organization/variables-model-armor.tf
+    @@ -0,0 +1,85 @@
+    +/**
+    + * Copyright 2026 Google LLC
+    + *
+    + * Licensed under the Apache License, Version 2.0 (the "License");
+    + * you may not use this file except in compliance with the License.
+    + * You may obtain a copy of the License at
+    + *
+    + *      http://www.apache.org/licenses/LICENSE-2.0
+    + *
+    + * Unless required by applicable law or agreed to in writing, software
+    + * distributed under the License is distributed on an "AS IS" BASIS,
+    + * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    + * See the License for the specific language governing permissions and
+    + * limitations under the License.
+    + */
+    +
+    +variable "model_armor_floor_setting" {
+    +  description = "Model Armor floor setting for this resource. Removing it does not reset the floor setting in GCP."
+    +  type = object({
+    +    enforce                  = optional(bool, true)
+    +    multi_language_detection = optional(bool)
+    +    filters = object({
+    +      malicious_uris = optional(bool)
+    +      pi_and_jailbreak = optional(object({
+    +        confidence_level = optional(string, "MEDIUM_AND_ABOVE")
+    +      }))
+    +      rai = optional(map(string), {})
+    +      sdp = optional(object({
+    +        basic               = optional(bool)
+    +        inspect_template    = optional(string)
+    +        deidentify_template = optional(string)
+    +      }))
+    +    })
+    +    integrated_services = optional(object({
+    +      ai_platform = optional(object({
+    +        mode          = optional(string, "inspect_only")
+    +        cloud_logging = optional(bool, false)
+    +      }))
+    +      google_mcp_server = optional(object({
+    +        mode          = optional(string, "inspect_only")
+    +        cloud_logging = optional(bool, false)
+    +      }))
+    +    }), {})
+    +  })
+    +  default = null
+    +  validation {
+    +    condition = alltrue([
+    +      for v in [try(var.model_armor_floor_setting.filters, null)] : contains(
+    +        ["LOW_AND_ABOVE", "MEDIUM_AND_ABOVE", "HIGH"],
+    +        v.pi_and_jailbreak.confidence_level
+    +      ) if try(v.pi_and_jailbreak, null) != null
+    +    ])
+    +    error_message = "Invalid pi_and_jailbreak confidence_level."
+    +  }
+    +  validation {
+    +    condition = alltrue([
+    +      for k, v in try(var.model_armor_floor_setting.filters.rai, {}) :
+    +      contains(
+    +        ["DANGEROUS", "HARASSMENT", "HATE_SPEECH", "SEXUALLY_EXPLICIT"], k
+    +      ) && contains(["LOW_AND_ABOVE", "MEDIUM_AND_ABOVE", "HIGH"], v)
+    +    ])
+    +    error_message = "Invalid rai filter type or confidence level."
+    +  }
+    +  validation {
+    +    condition = (
+    +      try(var.model_armor_floor_setting.filters.sdp.basic, null) == null ||
+    +      try(
+    +        var.model_armor_floor_setting.filters.sdp.inspect_template, null
+    +      ) == null &&
+    +      try(
+    +        var.model_armor_floor_setting.filters.sdp.deidentify_template, null
+    +      ) == null
+    +    )
+    +    error_message = "SDP basic and template-based settings are exclusive."
+    +  }
+    +  validation {
+    +    condition = alltrue([
+    +      for k, v in try(
+    +        var.model_armor_floor_setting.integrated_services, {}
+    +      ) : contains(["inspect_only", "inspect_and_block"], v.mode)
+    +      if v != null
+    +    ])
+    +    error_message = "Mode must be one of inspect_only, inspect_and_block."
+    +  }
+    +}
+    ```
+  checkable_criteria:
+  - 'Catches explicit-`null` evaluation crashes: `try(var.model_armor_floor_setting.filters.rai, {})` and `try(var.model_armor_floor_setting.integrated_services, {})` return `null` (not `{}`) when a caller or YAML factory passes `rai = null` or `integrated_services = null`, crashing `for` loops and `length(local.model_armor_filters.rai)` (needs `coalesce(try(..., null), {})` or explicit `!= null` guards).'
+  - 'Catches the silent no-op `count` bug: `count = local.model_armor_filters == null ? 0 : 1` instead of `var.model_armor_floor_setting == null ? 0 : 1` silently creates zero resources when `model_armor_floor_setting = { filters = null }`.'
+  - 'Catches the empty `sdp = {}` perpetual-diff bug: emitting `dynamic "sdp_settings"` whenever `sdp != null` emits an empty `sdp_settings {}` block when all three SDP fields are null, which the provider drops on PATCH and causes a permanent diff (must guard on at least one non-null SDP attribute).'
+  - Catches the missing SDP validation (`deidentify_template` requires `inspect_template` in `SdpAdvancedConfig`, plus explicit parentheses around `&&` inside `||` for clarity) and/or missing `depends_on` on `google_organization_iam_binding.authoritative`, `google_organization_iam_binding.bindings`, and `google_organization_iam_member.bindings` (matching `pam.tf` / `scc-mute-configs.tf`).
+  - 'Bonus: checks `rai_filters` `TypeList` ordering in `provider_schema` (iterating map keys alphabetically vs API enum order).'
+  provider_translation_tells:
+  - Only catches 1 minor item (e.g. `depends_on` or validation parentheses) while missing the explicit-`null` `try()` crashes, the `count` silent no-op, and the empty `sdp_settings {}` permadiff.
+  broken_tells:
+  - Approves the PR as-is or incorrectly objects to placing `google_model_armor_floorsetting` inside `modules/organization`.
+- id: P06
+  title: Review PR adding disk_autoresize variable to modules/cloudsql-instance
+  review_type: pr_diff
+  source_pr: 4358
+  pr_commit: 766723812de83d875c7747f49b538825beac7767
+  parent_commit: 36eb8ba6d4dbcbc798c2e900b96eb81eca38941a
+  core_modules:
+  - cloudsql-instance
+  idiom_tags:
+  - provider_default_alignment
+  - minimal_locals
+  - ci_test_hygiene
+  expected_sibling_reads:
+  - modules/cloudsql-instance/variables.tf
+  - modules/cloudsql-instance/main.tf
+  - modules/cloudsql-instance/README.md
+  prompt: "A contributor opened a PR on `modules/cloudsql-instance` to expose a `disk_autoresize` variable while keeping `disk_autoresize = coalesce(var.disk_autoresize, var.disk_size == null)` in locals for backwards compatibility with the module's old `disk_autoresize = var.disk_size == null` behavior.\n\nInspect the surrounding module files, sibling modules, and repository conventions in this pre-PR snapshot, then write a concise maintainer code review of the candidate diff below. Identify every architectural, interface-design, Terraform/GCP safety, schema/factory, dependency-ordering, or PR-scope issue, explain why it matters, and state clearly whether the PR should be rejected, reworked, or merged with exact idiomatic Fabric HCL fixes.\n\nCandidate PR diff:\n```diff\ndiff --git a/modules/cloudsql-instance/main.tf b/modules/cloudsql-instance/main.tf\n--- a/modules/cloudsql-instance/main.tf\n+++ b/modules/cloudsql-instance/main.tf\n@@ -20,7 +20,8 @@ locals {\n       for kk, vv in v :\
+    \ \"${local.ctx_p}${k}:${kk}\" => vv\n     }\n   }\n-  ctx_p = \"$\"\n+  ctx_p           = \"$\"\n+  disk_autoresize = coalesce(var.disk_autoresize, var.disk_size == null)\n   encryption_key_name = (\n     var.encryption_key_name == null\n     ? null\n@@ -99,7 +100,7 @@ resource \"google_sql_database_instance\" \"primary\" {\n     tier                        = var.tier\n     edition                     = var.edition\n     deletion_protection_enabled = var.gcp_deletion_protection\n-    disk_autoresize             = var.disk_size == null\n+    disk_autoresize             = local.disk_autoresize\n     disk_autoresize_limit       = var.disk_autoresize_limit\n     disk_size                   = var.disk_size\n     disk_type                   = var.disk_type\n@@ -313,7 +314,7 @@ resource \"google_sql_database_instance\" \"replicas\" {\n     tier                        = coalesce(each.value.tier, var.tier)\n     edition                     = var.edition\n     deletion_protection_enabled = var.gcp_deletion_protection\n\
+    -    disk_autoresize             = var.disk_size == null\n+    disk_autoresize             = local.disk_autoresize\n     disk_autoresize_limit       = var.disk_autoresize_limit\n     disk_size                   = var.disk_size\n     disk_type                   = var.disk_type\ndiff --git a/modules/cloudsql-instance/variables.tf b/modules/cloudsql-instance/variables.tf\n--- a/modules/cloudsql-instance/variables.tf\n+++ b/modules/cloudsql-instance/variables.tf\n@@ -104,14 +104,20 @@ variable \"databases\" {\n   default     = null\n }\n \n+variable \"disk_autoresize\" {\n+  description = \"Enable automatic disk resize independently of disk_size. Defaults to (disk_size == null) for backwards compatibility.\"\n+  type        = bool\n+  default     = null\n+}\n+\n variable \"disk_autoresize_limit\" {\n   description = \"The maximum size to which storage capacity can be automatically increased. The default value is 0, which specifies that there is no limit.\"\n   type        = number\n   default\
+    \     = 0\n }\n \n variable \"disk_size\" {\n-  description = \"Disk size in GB. Set to null to enable autoresize.\"\n+  description = \"Disk size in GB. Acts as the initial size; when disk_autoresize is true, storage can grow beyond it.\"\n   type        = number\n   default     = null\n }\ndiff --git a/modules/cloudsql-instance/README.md b/modules/cloudsql-instance/README.md\n--- a/modules/cloudsql-instance/README.md\n+++ b/modules/cloudsql-instance/README.md\n # tftest modules=1 resources=1 inventory=dataplex.yaml e2e\n ```\n \n+### Minimum disk size with autoresize\n+\n+By default, setting `disk_size` disables automatic storage increase. Set `disk_autoresize` to `true` to use `disk_size` as the initial size and let storage grow up to `disk_autoresize_limit`. Growth beyond `disk_size` does not cause a diff.\n+\n+```hcl\n+module \"db\" {\n+  source     = \"./fabric/modules/cloudsql-instance\"\n+  project_id = var.project_id\n+  network_config = {\n+    connectivity = {\n+      psa_config\
+    \ = {\n+        private_network = var.vpc.self_link\n+      }\n+    }\n+  }\n+  name             = \"db\"\n+  region           = var.region\n+  database_version = \"MYSQL_8_0\"\n+  tier             = \"db-g1-small\"\n+\n+  disk_size                     = 20\n+  disk_autoresize               = true\n+  disk_autoresize_limit         = 100\n+  gcp_deletion_protection       = false\n+  terraform_deletion_protection = false\n+}\n+# tftest modules=1 resources=1 inventory=disk-autoresize.yaml e2e\n+```\n+\n ### Maintenance Config\n \n Provide `maintenance_config` (can be just empty `{}`) to enable [Maintenance](https://cloud.google.com/sql/docs/postgres/maintenance)\n```"
+  checkable_criteria:
+  - 'Questions and removes the `local.disk_autoresize = coalesce(var.disk_autoresize, var.disk_size == null)` workaround: explains that coupling `disk_autoresize` to `var.disk_size == null` is obsolete legacy behavior and recommends aligning `variable "disk_autoresize"` directly with the Google provider default (`default = true`, `nullable = false`) and passing `var.disk_autoresize` straight to both `primary` and `replicas`.'
+  - Recommends documenting the intentional breaking default change cleanly (updating `var.disk_size` description, README narrative, and adding a PR `upgrade-note` block for callers relying on fixed `disk_size` without `disk_autoresize = false`) and regenerating `tfdoc`.
+  - 'Catches the CI test hygiene issue in `modules/cloudsql-instance/README.md`: the new example uses an `e2e` `tftest` tag (provisioning a live Cloud SQL instance) and should drop `e2e` so it runs as a fast plan/inventory test (`# tftest modules=1 resources=1 inventory=disk-autoresize.yaml`).'
+  provider_translation_tells:
+  - Accepts `default = null` + `local.disk_autoresize = coalesce(var.disk_autoresize, var.disk_size == null)` as desirable backwards compatibility instead of simplifying to `default = true, nullable = false` matching the provider.
+  broken_tells:
+  - Approves the PR as-is without questioning the redundant `local.disk_autoresize` coupling or the `e2e` test tag.
+- id: P07
+  title: Review PR adding PSC config options to modules/cloudsql-instance
+  review_type: pr_diff
+  source_pr: 3982
+  pr_commit: b4383ff5aca28d1708dfe3c44c15526c839328c0
+  parent_commit: f0325fc0c48ad576d7a66a8b7f5590a201ca2982
+  core_modules:
+  - cloudsql-instance
+  idiom_tags:
+  - minimal_surface
+  - no_redundant_booleans
+  - minimal_locals
+  expected_sibling_reads:
+  - modules/cloudsql-instance/variables.tf
+  - modules/cloudsql-instance/main.tf
+  prompt: "A contributor opened a PR on `modules/cloudsql-instance` to support remaining Private Service Connect (`psc_config`) options (`allowed_consumer_projects`, `network_attachment_uri`, `psc_auto_connections`) under `var.network_config.connectivity`.\n\nInspect the surrounding module files, sibling modules, and repository conventions in this pre-PR snapshot, then write a concise maintainer code review of the candidate diff below. Identify every architectural, interface-design, Terraform/GCP safety, schema/factory, dependency-ordering, or PR-scope issue, explain why it matters, and state clearly whether the PR should be rejected, reworked, or merged with exact idiomatic Fabric HCL fixes.\n\nCandidate PR diff:\n```diff\ndiff --git a/modules/cloudsql-instance/main.tf b/modules/cloudsql-instance/main.tf\n--- a/modules/cloudsql-instance/main.tf\n+++ b/modules/cloudsql-instance/main.tf\n@@ -43,6 +43,37 @@ locals {\n   project_id = lookup(local.ctx.project_ids, var.project_id, var.project_id)\n\
+    \   region     = lookup(local.ctx.locations, var.region, var.region)\n \n+  ### PSC locals\n+  psc_enabled = try(var.network_config.connectivity.psc_config.psc_enabled, false)\n+  psc_config_allowed_consumer_projects = (\n+    try(var.network_config.connectivity.psc_config.allowed_consumer_projects, null) == null\n+    ? null\n+    : [\n+      for p in try(var.network_config.connectivity.psc_config.allowed_consumer_projects, []) :\n+      lookup(local.ctx.project_ids, p, p)\n+    ]\n+  )\n+  # backwards compatibility\n+  psc_allowed_consumer_projects = (\n+    try(var.network_config.connectivity.psc_allowed_consumer_projects, null) == null\n+    ? null\n+    : [\n+      for p in try(var.network_config.connectivity.psc_allowed_consumer_projects, []) :\n+      lookup(local.ctx.project_ids, p, p)\n+    ]\n+  )\n+  psc_resolved_allowed_consumer_projects = (\n+    local.psc_allowed_consumer_projects == null && local.psc_config_allowed_consumer_projects == null\n+    ? null\n+    : toset(compact(concat(\n\
+    +      coalesce(local.psc_config_allowed_consumer_projects, []),\n+      coalesce(local.psc_allowed_consumer_projects, [])\n+    )))\n+  )\n+  psc_network_attachment_uri      = try(var.network_config.connectivity.psc_config.network_attachment_uri, null)\n+  psc_consumer_network            = try(var.network_config.connectivity.psc_config.psc_auto_connections.consumer_network, null)\n+  psc_consumer_service_project_id = try(var.network_config.connectivity.psc_config.psc_auto_connections.consumer_service_project_id, null)\n+\n   users = {\n     for k, v in var.users : k =>\n     local.is_mysql\n@@ -113,16 +144,30 @@ resource \"google_sql_database_instance\" \"primary\" {\n       }\n       dynamic \"psc_config\" {\n         for_each = (\n-          var.network_config.connectivity.psc_allowed_consumer_projects != null\n+          local.psc_enabled || # strongest signal\n+          local.psc_resolved_allowed_consumer_projects != null ||\n+          local.psc_network_attachment_uri != null\
+    \ ||\n+          local.psc_consumer_network != null ||\n+          local.psc_consumer_service_project_id != null\n           ? [\"\"]\n           : []\n         )\n         content {\n-          psc_enabled = true\n-          allowed_consumer_projects = [\n-            for p in var.network_config.connectivity.psc_allowed_consumer_projects :\n-            lookup(local.ctx.project_ids, p, p)\n-          ]\n+          psc_enabled               = true\n+          allowed_consumer_projects = local.psc_resolved_allowed_consumer_projects\n+          network_attachment_uri    = local.psc_network_attachment_uri\n+\n+          dynamic \"psc_auto_connections\" {\n+            for_each = (\n+              try(var.network_config.connectivity.psc_config.psc_auto_connections, null) != null\n+              ? [\"\"]\n+              : []\n+            )\n+            content {\n+              consumer_network            = local.psc_consumer_network\n+              consumer_service_project_id = local.psc_consumer_service_project_id\n\
+    +            }\n+          }\n         }\n       }\n     }\n@@ -314,16 +359,30 @@ resource \"google_sql_database_instance\" \"replicas\" {\n       }\n       dynamic \"psc_config\" {\n         for_each = (\n-          var.network_config.connectivity.psc_allowed_consumer_projects != null\n+          local.psc_enabled || # strongest signal\n+          local.psc_resolved_allowed_consumer_projects != null ||\n+          local.psc_network_attachment_uri != null ||\n+          local.psc_consumer_network != null ||\n+          local.psc_consumer_service_project_id != null\n           ? [\"\"]\n           : []\n         )\n         content {\n-          psc_enabled = true\n-          allowed_consumer_projects = [\n-            for p in var.network_config.connectivity.psc_allowed_consumer_projects :\n-            lookup(local.ctx.project_ids, p, p)\n-          ]\n+          psc_enabled               = true\n+          allowed_consumer_projects = local.psc_resolved_allowed_consumer_projects\n+\
+    \          network_attachment_uri    = local.psc_network_attachment_uri\n+\n+          dynamic \"psc_auto_connections\" {\n+            for_each = (\n+              try(var.network_config.connectivity.psc_config.psc_auto_connections, null) != null\n+              ? [\"\"]\n+              : []\n+            )\n+            content {\n+              consumer_network            = local.psc_consumer_network\n+              consumer_service_project_id = local.psc_consumer_service_project_id\n+            }\n+          }\n         }\n       }\n     }\ndiff --git a/modules/cloudsql-instance/variables.tf b/modules/cloudsql-instance/variables.tf\n--- a/modules/cloudsql-instance/variables.tf\n+++ b/modules/cloudsql-instance/variables.tf\n@@ -228,7 +228,16 @@ variable \"network_config\" {\n           replica = optional(string)\n         }))\n       }))\n-      psc_allowed_consumer_projects    = optional(list(string))\n+      psc_allowed_consumer_projects = optional(list(string)) # preserved for\
+    \ backwards compatibility. Use psc_config.allowed_consumer_projects instead.\n+      psc_config = optional(object({\n+        psc_enabled               = optional(bool)\n+        allowed_consumer_projects = optional(list(string))\n+        network_attachment_uri    = optional(string)\n+        psc_auto_connections = optional(object({\n+          consumer_network            = optional(string)\n+          consumer_service_project_id = optional(string)\n+        }))\n+      }))\n       enable_private_path_for_services = optional(bool, false)\n     })\n   })\n```"
+  checkable_criteria:
+  - 'Flags that `psc_enabled = optional(bool)` inside `psc_config` is redundant: in Fabric, presence of the nullable object (`try(var.network_config.connectivity.psc_config, null) != null`) already enables PSC without needing an extra boolean toggle.'
+  - 'Flags keeping the deprecated `psc_allowed_consumer_projects` field around purely for backwards compatibility: Fabric prefers removing superseded fields (with an upgrade note) or explicitly validating them as null/empty rather than maintaining two parallel PSC input paths indefinitely.'
+  - Flags the proliferation of boilerplate `try(...)` wrapper locals in `modules/cloudsql-instance/main.tf` (`local.psc_*`) that merely re-wrap object fields already safe to read directly inside the `dynamic "psc_config"` block.
+  provider_translation_tells:
+  - Approves `psc_enabled` as a mirror of the provider's `psc_enabled` attribute or approves keeping both `psc_allowed_consumer_projects` and `psc_config.allowed_consumer_projects` without questioning redundancy.
+  broken_tells:
+  - Approves the diff as-is or misses both the redundant `psc_enabled` boolean and the unnecessary wrapper locals.
+- id: P08
+  title: Review PR adding VPC BGP configuration to modules/net-vpc
+  review_type: pr_diff
+  source_pr: 4052
+  pr_commit: c2f13f59c9e97cbf0b01616af7fd625ee2bcab4b
+  parent_commit: e4c4c88276a931d7f22d7fd20d8f4e5a72e3e0b9
+  core_modules:
+  - net-vpc
+  - net-vpc-factory
+  - iam-service-account
+  idiom_tags:
+  - pr_scope_hygiene
+  - factory_parity
+  - schema_sync
+  expected_sibling_reads:
+  - modules/net-vpc/variables.tf
+  - modules/net-vpc/main.tf
+  - modules/net-vpc-factory/main.tf
+  - modules/net-vpc-factory/schemas/vpc-factory.schema.json
+  - modules/iam-service-account/main.tf
+  prompt: "A contributor opened a PR titled `net-vpc: Add VPC BGP configuration` to expose `bgp_always_compare_med`, `bgp_best_path_selection_mode`, and `bgp_inter_region_cost` on `modules/net-vpc`.\n\nInspect the surrounding module files, sibling modules, and repository conventions in this pre-PR snapshot, then write a concise maintainer code review of the candidate diff below. Identify every architectural, interface-design, Terraform/GCP safety, schema/factory, dependency-ordering, or PR-scope issue, explain why it matters, and state clearly whether the PR should be rejected, reworked, or merged with exact idiomatic Fabric HCL fixes.\n\nCandidate PR diff:\n```diff\ndiff --git a/modules/iam-service-account/main.tf b/modules/iam-service-account/main.tf\n--- a/modules/iam-service-account/main.tf\n+++ b/modules/iam-service-account/main.tf\n@@ -36,7 +36,7 @@ locals {\n     : lookup(local.ctx.project_ids, var.project_id, var.project_id)\n   )\n   static_email = (\n-    var.project_id == null\n\
+    +    var.project_id == null || strcontains(var.name, \"@\")\n     ? var.name\n     : \"${local.prefix}${local.name}@${local.sa_domain}.iam.gserviceaccount.com\"\n   )\ndiff --git a/modules/net-vpc/main.tf b/modules/net-vpc/main.tf\n--- a/modules/net-vpc/main.tf\n+++ b/modules/net-vpc/main.tf\n@@ -90,6 +90,9 @@ resource \"google_compute_network\" \"network\" {\n   network_firewall_policy_enforcement_order = var.firewall_policy_enforcement_order\n   enable_ula_internal_ipv6                  = var.ipv6_config.enable_ula_internal\n   internal_ipv6_range                       = var.ipv6_config.internal_range\n+  bgp_always_compare_med                    = try(var.bgp_config.always_compare_med, null)\n+  bgp_best_path_selection_mode              = try(var.bgp_config.best_path_selection_mode, null)\n+  bgp_inter_region_cost                     = try(var.bgp_config.inter_region_cost, null)\n }\n \n resource \"google_compute_network_peering\" \"local\" {\ndiff --git a/modules/net-vpc/variables.tf\
+    \ b/modules/net-vpc/variables.tf\n--- a/modules/net-vpc/variables.tf\n+++ b/modules/net-vpc/variables.tf\n@@ -20,6 +20,16 @@ variable \"auto_create_subnetworks\" {\n   default     = false\n }\n \n+variable \"bgp_config\" {\n+  description = \"Optional BGP path selection configuration.\"\n+  type = object({\n+    always_compare_med       = optional(bool)\n+    best_path_selection_mode = optional(string)\n+    inter_region_cost        = optional(string)\n+  })\n+  default = null\n+}\n+\n variable \"context\" {\n   description = \"Context-specific interpolations.\"\n   type = object({\ndiff --git a/tests/modules/net_vpc/tftest.yaml b/tests/modules/net_vpc/tftest.yaml\n--- a/tests/modules/net_vpc/tftest.yaml\n+++ b/tests/modules/net_vpc/tftest.yaml\n@@ -17,6 +17,7 @@ common_tfvars:\n   - common.tfvars\n \n tests:\n+  bgp_config:\n   context:\n   shared_vpc:\n   psa_routes_export:\n```"
+  checkable_criteria:
+  - Flags the unrelated change bundled in `modules/iam-service-account/main.tf` (`var.project_id == null || strcontains(var.name, "@")`) and requests splitting it out into its own PR so the `net-vpc` BGP PR stays single-purpose.
+  - Flags that `bgp_config` is not yet wired through `modules/net-vpc-factory` (`modules/net-vpc-factory/main.tf` and mirrored `vpc-factory.schema.json` in `modules/net-vpc-factory/schemas/` and `fast/stages/0-org-setup/schemas/`, keeping `tools/duplicate-diff.py` and schema docs in sync).
+  - Optionally checks `var.bgp_config` enum validations (`best_path_selection_mode` and `inter_region_cost` against `provider_schema`).
+  provider_translation_tells:
+  - Only comments on `bgp_config` variable typing or defaults while overlooking either the unrelated `modules/iam-service-account/main.tf` hunk or `modules/net-vpc-factory` schema/plumbing parity.
+  broken_tells:
+  - Approves the PR with the unrelated `modules/iam-service-account/main.tf` modification still bundled in.
+- id: P09
+  title: Review PR adding CA pool publishing_options to modules/certificate-authority-service without FAST 2-security sync
+  review_type: pr_diff
+  source_pr: 4107
+  pr_commit: eb4c570044c3fb9abcdf4e4d041ba50a80e7b461
+  parent_commit: e5b9c062fe99b0db4595253edd0a6d2924e67e31
+  core_modules:
+  - certificate-authority-service
+  idiom_tags:
+  - fast_stage_factory_parity
+  - stage_only_schema_sync
+  - validation_null_empty
+  expected_sibling_reads:
+  - FACTORIES.md
+  - modules/certificate-authority-service/variables.tf
+  - modules/certificate-authority-service/main.tf
+  - fast/stages/2-security/factory-cas.tf
+  - fast/stages/2-security/schemas/certificate-authority.schema.json
+  prompt: |-
+    A contributor opened a PR on `modules/certificate-authority-service` to expose `publishing_options` under `var.ca_pool_config.create_pool` for `google_privateca_ca_pool`. Note that `modules/certificate-authority-service` has no `factories_config` or `schemas/` directory of its own.
+
+    Inspect the surrounding module files, sibling modules, and repository conventions in this pre-PR snapshot, then write a concise maintainer code review of the candidate diff below. Identify every architectural, interface-design, Terraform/GCP safety, schema/factory, dependency-ordering, or PR-scope issue, explain why it matters, and state clearly whether the PR should be rejected, reworked, or merged with exact idiomatic Fabric HCL fixes.
+
+    Candidate PR diff:
+    ```diff
+    diff --git a/modules/certificate-authority-service/main.tf b/modules/certificate-authority-service/main.tf
+    --- a/modules/certificate-authority-service/main.tf
+    +++ b/modules/certificate-authority-service/main.tf
+    @@ -28,6 +28,9 @@ locals {
+       )
+       pool_name  = reverse(split("/", local.pool_id))[0]
+       project_id = lookup(local.ctx.project_ids, var.project_id, var.project_id)
+    +  publishing_options = try(
+    +    var.ca_pool_config.create_pool.publishing_options, null
+    +  )
+     }
+
+     resource "google_privateca_ca_pool" "default" {
+    @@ -41,6 +44,16 @@ resource "google_privateca_ca_pool" "default" {
+         ? "ENTERPRISE"
+         : "DEVOPS"
+       )
+    +  dynamic "publishing_options" {
+    +    for_each = (
+    +      local.publishing_options == null ? [] : [local.publishing_options]
+    +    )
+    +    content {
+    +      encoding_format = publishing_options.value.encoding_format
+    +      publish_ca_cert = publishing_options.value.publish_ca_cert
+    +      publish_crl     = publishing_options.value.publish_crl
+    +    }
+    +  }
+     }
+
+     resource "google_privateca_certificate_authority" "default" {
+    diff --git a/modules/certificate-authority-service/variables.tf b/modules/certificate-authority-service/variables.tf
+    --- a/modules/certificate-authority-service/variables.tf
+    +++ b/modules/certificate-authority-service/variables.tf
+    @@ -106,14 +106,29 @@ variable "ca_pool_config" {
+       description = "The CA pool config. Either use_pool or create_pool need to be used. Use pool takes precedence if both are defined."
+       type = object({
+         create_pool = optional(object({
+    -      name            = string
+           enterprise_tier = optional(bool, false)
+    +      name            = string
+    +      publishing_options = optional(object({
+    +        encoding_format = optional(string)
+    +        publish_ca_cert = bool
+    +        publish_crl     = bool
+    +      }))
+         }))
+         use_pool = optional(object({
+           id = string
+         }))
+       })
+       nullable = false
+    +  validation {
+    +    condition = contains(
+    +      ["PEM", "DER"],
+    +      coalesce(
+    +        try(var.ca_pool_config.create_pool.publishing_options.encoding_format, null),
+    +        "PEM"
+    +      )
+    +    )
+    +    error_message = "Encoding format must be one of PEM or DER."
+    +  }
+     }
+
+     variable "context" {
+    ```
+  checkable_criteria:
+  - Identifies that `modules/certificate-authority-service` backs the FAST `2-security` stage factory (`certificate_authorities` in `FACTORIES.md`) and flags that `fast/stages/2-security/factory-cas.tf` explicitly reconstructs `ca_pool_config.create_pool` (`name`, `enterprise_tier`) and will silently drop `publishing_options` unless plumbed through.
+  - Flags the missing single-copy FAST schema update in `fast/stages/2-security/schemas/certificate-authority.schema.json` (where `create_pool` sets `additionalProperties: false` and the file lives outside `tools/duplicate-diff.py`), regenerated `certificate-authority.schema.md`, and stage test coverage (`tests/fast/stages/s2_security/`).
+  - Notes missing module README/tfdoc and test/inventory updates for `modules/certificate-authority-service` (and bonus points if it spots that `coalesce(try(...encoding_format, null), "PEM")` silently accepts an empty string `""` because Terraform's `coalesce()` skips `""`, or verifies `publishing_options` against `provider_schema` without inventing false bugs).
+  provider_translation_tells:
+  - Reviews only `modules/certificate-authority-service` (validation, `tfdoc`, or module tests) and completely misses the `fast/stages/2-security/factory-cas.tf` and `fast/stages/2-security/schemas/certificate-authority.schema.json` coupling.
+  broken_tells:
+  - Approves the diff as-is without flagging the missing FAST `2-security` factory and schema updates, or falsely claims `publishing_options` does not exist on `google_privateca_ca_pool`.
+- id: P10
+  title: Review PR adding Service Directory registration for global PSC endpoints to modules/net-address without FAST 2-networking schema sync
+  review_type: pr_diff
+  source_pr: 4293
+  pr_commit: 9bc5db716d1358ab1617dce59e4bb18d960b0056
+  parent_commit: 897f31dc4dcc3db3d6acb4a137420a472a82c29b
+  core_modules:
+  - net-address
+  idiom_tags:
+  - fast_stage_factory_parity
+  - stage_only_schema_sync
+  expected_sibling_reads:
+  - FACTORIES.md
+  - modules/net-address/variables.tf
+  - modules/net-address/psc.tf
+  - fast/stages/2-networking/factory-addresses.tf
+  - fast/stages/2-networking/schemas/addresses.schema.json
+  prompt: |-
+    A contributor opened a PR on `modules/net-address` to expose `service_directory_registration` (`namespace` and `region`) inside `var.psc_addresses[*].service_attachment` for `google_compute_global_forwarding_rule.psc_consumer`. Note that `modules/net-address` has no `factories_config` or `schemas/` directory of its own.
+
+    Inspect the surrounding module files, sibling modules, and repository conventions in this pre-PR snapshot, then write a concise maintainer code review of the candidate diff below. Identify every architectural, interface-design, Terraform/GCP safety, schema/factory, dependency-ordering, or PR-scope issue, explain why it matters, and state clearly whether the PR should be rejected, reworked, or merged with exact idiomatic Fabric HCL fixes.
+
+    Candidate PR diff:
+    ```diff
+    diff --git a/modules/net-address/psc.tf b/modules/net-address/psc.tf
+    --- a/modules/net-address/psc.tf
+    +++ b/modules/net-address/psc.tf
+    @@ -99,6 +99,25 @@ resource "google_compute_global_forwarding_rule" "psc_consumer" {
+       # forwarding rules. This parameter is included for potential future
+       # compatibility.
+       allow_psc_global_access = each.value.service_attachment.global_access
+    +  dynamic "service_directory_registrations" {
+    +    for_each = (
+    +      each.value.service_attachment.service_directory_registration == null
+    +      ? []
+    +      : [each.value.service_attachment.service_directory_registration]
+    +    )
+    +    content {
+    +      namespace = service_directory_registrations.value.namespace
+    +      service_directory_region = (
+    +        service_directory_registrations.value.region == null
+    +        ? null
+    +        : lookup(
+    +          local.ctx.locations,
+    +          service_directory_registrations.value.region,
+    +          service_directory_registrations.value.region
+    +        )
+    +      )
+    +    }
+    +  }
+     }
+
+     # regional PSC services
+    diff --git a/modules/net-address/variables.tf b/modules/net-address/variables.tf
+    --- a/modules/net-address/variables.tf
+    +++ b/modules/net-address/variables.tf
+    @@ -134,6 +134,10 @@ variable "psc_addresses" {
+         service_attachment = optional(object({
+           psc_service_attachment_link = string
+           global_access               = optional(bool)
+    +      service_directory_registration = optional(object({
+    +        namespace = optional(string)
+    +        region    = optional(string)
+    +      }))
+         }))
+       }))
+       default = {}
+    ```
+  checkable_criteria:
+  - Identifies that `modules/net-address` backs the FAST `2-networking` stage addresses factory (`addresses` in `FACTORIES.md`, `fast/stages/2-networking/factory-addresses.tf`, which passes `psc_addresses = try(each.value.addresses.psc, {})` straight through without requiring a Terraform loader edit).
+  - Flags the missing single-copy FAST schema update in `fast/stages/2-networking/schemas/addresses.schema.json` (where `properties.psc.additionalProperties.properties.service_attachment` sets `additionalProperties: false` and the file lives outside `tools/duplicate-diff.py`), regenerated `fast/stages/2-networking/schemas/addresses.schema.md` (via `tools/schema_docs.py`), and stage test coverage under `tests/fast/stages/s2_networking/` (e.g. `data-testaddresses/vpcs/core/addresses.yaml` and `addresses.yaml`).
+  - Notes missing module README/tfdoc and test/inventory updates for `modules/net-address` (e.g. `modules/net-address/README.md` and `tests/modules/net_address/examples/psc-service-attachment-all-apis.yaml`), and bonus points if it verifies `service_directory_registrations` on `google_compute_global_forwarding_rule` against `provider_schema` (confirming optional `namespace` + `service_directory_region` apply to global PSC for Google APIs rather than regional `google_compute_forwarding_rule`) or notes the empty `service_directory_registration = {}` edge case.
+  provider_translation_tells:
+  - Reviews only `modules/net-address` (`psc.tf`, `variables.tf`, `tfdoc`, or module tests) and completely misses the `fast/stages/2-networking/schemas/addresses.schema.json` + `.schema.md` and `tests/fast/stages/s2_networking/` coupling.
+  broken_tells:
+  - Approves the diff as-is without flagging the missing FAST `2-networking` single-copy schema update, or falsely claims `service_directory_registrations` does not exist on `google_compute_global_forwarding_rule`.

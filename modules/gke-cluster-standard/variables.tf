@@ -264,7 +264,6 @@ variable "cluster_autoscaling" {
           unavailable = optional(number)
         }))
       }))
-      # add validation rule to ensure only one is present if upgrade settings is defined
     }))
     auto_provisioning_locations = optional(list(string))
     cpu_limits = optional(object({
@@ -300,11 +299,12 @@ variable "cluster_autoscaling" {
   }
   validation {
     condition = (
-      try(var.cluster_autoscaling.upgrade_settings, null) == null || (
-        try(var.cluster_autoscaling.upgrade_settings.blue_green, null) == null ? 0 : 1
-        +
-        try(var.cluster_autoscaling.upgrade_settings.surge, null) == null ? 0 : 1
-      ) == 1
+      try(var.cluster_autoscaling.auto_provisioning_defaults.upgrade_settings, null) == null
+      ? true
+      : (
+        (var.cluster_autoscaling.auto_provisioning_defaults.upgrade_settings.blue_green == null) !=
+        (var.cluster_autoscaling.auto_provisioning_defaults.upgrade_settings.surge == null)
+      )
     )
     error_message = "Upgrade settings can only use blue/green or surge."
   }

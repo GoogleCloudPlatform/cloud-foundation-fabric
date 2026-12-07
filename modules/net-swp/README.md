@@ -408,6 +408,7 @@ matcher_args:
 
 ```yaml
 priority: 1001
+enabled: false
 session_matcher: "source.matchServiceAccount('%s')"
 matcher_args:
   session:

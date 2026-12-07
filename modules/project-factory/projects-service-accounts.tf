@@ -111,7 +111,14 @@ module "service-accounts" {
   iam_project_roles = merge(
     each.value.iam_project_roles,
     {
-      "$project_ids:${each.value.project_key}" = each.value.iam_self_roles
+      "$project_ids:${each.value.project_key}" = distinct(concat(
+        lookup(
+          each.value.iam_project_roles,
+          "$project_ids:${each.value.project_key}",
+          []
+        ),
+        each.value.iam_self_roles
+      ))
     }
   )
   iam_storage_bindings = each.value.iam_storage_bindings

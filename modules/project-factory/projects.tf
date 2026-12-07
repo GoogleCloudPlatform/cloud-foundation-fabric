@@ -208,9 +208,10 @@ module "projects-iam" {
         folder_ids = {
           for k, v in local.ctx_folder_ids : replace(k, "$folder_ids:", "") => v
         }
-        projects = {
-          for k, v in module.projects : k => v.project_id
-        }
+        projects = merge(
+          { for k, v in module.projects : k => v.project_id },
+          { "_self_" = module.projects[each.key].project_id }
+        )
         tag_keys   = local.ctx_tag_keys
         tag_values = local.ctx_tag_values
       }

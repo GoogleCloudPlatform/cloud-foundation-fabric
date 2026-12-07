@@ -129,7 +129,9 @@ locals {
   )
   # list of storage buckets for dereferencing output files bucket
   of_storage_buckets = {
-    for k, v in module.factory.storage_buckets : "$storage_buckets:${k}" => v
+    for k, v in merge(
+      var.storage_buckets, module.factory.storage_buckets
+    ) : "$storage_buckets:${k}" => v
   }
   # providers template
   of_template = file(local.of_paths.template)

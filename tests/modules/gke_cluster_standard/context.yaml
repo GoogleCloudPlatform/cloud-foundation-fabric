@@ -46,6 +46,13 @@ values:
       - enabled: false
     authenticator_groups_config:
     - security_group: gke-security-groups@example.com
+    cluster_autoscaling:
+    - auto_provisioning_defaults:
+      - upgrade_settings:
+        - max_surge: 1
+          max_unavailable: 0
+          strategy: SURGE
+      enabled: true
     database_encryption:
     - key_name: projects/my-project/locations/europe-west8/keyRings/kr/cryptoKeys/k
       state: ENCRYPTED

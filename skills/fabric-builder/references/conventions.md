@@ -21,15 +21,9 @@ When generating Terraform code that consumes Cloud Foundation Fabric modules, yo
 - **Implicit Dependencies:** Avoid explicit `depends_on` unless absolutely necessary. Rely on implicit dependencies (passing outputs to inputs) for better readability and maintainability.
 
 ## 4. Factories
-- **When to Use Factories:** Use factories when you need to manage a large number of similar resources (e.g., projects, VPCs, firewall rules) without duplicating module blocks. Factories separate configuration data (in YAML files) from Terraform logic.
-- **Main Modules with Factory Support:**
-  - `project-factory`: For bulk creation of projects, folders, and budgets.
-  - `net-vpc-factory`: For bulk creation of VPCs and associated resources.
-  - `net-vpc`: Supports loading subnets and internal ranges from folders via `subnets_folder` and `internal_ranges_folder` keys in `factories_config`.
-  - `net-vpc-firewall`: Supports loading firewall rules from a folder via `rules_folder`.
-  - `organization` and `folder`: Support loading organization policies and custom roles.
-  - `vpc-sc`: Supports loading access levels and service perimeters.
-- **Usage:** Pass the path to the directory containing YAML files to the `factories_config` variable of the respective module.
+- **When to Use Factories:** Use factories when managing many similar resources (projects, folders, VPCs, subnets, firewall rules, org policies, VPC-SC perimeters) so YAML configuration data stays cleanly separated from Terraform logic.
+- **Discovering Keys & Schemas:** Run `python3 scripts/fabric.py factories [target]` to inspect exact `factories_config` keys and schema paths without guessing, and `python3 scripts/fabric.py fetch schemas <target> [--stage] [--ref <tag>]` to pull the JSON schema.
+- **Wiring & Authoring YAML Data:** Configure `factories_config` on the module call (for example `factories_config = { basepath = "data" }` on `project-factory` or `net-vpc-factory`, or key-specific folder/file paths on in-module factories), and follow [factories.md](factories.md) for `# yaml-language-server: $schema=...` modelines, `$context:` interpolation, precedence, and schema validation (`scripts/fabric.py validate`).
 
 ## 5. Style for Root Modules
 - **File Structure:** Make file structure dependent on size. For small configurations, use a single `main.tf`. For larger configurations, split into multiple files grouped by resource type (e.g., `main.tf` for general elements, `networking.tf`, `compute.tf`, etc.).
@@ -38,7 +32,7 @@ When generating Terraform code that consumes Cloud Foundation Fabric modules, yo
   - Set defaults directly in the `default` attribute if a reasonable default exists or if provided by the user.
   - Avoid creating a `terraform.tfvars` file unless explicitly requested by the user.
 - **Value Handling & Providers:**
-  - **No Hardcoded Values:** Never use hardcoded values for project IDs, folder IDs, or other specific identifiers unless provided by the user. If a value is required, ask the user for it or create a variable.
+  - **No Hardcoded Values:** Never use hardcoded values for project IDs, folder IDs, or other specific identifiers unless provided by the user. When core deployment inputs (such as org/folder parent IDs, billing account, backend, or module source) are missing, stop and ask the user before authoring files rather than inventing placeholder variables or stub YAML data.
   - **Provider Attributes:** Do not configure provider-level attributes like `project`, `region`, or `zone` in provider blocks (`provider "google"`, `provider "google-beta"`). All attributes must be passed to the modules explicitly in the module calls.
 - **Formatting:** Adhere to standard Terraform formatting and keep line lengths readable. Wrap complex ternaries in parentheses.
 - **No Local Exec:** Never use `local-exec` or similar provisioners to run shell commands. Rely on native Terraform resources and data sources, preferably from official providers (i.e., no third-party providers).

@@ -133,7 +133,7 @@ The set of available templates is defined via a dedicated path in the `factories
 
 #### Context expansion for template-derived resources
 
-Using a template makes it hard or impossible to reference project-level resources that contain the project key in the context id, as for example `$iam_principals:service_accounts/my-project/rw`. In those cases, alternate context ids are provided of the form `$iam_principals:service_accounts/_self_/rw`. Those are only available within the scope of the project itself and are currently only supported for service accounts in the `$iam_principals` and `$service_account_ids` context namespaces.
+Using a template makes it hard or impossible to reference project-level resources that contain the project key in the context id, as for example `$iam_principals:service_accounts/my-project/rw`. In those cases, alternate context ids are provided of the form `$iam_principals:service_accounts/_self_/rw`. Those are only available within the scope of the project itself and are currently supported for service accounts and service agents in the `$iam_principals` and `$service_account_ids` context namespaces, as well as `${projects._self_}` (or `${projects["_self_"]}`) in project-level `condition_vars`.
 
 ### Organization policies and tag bindings
 
@@ -356,12 +356,9 @@ As an example, the id of the folder defined in `folders/networking/prod/.config.
 
 ### Project context ids
 
-Project ids ise the `$project_ids:` namespace, with ids defined in two different ways:
+Project ids use the `$project_ids:` namespace, keyed by the YAML filename stem (dirname is stripped) for projects defined under both `var.factories_config.paths.projects` and `var.factories_config.paths.folders`. Project filenames must therefore be unique across both trees.
 
-- projects defined in the `var.factories_config.paths.project` tree use the filename (dirname is stripped)
-- projects defined in the `var.factories_config.paths.folders` tree use the full path (dirname is kept)
-
-As an example, the id of the project defined in the `projects/team-0/app-0-0.yaml` file will be accessible via `$project_ids:app-0-0`. The id of the project defined in the `folders/shared/iac-core-0.yaml` file will be accessible via `$project_ids:shared/iac-core-0`.
+As an example, the id of the project defined in `projects/team-0/app-0-0.yaml` is accessible via `$project_ids:app-0-0`, and the id of the project defined in `folders/shared/iac-core-0.yaml` is accessible via `$project_ids:iac-core-0`.
 
 ### Service account context ids
 
@@ -456,7 +453,7 @@ vpc_sc:
 Conditions in folder- and project-level IAM, PAM entitlements, and organization policies (including `allow.values`, `deny.values`, `condition.*`, and `parameters`) are rendered via `templatestring`, using the variables passed in `context.condition_vars` merged with these factory-managed maps:
 
 - `folder_ids`: folder ids keyed by folder path, e.g. `${folder_ids["teams/team-a"]}`
-- `projects`: project ids keyed by project file name, e.g. `${projects["app-0-0"]}`
+- `projects`: project ids keyed by project file name, e.g. `${projects["app-0-0"]}`. Within project-level conditions, the reserved `_self_` key resolves to the current project id (`${projects._self_}` or `${projects["_self_"]}`), which is useful in project templates
 - `tag_keys`: tag key ids from `context.tag_keys` and project-level tag keys keyed by `project/key`, e.g. `${tag_keys["app-0-0/environment"]}`
 - `tag_values`: tag value ids from `context.tag_values` and project-level tag values keyed by `project/key/value`, e.g. `${tag_values["app-0-0/environment/dev"]}`
 
@@ -544,6 +541,7 @@ model_armor_templates:
       malicious_uris: true
       pi_and_jailbreak: {}
     metadata:
+      data_residency_compliant: true
       enforcement_type: INSPECT_AND_BLOCK
 # tftest-file id=ma-1 path=data/projects/ai-app-0.yaml schema=project.schema.json
 ```
@@ -863,6 +861,11 @@ service_accounts:
     iam_project_roles:
       $project_ids:dev-spoke-0:
         - roles/compute.networkUser
+      # roles on this project can also be set here, and are merged with
+      # iam_self_roles
+      $project_ids:dev-ta-app0-be:
+        - roles/cloudtrace.agent
+        - roles/logging.logWriter
     iam_self_roles:
       - roles/logging.logWriter
       - roles/monitoring.metricWriter
@@ -1255,6 +1258,12 @@ iam_bindings_additive:
     condition:
       title: Test context
       expression: resource.matchTag('${organization.id}/context', 'project-factory')
+  test_self_project:
+    role: roles/storage.objectViewer
+    member: user:user1@example.com
+    condition:
+      title: Test self project
+      expression: resource.name.startsWith('projects/_/buckets/${projects._self_}-')
 tags:
   context:
     description: Test org-level tag value shadowing.

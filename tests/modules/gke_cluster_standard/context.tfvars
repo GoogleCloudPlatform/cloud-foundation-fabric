@@ -103,3 +103,21 @@ backup_configs = {
     }
   }
 }
+
+cluster_autoscaling = {
+  auto_provisioning_defaults = {
+    service_account = "$iam_principals:node-sa"
+    upgrade_settings = {
+      surge = {
+        max         = 1
+        unavailable = 0
+      }
+    }
+  }
+  cpu_limits = {
+    max = 8
+  }
+  mem_limits = {
+    max = 32
+  }
+}

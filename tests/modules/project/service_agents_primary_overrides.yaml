@@ -1,0 +1,198 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+values:
+  google_project_iam_member.service_agents["apigateway"]:
+    condition: []
+    member: serviceAccount:service-12345@gcp-sa-apigateway.iam.gserviceaccount.com
+    project: my-project
+    role: roles/apigateway.serviceAgent
+  google_project_iam_member.service_agents["apigateway-mgmt"]:
+    condition: []
+    member: serviceAccount:service-12345@gcp-sa-apigateway-mgmt.iam.gserviceaccount.com
+    project: my-project
+    role: roles/apigateway_management.serviceAgent
+  google_project_iam_member.service_agents["firebase"]:
+    condition: []
+    member: serviceAccount:service-12345@gcp-sa-firebase.iam.gserviceaccount.com
+    project: my-project
+    role: roles/firebase.managementServiceAgent
+  google_project_iam_member.service_agents["scc-notification"]:
+    condition: []
+    member: serviceAccount:service-12345@gcp-sa-scc-notification.iam.gserviceaccount.com
+    project: my-project
+    role: roles/securitycenter.notificationServiceAgent
+  google_project_iam_member.service_agents["securitycenter"]:
+    condition: []
+    member: serviceAccount:service-12345@gcp-sa-securitycenter.iam.gserviceaccount.com
+    project: my-project
+    role: roles/securitycenter.serviceAgent
+  google_project_service.project_services["apigateway.googleapis.com"]:
+    deletion_policy: DELETE
+    disable_dependent_services: false
+    disable_on_destroy: false
+    project: my-project
+    service: apigateway.googleapis.com
+    timeouts: null
+  google_project_service.project_services["firebase.googleapis.com"]:
+    deletion_policy: DELETE
+    disable_dependent_services: false
+    disable_on_destroy: false
+    project: my-project
+    service: firebase.googleapis.com
+    timeouts: null
+  google_project_service.project_services["securitycenter.googleapis.com"]:
+    deletion_policy: DELETE
+    disable_dependent_services: false
+    disable_on_destroy: false
+    project: my-project
+    service: securitycenter.googleapis.com
+    timeouts: null
+  google_project_service_identity.default["apigateway.googleapis.com"]:
+    project: my-project
+    service: apigateway.googleapis.com
+    timeouts: null
+  google_project_service_identity.default["firebase.googleapis.com"]:
+    project: my-project
+    service: firebase.googleapis.com
+    timeouts: null
+  google_project_service_identity.default["securitycenter.googleapis.com"]:
+    project: my-project
+    service: securitycenter.googleapis.com
+    timeouts: null
+
+counts:
+  google_project_iam_member: 5
+  google_project_service: 3
+  google_project_service_identity: 3
+  modules: 0
+  resources: 11
+
+outputs:
+  alert_ids: {}
+  asset_search_results: {}
+  bigquery_reservations:
+    assignments: {}
+    reservations: {}
+  capability_configs: {}
+  custom_role_id: {}
+  custom_roles: {}
+  default_service_accounts:
+    compute: 12345-compute@developer.gserviceaccount.com
+    gae: my-project@appspot.gserviceaccount.com
+  id: my-project
+  kms_autokeys: {}
+  model_armor_template_ids: {}
+  name: my-project
+  network_tag_keys: {}
+  network_tag_values: {}
+  notification_channel_names: {}
+  notification_channels: {}
+  number: 12345
+  organization_policies_ids: {}
+  project_id: my-project
+  quota_configs: {}
+  quotas: {}
+  scc_custom_sha_modules_ids: {}
+  service_agents:
+    apigateway:
+      api: apigateway.googleapis.com
+      display_name: Cloud API Gateway Service Account
+      email: service-12345@gcp-sa-apigateway.iam.gserviceaccount.com
+      iam_email: serviceAccount:service-12345@gcp-sa-apigateway.iam.gserviceaccount.com
+      is_primary: true
+      name: apigateway
+      role: roles/apigateway.serviceAgent
+    apigateway-mgmt:
+      api: apigateway.googleapis.com
+      display_name: Cloud API Gateway Management Plane Service Account
+      email: service-12345@gcp-sa-apigateway-mgmt.iam.gserviceaccount.com
+      iam_email: serviceAccount:service-12345@gcp-sa-apigateway-mgmt.iam.gserviceaccount.com
+      is_primary: false
+      name: apigateway-mgmt
+      role: roles/apigateway_management.serviceAgent
+    cloudservices:
+      api: null
+      display_name: Google APIs Service Agent
+      email: 12345@cloudservices.gserviceaccount.com
+      iam_email: serviceAccount:12345@cloudservices.gserviceaccount.com
+      is_primary: false
+      name: cloudservices
+      role: null
+    cloudsvc:
+      api: null
+      display_name: Google APIs Service Agent
+      email: 12345@cloudservices.gserviceaccount.com
+      iam_email: serviceAccount:12345@cloudservices.gserviceaccount.com
+      is_primary: false
+      name: cloudservices
+      role: null
+    firebase:
+      api: firebase.googleapis.com
+      display_name: Firebase Management Service Agent
+      email: service-12345@gcp-sa-firebase.iam.gserviceaccount.com
+      iam_email: serviceAccount:service-12345@gcp-sa-firebase.iam.gserviceaccount.com
+      is_primary: true
+      name: firebase
+      role: roles/firebase.managementServiceAgent
+    ivs:
+      api: securitycenter.googleapis.com
+      display_name: Integrated Vulnerability Scanner Service Account
+      email: service-12345@gcp-sa-ivs.iam.gserviceaccount.com
+      iam_email: serviceAccount:service-12345@gcp-sa-ivs.iam.gserviceaccount.com
+      is_primary: false
+      name: ivs
+      role: null
+    scc-notification:
+      api: securitycenter.googleapis.com
+      display_name: Cloud Security Command Center Notification Service Account
+      email: service-12345@gcp-sa-scc-notification.iam.gserviceaccount.com
+      iam_email: serviceAccount:service-12345@gcp-sa-scc-notification.iam.gserviceaccount.com
+      is_primary: false
+      name: scc-notification
+      role: roles/securitycenter.notificationServiceAgent
+    scc-vmtd:
+      api: securitycenter.googleapis.com
+      display_name: Virtual Machine Threat Detection Service Account
+      email: service-12345@gcp-sa-scc-vmtd.iam.gserviceaccount.com
+      iam_email: serviceAccount:service-12345@gcp-sa-scc-vmtd.iam.gserviceaccount.com
+      is_primary: false
+      name: scc-vmtd
+      role: null
+    security-center-api:
+      api: securitycenter.googleapis.com
+      display_name: Cloud Security Command Center Service Agent
+      email: service-12345@security-center-api.iam.gserviceaccount.com
+      iam_email: serviceAccount:service-12345@security-center-api.iam.gserviceaccount.com
+      is_primary: false
+      name: security-center-api
+      role: null
+    securitycenter:
+      api: securitycenter.googleapis.com
+      display_name: Cloud Security Command Center Service Account
+      email: service-12345@gcp-sa-securitycenter.iam.gserviceaccount.com
+      iam_email: serviceAccount:service-12345@gcp-sa-securitycenter.iam.gserviceaccount.com
+      is_primary: true
+      name: securitycenter
+      role: roles/securitycenter.serviceAgent
+  services:
+  - apigateway.googleapis.com
+  - firebase.googleapis.com
+  - securitycenter.googleapis.com
+  sink_writer_identities: {}
+  tag_keys: {}
+  tag_values: {}
+  workload_identity_pool_ids: {}
+  workload_identity_provider_ids: {}
+  workload_identity_providers: {}

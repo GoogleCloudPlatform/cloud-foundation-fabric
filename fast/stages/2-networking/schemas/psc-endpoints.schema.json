@@ -6,44 +6,16 @@
   "properties": {
     "global_apis": {
       "type": "object",
-      "additionalProperties": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["address", "network", "target"],
-        "properties": {
-          "address": { "type": "string" },
-          "network": { "type": "string" },
-          "target": {
-            "type": "string",
-            "enum": ["all-apis", "vpc-sc"]
-          },
-          "address_create": { "type": "boolean", "default": true },
-          "deletion_policy": {
-            "type": "string",
-            "enum": ["ABANDON", "DELETE", "PREVENT"]
-          },
-          "description": { "type": "string" },
-          "labels": {
-            "type": "object",
-            "additionalProperties": false,
-            "patternProperties": {
-              "^[a-z][a-z0-9_-]{0,62}$": {
-                "type": "string",
-                "pattern": "^[a-z0-9_-]{0,63}$"
-              }
-            }
-          },
-          "name": { "type": "string" },
-          "no_automate_dns_zone": { "type": "boolean" },
-          "service_directory_registration": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "namespace": { "type": "string" },
-              "region": { "type": "string" }
-            }
-          }
+      "patternProperties": {
+        "^[a-z][a-z0-9]{0,19}$": {
+          "$ref": "#/$defs/global_api"
         }
+      },
+      "additionalProperties": {
+        "allOf": [
+          { "$ref": "#/$defs/global_api" },
+          { "required": ["name"] }
+        ]
       }
     },
     "published_services": {
@@ -114,6 +86,50 @@
             }
           },
           "name": { "type": "string" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "global_api": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["address", "network", "target"],
+      "properties": {
+        "address": { "type": "string" },
+        "network": { "type": "string" },
+        "target": {
+          "type": "string",
+          "enum": ["all-apis", "vpc-sc"]
+        },
+        "address_create": { "type": "boolean", "default": true },
+        "deletion_policy": {
+          "type": "string",
+          "enum": ["ABANDON", "DELETE", "PREVENT"]
+        },
+        "description": { "type": "string" },
+        "labels": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^[a-z][a-z0-9_-]{0,62}$": {
+              "type": "string",
+              "pattern": "^[a-z0-9_-]{0,63}$"
+            }
+          }
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{0,19}$"
+        },
+        "no_automate_dns_zone": { "type": "boolean" },
+        "service_directory_registration": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "namespace": { "type": "string" },
+            "region": { "type": "string" }
+          }
         }
       }
     }

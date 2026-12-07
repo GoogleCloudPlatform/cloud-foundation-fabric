@@ -100,6 +100,16 @@ resource "google_workstations_workstation_config_iam_binding" "bindings" {
   members = [
     for v in each.value.members : lookup(local.ctx.iam_principals, v, v)
   ]
+  dynamic "condition" {
+    for_each = each.value.condition == null ? [] : [""]
+    content {
+      expression = templatestring(
+        each.value.condition.expression, var.context.condition_vars
+      )
+      title       = each.value.condition.title
+      description = each.value.condition.description
+    }
+  }
 }
 
 resource "google_workstations_workstation_config_iam_member" "bindings" {
@@ -113,6 +123,16 @@ resource "google_workstations_workstation_config_iam_member" "bindings" {
   member = lookup(
     local.ctx.iam_principals, each.value.member, each.value.member
   )
+  dynamic "condition" {
+    for_each = each.value.condition == null ? [] : [""]
+    content {
+      expression = templatestring(
+        each.value.condition.expression, var.context.condition_vars
+      )
+      title       = each.value.condition.title
+      description = each.value.condition.description
+    }
+  }
 }
 
 resource "google_workstations_workstation_iam_binding" "authoritative" {
@@ -141,6 +161,16 @@ resource "google_workstations_workstation_iam_binding" "bindings" {
   members = [
     for v in each.value.members : lookup(local.ctx.iam_principals, v, v)
   ]
+  dynamic "condition" {
+    for_each = each.value.condition == null ? [] : [""]
+    content {
+      expression = templatestring(
+        each.value.condition.expression, var.context.condition_vars
+      )
+      title       = each.value.condition.title
+      description = each.value.condition.description
+    }
+  }
 }
 
 resource "google_workstations_workstation_iam_member" "bindings" {
@@ -155,4 +185,14 @@ resource "google_workstations_workstation_iam_member" "bindings" {
   member = lookup(
     local.ctx.iam_principals, each.value.member, each.value.member
   )
+  dynamic "condition" {
+    for_each = each.value.condition == null ? [] : [""]
+    content {
+      expression = templatestring(
+        each.value.condition.expression, var.context.condition_vars
+      )
+      title       = each.value.condition.title
+      description = each.value.condition.description
+    }
+  }
 }

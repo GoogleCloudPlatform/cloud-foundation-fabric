@@ -15,7 +15,19 @@
  */
 
 import {
-  for_each = toset(local.organization.id != null ? var.org_policies_imports : [])
+  for_each = local.organization_id != null ? var.contacts_imports : {}
+  id       = "organizations/${local.organization_id}/contacts/${each.value}"
+  to       = module.organization[0].google_essential_contacts_contact.contact[each.key]
+}
+
+import {
+  for_each = local.organization_id != null ? var.custom_roles_imports : {}
+  id       = "organizations/${local.organization_id}/roles/${each.value}"
+  to       = module.organization[0].google_organization_iam_custom_role.roles[each.key]
+}
+
+import {
+  for_each = toset(local.organization_id != null ? var.org_policies_imports : [])
   id       = "organizations/${local.organization_id}/policies/${each.key}"
   to       = module.organization-iam[0].google_org_policy_policy.default[each.key]
 }
