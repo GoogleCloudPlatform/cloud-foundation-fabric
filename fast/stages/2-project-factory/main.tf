@@ -90,6 +90,7 @@ module "factory" {
       subnet_self_links = {
         for v in local.subnet_self_links : v.key => v.link
       }
+      vpc_self_links = var.vpc_self_links
       organization = {
         id          = var.organization.id
         domain      = var.organization.domain
@@ -117,7 +118,8 @@ module "factory" {
       var.security_security_policies,
       local.context.security_policies
     )
-    tag_values = merge(var.tag_values, local.context.tag_values)
+    storage_buckets = var.storage_buckets
+    tag_values      = merge(var.tag_values, local.context.tag_values)
     tag_vars = {
       organization = merge(
         var.tag_vars.organization, local.context.tag_vars.organization

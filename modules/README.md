@@ -59,6 +59,7 @@ These modules are used in the examples included in this repository. If you are u
 - [Internal Passthrough Network Load Balancer](./net-lb-int)
 - [Internal Proxy Network Load Balancer](./net-lb-proxy-int)
 - [NAT](./net-cloudnat)
+- [Private Service Connect endpoint](./net-psc-endpoint)
 - [Service Directory](./service-directory)
 - [VPC](./net-vpc)
 - [VPC firewall](./net-vpc-firewall)
@@ -106,7 +107,9 @@ These modules are used in the examples included in this repository. If you are u
 
 - [AI Applications](./ai-applications/README.md)
 - [Gemini Enterprise Agent Platform (GEAP) - Agent Gateway](./geap-agent-gateway/README.md)
+- [Gemini Enterprise Agent Platform (GEAP) - Agent Registry](./geap-agent-registry/README.md)
 - [Gemini Enterprise Agent Platform (GEAP) - Agent Runtime](./geap-agent-runtime/README.md)
+- [Gemini Enterprise Agent Platform (GEAP) - Gemini Enterprise](./geap-gemini-enterprise/README.md)
 - [Gemini Enterprise Agent Platform (GEAP) - Workbench](./geap-workbench/README.md)
 
 ## Development

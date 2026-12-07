@@ -35,6 +35,17 @@ locals {
   }
 }
 
+resource "google_project_service_identity" "nsec" {
+  provider = google-beta
+  count = (
+    var._fast_debug.skip_datasources == true ||
+    length(var.certificate_authorities) == 0 ||
+    var.enable_services == true
+  ) ? 0 : 1
+  project = local.project_id
+  service = "networksecurity.googleapis.com"
+}
+
 module "cas" {
   source = "../../../modules/certificate-authority-service"
   for_each = {
@@ -69,8 +80,12 @@ module "cas" {
     each.value.iam_bindings_additive,
     var._fast_debug.skip_datasources == true ? {} : {
       nsec_certificate_manager = {
-        member = module.project[0].service_agents["networksecurity"].iam_email
-        role   = "roles/privateca.certificateManager"
+        member = (
+          var.enable_services == true
+          ? module.project[0].service_agents["networksecurity"].iam_email
+          : google_project_service_identity.nsec[0].member
+        )
+        role = "roles/privateca.certificateManager"
       }
     }
   )
@@ -125,8 +140,12 @@ module "cas-subordinate" {
     each.value.iam_bindings_additive,
     var._fast_debug.skip_datasources == true ? {} : {
       nsec_certificate_manager = {
-        member = module.project[0].service_agents["networksecurity"].iam_email
-        role   = "roles/privateca.certificateManager"
+        member = (
+          var.enable_services == true
+          ? module.project[0].service_agents["networksecurity"].iam_email
+          : google_project_service_identity.nsec[0].member
+        )
+        role = "roles/privateca.certificateManager"
       }
     }
   )
@@ -185,4 +204,5 @@ resource "google_network_security_tls_inspection_policy" "default" {
   custom_tls_features = each.value.tls.custom_features
   tls_feature_profile = each.value.tls.feature_profile
   min_tls_version     = each.value.tls.min_version
+  depends_on          = [module.cas, module.cas-subordinate]
 }

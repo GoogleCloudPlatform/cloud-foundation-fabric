@@ -73,14 +73,102 @@
         "encryption": {
           "type": "object"
         },
-        "options": {
-          "type": "object"
+        "scheduling_config": {
+          "$ref": "#/$defs/scheduling_config"
         },
         "shielded_config": {
           "type": "object"
         }
       },
       "additionalProperties": false
+    },
+    "scheduling_config": {
+      "type": "object",
+      "description": "Scheduling configuration for auto-created NVA instances.",
+      "additionalProperties": false,
+      "properties": {
+        "automatic_restart": {
+          "type": "boolean"
+        },
+        "local_ssd_recovery_timeout": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "seconds"
+          ],
+          "properties": {
+            "nanos": {
+              "type": "number"
+            },
+            "seconds": {
+              "type": "number"
+            }
+          }
+        },
+        "maintenance_interval": {
+          "type": "string"
+        },
+        "max_run_duration": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "seconds"
+          ],
+          "properties": {
+            "nanos": {
+              "type": "number"
+            },
+            "seconds": {
+              "type": "number"
+            }
+          }
+        },
+        "min_node_cpus": {
+          "type": "number"
+        },
+        "node_affinities": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "values"
+            ],
+            "properties": {
+              "in": {
+                "type": "boolean"
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "on_host_maintenance": {
+          "type": "string",
+          "enum": [
+            "MIGRATE",
+            "TERMINATE"
+          ]
+        },
+        "provisioning_model": {
+          "type": "string",
+          "enum": [
+            "STANDARD",
+            "SPOT"
+          ]
+        },
+        "termination_action": {
+          "type": "string",
+          "enum": [
+            "STOP",
+            "DELETE"
+          ]
+        }
+      }
     },
     "nic": {
       "type": "object",

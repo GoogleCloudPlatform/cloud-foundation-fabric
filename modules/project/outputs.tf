@@ -37,6 +37,16 @@ output "bigquery_reservations" {
   }
 }
 
+output "capability_configs" {
+  description = "Resource Manager capability config resources."
+  value       = google_resource_manager_capability_config.default
+  depends_on = [
+    google_project_iam_binding.authoritative,
+    google_project_iam_binding.bindings,
+    google_project_iam_member.bindings,
+  ]
+}
+
 output "custom_role_id" {
   description = "Map of custom role IDs created in the project."
   value       = local.custom_role_ids
@@ -76,6 +86,13 @@ output "kms_autokeys" {
   description = "KMS Autokey key ids."
   value = {
     for k, v in google_kms_key_handle.default : k => v.kms_key
+  }
+}
+
+output "model_armor_template_ids" {
+  description = "Model Armor template ids."
+  value = {
+    for k, v in google_model_armor_template.default : k => v.id
   }
 }
 

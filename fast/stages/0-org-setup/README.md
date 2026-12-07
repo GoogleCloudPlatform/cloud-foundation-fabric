@@ -9,6 +9,7 @@
   - [First apply cycle](#first-apply-cycle)
     - [Default project](#default-project)
     - [Importing org policies](#importing-org-policies)
+    - [Importing custom roles and essential contacts](#importing-custom-roles-and-essential-contacts)
     - [Importing existing organization level IAM bindings](#importing-existing-organization-level-iam-bindings)
     - [Local output files storage](#local-output-files-storage)
     - [Init and apply the stage](#init-and-apply-the-stage)
@@ -114,7 +115,7 @@ factories_config = {
 
 Configurations defaults are stored in the `defaults.yaml` file in the dataset selected above. Before starting, edit the following attributes in the file to match your configuration.
 
-The standard datasets use the `gcp-organization-admins` alias to assign administrator roles. The alias is expanded via the `context.iam_principals` attribute in the default file, which should be set to a valid group. Also make sure that the user running the initial apply is a member.
+The standard datasets use the `gcp-organization-admins` alias to assign administrator roles. The alias is expanded via the `context.iam_principals` attribute in the default file, which should be set to a valid group. Also make sure that the user running the initial apply is a member. The same alias is used in `context.email_addresses` for the organization's essential contacts, and should be set to an address in the organization's domain to comply with the `essentialcontacts.allowedContactDomains` org policy.
 
 ```yaml
 global:
@@ -134,9 +135,12 @@ projects:
       logging: $locations:primary
       storage: $locations:primary
 context:
+  email_addresses:
+    # use an address in your organization's domain
+    gcp-organization-admins: gcp-organization-admins@example.org
   iam_principals:
     # make sure the user running apply is a member of this group
-    gcp-organization-admins: group:fabric-fast-owners@example.com
+    gcp-organization-admins: group:gcp-organization-admins@example.org
   locations:
     primary: europe-west1
 ```
@@ -150,7 +154,7 @@ Like in classic FAST, the user running the first apply cycle needs specific perm
 To quickly self-grant the above roles, run the following code snippet as the initial Organization Admin. The best approach is to use the same group used for organization admins above.
 
 ```bash
-export FAST_PRINCIPAL="group:gcp-organization-admins@example.com"
+export FAST_PRINCIPAL="group:gcp-organization-admins@example.org"
 
 # find your organization and export its id in the FAST_ORG variable
 gcloud organizations list
@@ -204,39 +208,61 @@ compute.disableSerialPortAccess                  -            SET
 ```
 
 ```tfvars
-# create or edit the 0-org-setup.auto.tfvars.file
+# create or edit the 0-org-setup.auto.tfvars file
 # do NOT include the 'constraints/' prefix, use the names matching the YAML files
 org_policies_imports = [
-  "compute.managed.restrictProtocolForwardingCreationForTypes",
-  "essentialcontacts.managed.allowedContactDomains",
+  "compute.restrictProtocolForwardingCreationForTypes",
+  "essentialcontacts.allowedContactDomains",
   "iam.allowedPolicyMemberDomains",
   "iam.automaticIamGrantsForDefaultServiceAccounts",
-  "iam.managed.disableServiceAccountKeyCreation",
-  "iam.managed.disableServiceAccountKeyUpload",
+  "iam.disableServiceAccountKeyCreation",
+  "iam.disableServiceAccountKeyUpload",
   "storage.uniformBucketLevelAccess"
 ]
 ```
 
 Once org policies have been imported, the variable definition can be removed from the tfvars file.
 
+#### Importing custom roles and essential contacts
+
+Brownfield organizations may also have pre-existing organization-level custom roles or essential contacts defined in your dataset. Use `custom_roles_imports` and `contacts_imports` in your tfvars file to import them on the first apply:
+
+- `custom_roles_imports` maps each custom role key (the YAML filename without `.yaml`) to its GCP role ID (`name` in the YAML file, listed via `gcloud iam roles list --organization 1234567890`).
+- `contacts_imports` maps each contact key from `organization/.config.yaml` (for example `$email_addresses:gcp-organization-admins`) to its server-assigned numeric contact ID (the last segment of `name` in `gcloud essential-contacts list --organization 1234567890`).
+
+```tfvars
+custom_roles_imports = {
+  network_firewall_policies_admin = "networkFirewallPoliciesAdmin"
+}
+
+contacts_imports = {
+  "$email_addresses:gcp-organization-admins" = "1234567890123456"
+}
+```
+
+Once imported, both variable definitions can be removed from the tfvars file.
+
 #### Importing existing organization level IAM bindings
 
 For brownfield implementations you may need to import existing organization IAM policies. These snippets can help you add existing settings into the YAML file.
 
-Scripts below require [yq](https://github.com/mikefarah/yq/) in at least version 4. It was tested using yq `v4.47.2`.
+Scripts below require [yq](https://github.com/mikefarah/yq/) in at least version 4. It was tested using yq `v4.47.2`. Conditional bindings and `deleted:` principals are skipped: conditional bindings need to be added by hand via `iam_bindings` or `iam_by_principals_conditional`.
 
-To create `iam:` part of the `/organization/.config.yaml` file, you can use following snippet:
+To create the `iam:` part of the `organization/.config.yaml` file, you can use the following snippet:
 
 ```shell
-gcloud <resource> get-iam-policy <resource name> | yq '.bindings | map({"key": .role, "value": .members}) | from_entries'
+gcloud <resource> get-iam-policy <resource name> | yq '
+.bindings | map(select(.condition == null) | {"key": .role, "value": .members | map(select(. != "deleted:*"))}) |
+map(select(.value | length > 0)) | from_entries
+'
 ```
 
-To create `iam_by_principals:` part of the factory YAML file, you can use following snippet:
+To create the `iam_by_principals:` part of the factory YAML file, you can use the following snippet:
 
 ```shell
 gcloud <resource> get-iam-policy <resource name> |  yq '
-[.bindings | .[] | .members[] as $member | { "member": $member, "role": .role}] |
-group_by(.member) | sort_by(.[0].member) | .[] | { .[0].member: map(.role)}
+[.bindings | .[] | select(.condition == null) | .members[] as $member | { "member": $member, "role": .role}] |
+map(select(.member != "deleted:*")) | group_by(.member) | sort_by(.[0].member) | .[] | { .[0].member: map(.role)}
 '
 ```
 
@@ -244,14 +270,14 @@ group_by(.member) | sort_by(.[0].member) | .[] | { .[0].member: map(.role)}
 
 Like any other FAST stage, this stage creates output files that contain information about the resources it manages, or provide initial provider and backend configuration for the following stages.
 
-These files are only persisted by default on a special outputs bucket, but can additionally be also persisted to a local path. This is very useful during the initial deployment, as it allows rapid apply iteration cycles between stages, and provides an easy way to check or derive resource ids.
+These files are persisted on a dedicated outputs bucket (which serves as a shared source for CI/CD pipelines and preserves outputs if they are not checked into a repository), and the built-in datasets also persist them to a local path (`~/fast-config/fast-test-00`) by default. Local persistence is very useful during the initial deployment, as it allows rapid apply iteration cycles between stages, and provides an easy way to check or derive resource ids.
 
-To enable local output files storage, set the `output_files.local_path` attribute in your `defaults.yaml` file to a filesystem path dedicated to this organization's output files. The following snippet provides an example.
+Update the `output_files.local_path` attribute in your `defaults.yaml` file to a filesystem path dedicated to this organization's output files (or comment out/remove `local_path` if you only want output files persisted on the GCS bucket). The following snippet provides an example.
 
 ```yaml
 # defaults.yaml
 output_files:
-  local_path: "~/fast-configs/test-0"
+  local_path: ~/fast-config/fast-test-00
 ```
 
 #### Init and apply the stage
@@ -275,17 +301,17 @@ If local output files are available adjust the path, run the script, then copy/p
 
 ```bash
 # if local outputs file are available
-../fast-links.sh ~/fast-configs/test-0
+../fast-links.sh ~/fast-config/fast-test-00
 # File linking commands for FAST Organization Setup stage
 
 # provider file
-ln -s /home/user/fast-configs/test-0/providers/0-org-setup-providers.tf ./
+ln -s /home/user/fast-config/fast-test-00/providers/0-org-setup-providers.tf ./
 
 # conventional location for this stage terraform.tfvars (manually managed)
-ln -s /home/user/fast-configs/test-0/0-org-setup.auto.tfvars ./
+ln -s /home/user/fast-config/fast-test-00/0-org-setup.auto.tfvars ./
 ```
 
-If you did not configure local output files use the GCS bucket to fetch output files. The bucket name can be derived from the `tfvars["org-setup"].automation.outputs_bucket` Terraform output. Adjust the path, run the script, then copy/paste the resulting commands.
+If you disabled local output files use the GCS bucket to fetch output files. The bucket name can be derived from the `tfvars["org-setup"].automation.outputs_bucket` Terraform output. Adjust the path, run the script, then copy/paste the resulting commands.
 
 ```bash
 ../fast-links.sh gs://test0-prod-iac-core-0-iac-outputs
@@ -298,10 +324,12 @@ gcloud storage cp gs://test0-prod-iac-core-0-iac-outputs/providers/0-org-setup-p
 gcloud storage cp gs://test0-prod-iac-core-0-iac-outputs/0-org-setup.auto.tfvars ./
 ```
 
-If you had previously configured a temporary project in `gcloud`, you should now set the `iac-0` project as default.
+If you had previously configured a temporary project in `gcloud`, switch it to the `iac-0` project so you can safely delete the temporary one. If you also have `GOOGLE_CLOUD_QUOTA_PROJECT` set in your environment (or an ADC `quota_project_id` pointing to a temporary or inaccessible project), unset it or point it to `iac-0` before migrating state; otherwise `terraform init -migrate-state` or `terraform apply` while impersonating `iac-org-rw` can fail with `403 Permission 'serviceusage.services.use' denied`.
 
 ```bash
 gcloud config set project [iac-0 project id]
+# if an ADC quota project is configured, update it as well
+# gcloud auth application-default set-quota-project [iac-0 project id]
 ```
 
 Once the provider file has been setup, migrate local state to the GCS backend and re-run apply.
@@ -362,10 +390,10 @@ iam_by_principals:
 
 #### Observability
 
-To configure and provision observability resources such as log-based metrics and monitoring alerts:
+To configure and provision observability resources such as log-based metrics, notification channels, and monitoring alerts:
 
-1. Create a folder `datasets/classic/observability`.
-2. Place your monitoring alerts and log-based metrics in this folder. Sample of existing alerts and log-based metrics can be found in the [hardened dataset](./datasets/hardened/observability).
+- For organization-wide audit log metrics and alerts in `log-0` (already configured via `observability:` in `datasets/classic/defaults.yaml`), place YAML definitions directly in `datasets/classic/observability/`. Sample alerts and log-based metrics can be found in the [hardened dataset](./datasets/hardened/observability).
+- For project-specific metrics and alerts, place YAML definitions in a project subfolder and reference it via `factories_config.observability` in the project YAML file (see the commented sample in [`datasets/classic/observability/iac-0/impersonation.yaml`](./datasets/classic/observability/iac-0/impersonation.yaml)).
 
 ## Detailed configuration
 
@@ -420,6 +448,12 @@ The default paths point to the dataset in the `datasets/classic` folder which de
   folder-level factory to define the resource management hierarchy and individual folder attributes (IAM, org policies, tag bindings, etc.); also supports defining folder-level IaC resources
 - **projects** (`[dataset]/projects`) \
   folder-level factory to define projects and their attributes (project factory)
+- **project_templates** (`[dataset]/templates`) \
+  folder-level factory to define reusable project configuration templates referenced by projects via `project_template`
+- **vpcs** (`[dataset]/vpcs`) \
+  folder-level factory to define VPC networks and subnets (VPC factory)
+- **observability** (`[dataset]/observability`) \
+  folder-level factory to define log-based metrics, notification channels, and monitoring alerts on the project configured under `observability` in `defaults.yaml`
 - **cicd_workflows** (`[dataset]/cicd.yaml`, disabled by default unless set in `factories_config.paths.cicd_workflows`) \
   file-level factory to define CI/CD configurations for this and subsequent stages
 
@@ -464,8 +498,10 @@ output_files:
     # [...]
 # static values added to context interpolation tables and used in factories
 context:
+  email_addresses:
+    gcp-organization-admins: gcp-organization-admins@example.org
   iam_principals:
-    gcp-organization-admins: group:fabric-fast-owners@example.com
+    gcp-organization-admins: group:gcp-organization-admins@example.org
 ```
 
 ### Billing account IAM and billing export
@@ -557,7 +593,7 @@ Log sinks can refer to project-level destination via different contexts.
 # example log sinks showing different destination contexts
 # file: datasets/classic/organization/.config.yaml
 logging:
-  storage_location: $locations:default
+  storage_location: $locations:primary
   sinks:
     # log bucket destination
     audit-logs:
@@ -808,7 +844,7 @@ workload_identity_pools:
             template: okta
 ```
 
-- Under `org_policies`, add your Okta issuer URL to the list of allowed Workload Identity providers:
+- Under `org_policies`, add your Okta issuer URL to the list of allowed Workload Identity providers. Apply this change before adding the provider above: the policy is created after the project's Workload Identity providers and takes several minutes to become effective, so the two cannot go in the same apply.
 
 ```yaml
 # datasets/classic/projects/core/iac-0.yaml
@@ -900,9 +936,11 @@ Define values for the `var.environments` variable in a tfvars file.
 
 | name | description | type | required | default |
 |---|---|:---:|:---:|:---:|
-| [context](variables.tf#L17) | Context-specific interpolations. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [factories_config](variables.tf#L46) | Configuration for the resource factories or external data. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [org_policies_imports](variables.tf#L66) | List of org policies to import. These need to also be defined in data files. | <code>list&#40;string&#41;</code> |  | <code>&#91;&#93;</code> |
+| [contacts_imports](variables.tf#L17) | Map of essential contacts to import, in contact key => numeric contact id format. These need to also be defined in data files. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
+| [context](variables.tf#L24) | Context-specific interpolations. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [custom_roles_imports](variables.tf#L53) | Map of custom roles to import, in role key (YAML filename) => GCP role id format. These need to also be defined in data files. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
+| [factories_config](variables.tf#L60) | Configuration for the resource factories or external data. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [org_policies_imports](variables.tf#L80) | List of org policies to import. These need to also be defined in data files. | <code>list&#40;string&#41;</code> |  | <code>&#91;&#93;</code> |
 
 ## Outputs
 

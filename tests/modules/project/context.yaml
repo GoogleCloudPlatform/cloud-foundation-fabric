@@ -22,6 +22,7 @@ values:
     billing_project: test-project
     condition: []
     content_type: null
+    deletion_policy: DELETE
     feed_id: test
     feed_output_config:
     - pubsub_destination:
@@ -48,6 +49,7 @@ values:
     policy_id: locations/global/securityPolicies/1234567890
     timeouts: null
   google_compute_shared_vpc_service_project.shared_vpc_service[0]:
+    deletion_policy: null
     host_project: test-vpc-host
     service_project: my-project
     timeouts: null
@@ -86,6 +88,7 @@ values:
   google_logging_metric.metrics["test-metric"]:
     bucket_name: logging.googleapis.com/projects/my-project/locations/global/buckets/audit-bucket
     bucket_options: []
+    deletion_policy: DELETE
     description: null
     disabled: null
     filter: resource.type="gce_instance"
@@ -96,6 +99,7 @@ values:
     value_extractor: null
   google_logging_project_sink.sink["test-pubsub"]:
     custom_writer_identity: null
+    deletion_policy: DELETE
     description: ''
     destination: pubsub.googleapis.com/projects/test-prod-audit-logs-0/topics/audit-logs
     disabled: false
@@ -125,6 +129,7 @@ values:
         threshold_value: null
         trigger: []
       display_name: test-condition
+    deletion_policy: DELETE
     display_name: Test Alert
     documentation: []
     enabled: true
@@ -135,6 +140,7 @@ values:
     timeouts: null
     user_labels: null
   google_monitoring_notification_channel.channels["new-email"]:
+    deletion_policy: DELETE
     description: null
     display_name: null
     enabled: true
@@ -147,6 +153,7 @@ values:
     type: email
     user_labels: null
   google_monitoring_notification_channel.channels["new-pubsub"]:
+    deletion_policy: DELETE
     description: null
     display_name: null
     enabled: true
@@ -158,6 +165,74 @@ values:
     timeouts: null
     type: pubsub
     user_labels: null
+  google_org_policy_policy.default["compute.trustedImageProjects"]:
+    dry_run_spec:
+    - inherit_from_parent: null
+      reset: null
+      rules:
+      - allow_all: null
+        condition:
+        - description: null
+          expression: resource.matchTag('1234567890/environment', 'development')
+          location: null
+          title: dry-run-1234567890
+        deny_all: null
+        enforce: null
+        parameters: null
+        values:
+        - allowed_values: null
+          denied_values:
+          - under:organizations/1234567890
+    name: projects/my-project/policies/compute.trustedImageProjects
+    parent: projects/my-project
+    spec:
+    - inherit_from_parent: null
+      reset: null
+      rules:
+      - allow_all: null
+        condition: []
+        deny_all: null
+        enforce: null
+        parameters: null
+        values:
+        - allowed_values:
+          - under:organizations/1234567890
+          denied_values: null
+    timeouts: null
+  google_org_policy_policy.default["essentialcontacts.managed.allowedContactDomains"]:
+    dry_run_spec: []
+    name: projects/my-project/policies/essentialcontacts.managed.allowedContactDomains
+    parent: projects/my-project
+    spec:
+    - inherit_from_parent: null
+      reset: null
+      rules:
+      - allow_all: null
+        condition: []
+        deny_all: null
+        enforce: 'TRUE'
+        parameters: '{"allowedDomains":["@1234567890.example.com"]}'
+        values: []
+    timeouts: null
+  google_org_policy_policy.default["iam.disableServiceAccountKeyUpload"]:
+    dry_run_spec: []
+    name: projects/my-project/policies/iam.disableServiceAccountKeyUpload
+    parent: projects/my-project
+    spec:
+    - inherit_from_parent: null
+      reset: null
+      rules:
+      - allow_all: null
+        condition:
+        - description: Org 1234567890 condition
+          expression: resource.matchTag('1234567890/environment', 'development')
+          location: org-1234567890
+          title: org-1234567890
+        deny_all: null
+        enforce: 'TRUE'
+        parameters: null
+        values: []
+    timeouts: null
   google_privileged_access_manager_entitlement.default["net-admins"]:
     additional_notification_targets: []
     approval_workflow:
@@ -195,6 +270,7 @@ values:
   google_project.project[0]:
     auto_create_network: false
     billing_account: null
+    deletion_policy: DELETE
     effective_labels:
       goog-terraform-provisioned: 'true'
     folder_id: '6789012345'
@@ -302,6 +378,7 @@ values:
     project: test-vpc-host
     role: roles/compute.networkUser
   google_project_service.project_services["compute.googleapis.com"]:
+    deletion_policy: DELETE
     disable_dependent_services: false
     disable_on_destroy: false
     project: my-project
@@ -312,6 +389,21 @@ values:
     project: test-prod-audit-logs-0
     role: roles/pubsub.publisher
     topic: audit-logs
+  google_resource_manager_capability_config.default["agent-default"]:
+    boundaries: null
+    capability_config_id: agent-default
+    display_name: Default Project Agents
+    timeouts: null
+    types:
+    - AGENT_MANAGEMENT
+  google_resource_manager_capability_config.default["agent-explicit"]:
+    boundaries: null
+    capability_config_id: agent-explicit
+    display_name: Explicit Project Agents
+    management_project: projects/1234567890
+    timeouts: null
+    types:
+    - AGENT_MANAGEMENT
   google_tags_tag_binding.binding["bar"]:
     tag_value: tagValues/1234567891
     timeouts: null
@@ -327,22 +419,64 @@ values:
     - user:test-user@example.com
     role: roles/tagUser
     tag_key: tagKeys/1234567890
+  google_tags_tag_key_iam_binding.bindings["test:tag_user_ctx"]:
+    condition:
+    - description: null
+      expression: resource.matchTag('1234567890/environment', 'development')
+      title: Test
+    members:
+    - user:test-user@example.com
+    role: organizations/366118655033/roles/myRoleTwo
+    tag_key: tagKeys/1234567890
+  google_tags_tag_key_iam_binding.default["test:$custom_roles:myrole_one"]:
+    condition: []
+    members:
+    - group:test-group@example.com
+    role: organizations/366118655033/roles/myRoleOne
+    tag_key: tagKeys/1234567890
   google_tags_tag_key_iam_binding.default["test:roles/tagAdmin"]:
     condition: []
     members:
     - group:test-group@example.com
     role: roles/tagAdmin
     tag_key: tagKeys/1234567890
+  google_tags_tag_key_iam_member.bindings["test:sa_tag"]:
+    condition: []
+    role: roles/tagViewer
+    tag_key: tagKeys/1234567890
   google_tags_tag_key_iam_member.bindings["test:tag_viewer"]:
     condition: []
     member: serviceAccount:test@test-project.iam.gserviceaccount.com
     role: roles/tagViewer
+    tag_key: tagKeys/1234567890
+  google_tags_tag_key_iam_member.bindings["test:tag_viewer_ctx"]:
+    condition:
+    - description: null
+      expression: resource.matchTag('1234567890/environment', 'development')
+      title: Test
+    member: serviceAccount:test@test-project.iam.gserviceaccount.com
+    role: organizations/366118655033/roles/myRoleTwo
     tag_key: tagKeys/1234567890
   google_tags_tag_value_iam_binding.bindings["test/one:tag_user"]:
     condition: []
     members:
     - user:test-user@example.com
     role: roles/tagUser
+    tag_value: tagValues/1234567890
+  google_tags_tag_value_iam_binding.bindings["test/one:tag_user_ctx"]:
+    condition:
+    - description: null
+      expression: resource.matchTag('1234567890/environment', 'development')
+      title: Test
+    members:
+    - user:test-user@example.com
+    role: organizations/366118655033/roles/myRoleTwo
+    tag_value: tagValues/1234567890
+  google_tags_tag_value_iam_binding.default["test/one:$custom_roles:myrole_one"]:
+    condition: []
+    members:
+    - group:test-group@example.com
+    role: organizations/366118655033/roles/myRoleOne
     tag_value: tagValues/1234567890
   google_tags_tag_value_iam_binding.default["test/one:roles/tagAdmin"]:
     condition: []
@@ -354,6 +488,14 @@ values:
     condition: []
     member: serviceAccount:test@test-project.iam.gserviceaccount.com
     role: roles/tagViewer
+    tag_value: tagValues/1234567890
+  google_tags_tag_value_iam_member.bindings["test/one:tag_viewer_ctx"]:
+    condition:
+    - description: null
+      expression: resource.matchTag('1234567890/environment', 'development')
+      title: Test
+    member: serviceAccount:test@test-project.iam.gserviceaccount.com
+    role: organizations/366118655033/roles/myRoleTwo
     tag_value: tagValues/1234567890
 
 counts:
@@ -369,6 +511,7 @@ counts:
   google_logging_project_sink: 1
   google_monitoring_alert_policy: 1
   google_monitoring_notification_channel: 2
+  google_org_policy_policy: 3
   google_privileged_access_manager_entitlement: 1
   google_project: 1
   google_project_iam_audit_config: 1
@@ -376,13 +519,14 @@ counts:
   google_project_iam_member: 7
   google_project_service: 1
   google_pubsub_topic_iam_member: 1
+  google_resource_manager_capability_config: 2
   google_tags_tag_binding: 3
-  google_tags_tag_key_iam_binding: 2
-  google_tags_tag_key_iam_member: 1
-  google_tags_tag_value_iam_binding: 2
-  google_tags_tag_value_iam_member: 1
+  google_tags_tag_key_iam_binding: 4
+  google_tags_tag_key_iam_member: 3
+  google_tags_tag_value_iam_binding: 4
+  google_tags_tag_value_iam_member: 2
   modules: 0
-  resources: 41
+  resources: 53
 
 outputs:
   alert_ids: __missing__
@@ -390,18 +534,20 @@ outputs:
   bigquery_reservations:
     assignments: {}
     reservations: {}
+  capability_configs: __missing__
   custom_role_id: {}
   custom_roles: {}
   default_service_accounts: __missing__
   id: my-project
   kms_autokeys: {}
+  model_armor_template_ids: {}
   name: my-project
   network_tag_keys: {}
   network_tag_values: {}
   notification_channel_names: __missing__
   notification_channels: __missing__
   number: __missing__
-  organization_policies_ids: {}
+  organization_policies_ids: __missing__
   project_id: my-project
   quota_configs: __missing__
   quotas: __missing__

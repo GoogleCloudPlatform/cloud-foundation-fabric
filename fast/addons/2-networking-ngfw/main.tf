@@ -39,11 +39,6 @@ module "project" {
   count         = var._fast_debug.skip_datasources == true ? 0 : 1
   name          = local.aliased_project_id
   project_reuse = {}
-  service_agents_config = {
-    services_enabled = [
-      "networksecurity.googleapis.com"
-    ]
-  }
   services = var.enable_services != true ? [] : [
     "certificatemanager.googleapis.com",
     "networkmanagement.googleapis.com",

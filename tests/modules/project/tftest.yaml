@@ -22,6 +22,10 @@ tests:
   custom_roles:
   iam_by_principals_additive:
   iam_by_principals_conditional:
+  model_armor_nulls:
+  model_armor_sdp_templates:
+  model_armor_templates_full:
+  model_armor_templates_minimal:
   no_parent:
   no_prefix:
   org_policies:
@@ -36,5 +40,6 @@ tests:
   service_encryption_keys:
   service_agents:
   service_agents_networkservices:
+  service_agents_primary_overrides:
   service_agents_universe:
   universe:

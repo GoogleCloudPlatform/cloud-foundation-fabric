@@ -221,8 +221,12 @@ locals {
       encryption = try(
         local.nva_configs[inst.nva_key].auto_instance_config.encryption, null
       )
-      options = try(
-        local.nva_configs[inst.nva_key].auto_instance_config.options, null
+      scheduling_config = merge(
+        {},
+        try(
+          local.nva_configs[inst.nva_key].auto_instance_config.scheduling_config,
+          null
+        )
       )
       shielded_config = try(
         local.nva_configs[inst.nva_key].auto_instance_config.shielded_config,
@@ -376,9 +380,11 @@ module "nva-instance" {
     { google-logging-enabled = true }
   )
   encryption           = each.value.encryption
+  scheduling_config    = each.value.scheduling_config
   shielded_config      = each.value.shielded_config
   confidential_compute = each.value.confidential_compute
   context = {
+    addresses   = local.ctx_psc_and_vpc_addresses
     kms_keys    = local.ctx.kms_keys
     locations   = local.ctx.locations
     networks    = local.ctx_vpcs.self_links
@@ -515,6 +521,7 @@ module "ilb" {
   health_check        = google_compute_health_check.nva[each.value.nva_config].id
   health_check_config = null
   context = {
+    addresses   = local.ctx_psc_and_vpc_addresses
     project_ids = local.ctx_projects.project_ids
     networks    = local.ctx_vpcs.self_links
     subnets     = local.ctx_vpcs.subnets_by_vpc

@@ -690,6 +690,294 @@
         "type": "string"
       }
     },
+    "model_armor_floor_setting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "filters"
+      ],
+      "properties": {
+        "enforce": {
+          "type": "boolean"
+        },
+        "multi_language_detection": {
+          "type": "boolean"
+        },
+        "filters": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "malicious_uris": {
+              "type": "boolean"
+            },
+            "pi_and_jailbreak": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "confidence_level": {
+                  "type": "string",
+                  "enum": [
+                    "LOW_AND_ABOVE",
+                    "MEDIUM_AND_ABOVE",
+                    "HIGH"
+                  ]
+                }
+              }
+            },
+            "rai": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "DANGEROUS": {
+                  "type": "string",
+                  "enum": [
+                    "LOW_AND_ABOVE",
+                    "MEDIUM_AND_ABOVE",
+                    "HIGH"
+                  ]
+                },
+                "HARASSMENT": {
+                  "type": "string",
+                  "enum": [
+                    "LOW_AND_ABOVE",
+                    "MEDIUM_AND_ABOVE",
+                    "HIGH"
+                  ]
+                },
+                "HATE_SPEECH": {
+                  "type": "string",
+                  "enum": [
+                    "LOW_AND_ABOVE",
+                    "MEDIUM_AND_ABOVE",
+                    "HIGH"
+                  ]
+                },
+                "SEXUALLY_EXPLICIT": {
+                  "type": "string",
+                  "enum": [
+                    "LOW_AND_ABOVE",
+                    "MEDIUM_AND_ABOVE",
+                    "HIGH"
+                  ]
+                }
+              }
+            },
+            "sdp": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "basic": {
+                  "type": "boolean"
+                },
+                "inspect_template": {
+                  "type": "string"
+                },
+                "deidentify_template": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "integrated_services": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ai_platform": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "inspect_only",
+                    "inspect_and_block"
+                  ]
+                },
+                "cloud_logging": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "google_mcp_server": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "inspect_only",
+                    "inspect_and_block"
+                  ]
+                },
+                "cloud_logging": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "model_armor_templates": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-zA-Z0-9_-]+$": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "location"
+          ],
+          "properties": {
+            "location": {
+              "type": "string"
+            },
+            "labels": {
+              "$ref": "#/$defs/labels"
+            },
+            "filters": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "malicious_uris": {
+                  "type": "boolean"
+                },
+                "pi_and_jailbreak": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "confidence_level": {
+                      "type": "string",
+                      "enum": [
+                        "LOW_AND_ABOVE",
+                        "MEDIUM_AND_ABOVE",
+                        "HIGH"
+                      ]
+                    }
+                  }
+                },
+                "rai": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "DANGEROUS": {
+                      "type": "string",
+                      "enum": [
+                        "LOW_AND_ABOVE",
+                        "MEDIUM_AND_ABOVE",
+                        "HIGH"
+                      ]
+                    },
+                    "HARASSMENT": {
+                      "type": "string",
+                      "enum": [
+                        "LOW_AND_ABOVE",
+                        "MEDIUM_AND_ABOVE",
+                        "HIGH"
+                      ]
+                    },
+                    "HATE_SPEECH": {
+                      "type": "string",
+                      "enum": [
+                        "LOW_AND_ABOVE",
+                        "MEDIUM_AND_ABOVE",
+                        "HIGH"
+                      ]
+                    },
+                    "SEXUALLY_EXPLICIT": {
+                      "type": "string",
+                      "enum": [
+                        "LOW_AND_ABOVE",
+                        "MEDIUM_AND_ABOVE",
+                        "HIGH"
+                      ]
+                    }
+                  }
+                },
+                "sdp": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "basic": {
+                      "type": "boolean"
+                    },
+                    "inspect_template": {
+                      "type": "string"
+                    },
+                    "deidentify_template": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "metadata": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "data_residency_compliant": {
+                  "type": "boolean"
+                },
+                "enforcement_type": {
+                  "type": "string",
+                  "enum": [
+                    "INSPECT_ONLY",
+                    "INSPECT_AND_BLOCK"
+                  ]
+                },
+                "ignore_partial_invocation_failures": {
+                  "type": "boolean"
+                },
+                "log_sanitize_operations": {
+                  "type": "boolean"
+                },
+                "log_template_operations": {
+                  "type": "boolean"
+                },
+                "modalities": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "MODALITY_TEXT",
+                      "MODALITY_IMAGE"
+                    ]
+                  }
+                },
+                "multi_language_detection": {
+                  "type": "boolean"
+                },
+                "custom_llm_response_safety_error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "custom_prompt_safety_error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "name": {
       "type": "string"
     },
@@ -1151,9 +1439,9 @@
         },
         "service_agent_iam": {
           "type": "object",
-          "additionalItems": false,
+          "additionalProperties": false,
           "patternProperties": {
-            "^[a-z0-9_-]+$": {
+            "^(?:roles/|\\$custom_roles:|organizations/[0-9]+/roles/|([a-z0-9.]+:)?projects/[a-z0-9-]+/roles/)": {
               "type": "array",
               "items": {
                 "type": "string"
@@ -1163,9 +1451,9 @@
         },
         "service_agent_subnet_iam": {
           "type": "object",
-          "additionalItems": false,
+          "additionalProperties": false,
           "patternProperties": {
-            "^[a-z0-9_-]+$": {
+            "^[a-z0-9-]+/[a-z0-9-]+$": {
               "type": "array",
               "items": {
                 "type": "string"
@@ -1181,9 +1469,9 @@
         },
         "network_subnet_users": {
           "type": "object",
-          "additionalItems": false,
+          "additionalProperties": false,
           "patternProperties": {
-            "^[a-z0-9_-]+$": {
+            "^[a-z0-9-]+/[a-z0-9-]+$": {
               "type": "array",
               "items": {
                 "type": "string"
@@ -1298,7 +1586,7 @@
     },
     "vpc_sc": {
       "type": "object",
-      "additionalItems": false,
+      "additionalProperties": false,
       "required": [
         "perimeter_name"
       ],
@@ -1832,7 +2120,7 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:||\\$iam_principals:[a-z0-9_-]+)"
+            "pattern": "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-z0-9_/-]+$|\\$service_agents:[a-z0-9_-]+$|\\$iam_principalsets:service_accounts/all$)"
           }
         }
       }
@@ -1849,7 +2137,7 @@
               "type": "array",
               "items": {
                 "type": "string",
-                "pattern": "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-z0-9_-]+)"
+                "pattern": "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-z0-9_/-]+$|\\$service_agents:[a-z0-9_-]+$|\\$iam_principalsets:service_accounts/all$)"
               }
             },
             "role": {
@@ -1889,7 +2177,7 @@
           "properties": {
             "member": {
               "type": "string",
-              "pattern": "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-z0-9_-]+)"
+              "pattern": "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-z0-9_/-]+$|\\$service_agents:[a-z0-9_-]+$|\\$iam_principalsets:service_accounts/all$)"
             },
             "role": {
               "type": "string",
@@ -1922,7 +2210,7 @@
       "type": "object",
       "additionalProperties": false,
       "patternProperties": {
-        "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-z0-9_-]+)": {
+        "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-z0-9_/-]+$|\\$service_agents:[a-z0-9_-]+$|\\$iam_principalsets:service_accounts/all$)": {
           "type": "array",
           "items": {
             "type": "string",
@@ -1935,7 +2223,7 @@
       "type": "object",
       "additionalProperties": false,
       "patternProperties": {
-        "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-z0-9_-]+)": {
+        "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-z0-9_/-]+$|\\$service_agents:[a-z0-9_-]+$|\\$iam_principalsets:service_accounts/all$)": {
           "type": "object",
           "additionalProperties": false,
           "required": [

@@ -37,6 +37,9 @@ context = {
     "test/one" = "tagValues/1234567890"
   }
   tag_vars = {
+    organization = {
+      env = "1234567890/environment"
+    }
     projects = {
       "test-00" = {
         test = "foo-test-0/dynamic_test"
@@ -164,5 +167,59 @@ iam_deny_policies = {
         }
       }
     ]
+  }
+}
+
+org_policies = {
+  "iam.disableServiceAccountKeyUpload" = {
+    rules = [{
+      condition = {
+        description = "Org $${organization.id} condition"
+        expression  = "resource.matchTag('$${organization.id}/environment', 'development')"
+        location    = "org-$${organization.id}"
+        title       = "org-$${organization.id}"
+      }
+      enforce = true
+    }]
+  }
+  "essentialcontacts.managed.allowedContactDomains" = {
+    rules = [{
+      enforce    = true
+      parameters = "{\"allowedDomains\": [\"@$${organization.id}.example.com\"]}"
+    }]
+  }
+  "compute.trustedImageProjects" = {
+    rules = [{
+      allow = {
+        values = ["under:organizations/$${organization.id}"]
+      }
+    }]
+  }
+  "dry_run:compute.trustedImageProjects" = {
+    rules = [{
+      condition = {
+        expression = "resource.matchTag('$${organization.id}/environment', 'development')"
+        title      = "dry-run-$${organization.id}"
+      }
+      deny = {
+        values = ["under:organizations/$${organization.id}"]
+      }
+    }]
+  }
+}
+boundary_configs = {
+  tag_key = "$${organization.env}"
+  boundaries = {
+    prod-agents = {
+      display_name = "Production Agents"
+      tag_value    = "prod"
+    }
+  }
+}
+capability_configs = {
+  prod-agent-registry = {
+    display_name       = "Prod Agent Registry"
+    boundaries         = ["prod-agents"]
+    management_project = "$project_numbers:test"
   }
 }

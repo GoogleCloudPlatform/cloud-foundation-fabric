@@ -55,6 +55,11 @@ context = {
   tag_values = {
     "test/one" = "tagValues/1234567890"
   }
+  tag_vars = {
+    organization = {
+      env = "1234567890/environment"
+    }
+  }
 }
 asset_feeds = {
   test = {
@@ -190,12 +195,21 @@ tags = {
   test = {
     id = "$tag_keys:test"
     iam = {
-      "roles/tagAdmin" = ["$iam_principals:mygroup"]
+      "roles/tagAdmin"           = ["$iam_principals:mygroup"]
+      "$custom_roles:myrole_one" = ["$iam_principals:mygroup"]
     }
     iam_bindings = {
       tag_user = {
         role    = "roles/tagUser"
         members = ["$iam_principals:myuser"]
+      }
+      tag_user_ctx = {
+        role    = "$custom_roles:myrole_two"
+        members = ["$iam_principals:myuser"]
+        condition = {
+          title      = "Test"
+          expression = "resource.matchTag('$${organization.id}/environment', 'development')"
+        }
       }
     }
     iam_bindings_additive = {
@@ -203,23 +217,48 @@ tags = {
         role   = "roles/tagViewer"
         member = "$iam_principals:mysa"
       }
+      tag_viewer_ctx = {
+        role   = "$custom_roles:myrole_two"
+        member = "$iam_principals:mysa"
+        condition = {
+          title      = "Test"
+          expression = "resource.matchTag('$${organization.id}/environment', 'development')"
+        }
+      }
     }
     values = {
       one = {
         id = "$tag_values:test/one"
         iam = {
-          "roles/tagAdmin" = ["$iam_principals:mygroup"]
+          "roles/tagAdmin"           = ["$iam_principals:mygroup"]
+          "$custom_roles:myrole_one" = ["$iam_principals:mygroup"]
         }
         iam_bindings = {
           tag_user = {
             role    = "roles/tagUser"
             members = ["$iam_principals:myuser"]
           }
+          tag_user_ctx = {
+            role    = "$custom_roles:myrole_two"
+            members = ["$iam_principals:myuser"]
+            condition = {
+              title      = "Test"
+              expression = "resource.matchTag('$${organization.id}/environment', 'development')"
+            }
+          }
         }
         iam_bindings_additive = {
           tag_viewer = {
             role   = "roles/tagViewer"
             member = "$iam_principals:mysa"
+          }
+          tag_viewer_ctx = {
+            role   = "$custom_roles:myrole_two"
+            member = "$iam_principals:mysa"
+            condition = {
+              title      = "Test"
+              expression = "resource.matchTag('$${organization.id}/environment', 'development')"
+            }
           }
         }
       }
@@ -269,4 +308,58 @@ context_aware_access_bindings = {
 
 factories_config = {
   access_levels = "factory-caa/access_levels"
+}
+
+org_policies = {
+  "iam.disableServiceAccountKeyUpload" = {
+    rules = [{
+      condition = {
+        description = "Org $${organization.id} condition"
+        expression  = "resource.matchTag('$${organization.id}/environment', 'development')"
+        location    = "org-$${organization.id}"
+        title       = "org-$${organization.id}"
+      }
+      enforce = true
+    }]
+  }
+  "essentialcontacts.managed.allowedContactDomains" = {
+    rules = [{
+      enforce    = true
+      parameters = "{\"allowedDomains\": [\"@$${organization.id}.example.com\"]}"
+    }]
+  }
+  "compute.trustedImageProjects" = {
+    rules = [{
+      allow = {
+        values = ["under:organizations/$${organization.id}"]
+      }
+    }]
+  }
+  "dry_run:compute.trustedImageProjects" = {
+    rules = [{
+      condition = {
+        expression = "resource.matchTag('$${organization.id}/environment', 'development')"
+        title      = "dry-run-$${organization.id}"
+      }
+      deny = {
+        values = ["under:organizations/$${organization.id}"]
+      }
+    }]
+  }
+}
+boundary_configs = {
+  tag_key = "$${organization.env}"
+  boundaries = {
+    prod-agents = {
+      display_name = "Production Agents"
+      tag_value    = "prod"
+    }
+  }
+}
+capability_configs = {
+  prod-agent-registry = {
+    display_name       = "Prod Agent Registry"
+    boundaries         = ["prod-agents"]
+    management_project = "$project_numbers:test"
+  }
 }

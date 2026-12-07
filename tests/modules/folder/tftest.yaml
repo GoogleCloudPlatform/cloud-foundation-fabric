@@ -15,9 +15,12 @@
 module: modules/folder
 
 tests:
+  boundaries_unfiltered:
   context:
   iam_by_principals_additive:
   iam_by_principals_conditional:
+  model_armor_nulls:
+  model_armor_sdp_templates:
   org_policies:
   org_policies_factory:
     inventory:

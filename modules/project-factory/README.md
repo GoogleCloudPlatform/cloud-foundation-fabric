@@ -29,8 +29,10 @@ The code is meant to be executed by a high level service account with powerful p
 - [Folder hierarchy](#folder-hierarchy)
 - [Projects](#projects)
   - [Factory-wide project defaults, merges, optionals](#factory-wide-project-defaults-merges-optionals)
+  - [Projects defined via the `projects` variable](#projects-defined-via-the-projects-variable)
   - [Project templates](#project-templates)
     - [Context expansion for template-derived resources](#context-expansion-for-template-derived-resources)
+  - [Organization policies and tag bindings](#organization-policies-and-tag-bindings)
   - [Service accounts and buckets](#service-accounts-and-buckets)
   - [Automation resources](#automation-resources)
     - [Prefix handling](#prefix-handling)
@@ -44,6 +46,7 @@ The code is meant to be executed by a high level service account with powerful p
   - [Other context ids](#other-context-ids)
   - [IAM condition variables](#iam-condition-variables)
 - [Service agent grants outside the project](#service-agent-grants-outside-the-project)
+- [Model Armor floor settings and templates](#model-armor-floor-settings-and-templates)
 - [Example](#example)
 - [Files](#files)
 - [Variables](#variables)
@@ -67,7 +70,7 @@ Refer to the [example](#example) below for actual examples of the YAML definitio
 
 The project factory is configured via the `factories_config.projects` variable, and project files are also additionally read from the folder tree described in the previous section. It's best to limit project definition via the hierarchy tree to a minimum to avoid cross-dependencies between folders and projects, which could complicate their lifecycle.
 
-Projects can also be configured via the `projects` variable, which is internally merged in with the factory definitions.
+Projects can also be configured via the `projects` variable, which is internally merged in with the factory definitions as described [below](#projects-defined-via-the-projects-variable).
 
 The YAML format mirrors the project module, refer to the [example](#example) below for actual examples of the YAML definitions.
 
@@ -81,6 +84,43 @@ In addition to the YAML-based project configurations, the factory accepts three 
 
 Some examples on where to use each of the three sets are [provided below](#example).
 
+### Projects defined via the `projects` variable
+
+Projects passed in via the `projects` variable go through the same defaults, overrides and merges as YAML-defined projects. If the same key is used in both, the YAML definition wins. Project templates and exclusions only apply to YAML-defined projects.
+
+Attributes left unset (`null`) in the variable get their value from `data_defaults`. To create a project without the default prefix, set `prefix` to an empty string in the variable, or to `null` in YAML.
+
+```hcl
+module "project-factory" {
+  source = "./fabric/modules/project-factory"
+  data_defaults = {
+    billing_account = "012345-67890A-ABCDEF"
+    labels          = { environment = "test" }
+    locations       = { storage = "eu" }
+    parent          = "folders/1234567890"
+    prefix          = "foo"
+  }
+  data_merges = {
+    services = ["logging.googleapis.com"]
+  }
+  factories_config = {
+    basepath = "data"
+  }
+  projects = {
+    hcl-app-0 = {
+      deletion_policy = "PREVENT"
+      services        = ["compute.googleapis.com"]
+      tags = {
+        environment = {
+          values = { test = {} }
+        }
+      }
+    }
+  }
+}
+# tftest inventory=projects-variable.yaml
+```
+
 ### Project templates
 
 Project templates are project definitions that can be "inherited" and extended in YAML-based project configurations. Templates are YAML files which use the same schema as a project, but which don't directly trigger project creation by themselves.
@@ -93,7 +133,13 @@ The set of available templates is defined via a dedicated path in the `factories
 
 #### Context expansion for template-derived resources
 
-Using a template makes it hard or impossible to reference project-level resources that contain the project key in the context id, as for example `$iam_principals:service_accounts/my-project/rw`. In those cases, alternate context ids are provided of the form `$iam_principals:service_accounts/_self_/rw`. Those are only available within the scope of the project itself and are currently only supported for service accounts in the `$iam_principals` and `$service_account_ids` context namespaces.
+Using a template makes it hard or impossible to reference project-level resources that contain the project key in the context id, as for example `$iam_principals:service_accounts/my-project/rw`. In those cases, alternate context ids are provided of the form `$iam_principals:service_accounts/_self_/rw`. Those are only available within the scope of the project itself and are currently supported for service accounts and service agents in the `$iam_principals` and `$service_account_ids` context namespaces, as well as `${projects._self_}` (or `${projects["_self_"]}`) in project-level `condition_vars`.
+
+### Organization policies and tag bindings
+
+Project-level organization policies and tag bindings are created after the project's own resources (services, Workload Identity pools and providers, and the other resources of the first module call), because they need the expanded context. The same is true of organization policies and tag bindings set on folders managed by the factory.
+
+An exception that must be in place for one of those resources to be created, for example an allowed issuer in `iam.workloadIdentityPoolProviders` for the project's own providers, or the tag binding that a conditional policy matches on, cannot be introduced in the same change as the resources that need it. Organization policies can also take several minutes to become effective, so a single apply would not work even if they were created first: apply the exception first, at folder or project level, and add the resources that need it in a later change.
 
 ### Service accounts and buckets
 
@@ -292,6 +338,7 @@ Assuming keys of the form `my_folder`, `my_project`, `my_sa`, etc. this is an ex
 - `$service_account_ids:my_project/my_sa`
 - `$service_account_ids:my_project/automation/my_sa`
 - `$service_agents:compute`
+- `$storage_buckets:my_project/my_bucket`
 - `$tag_keys:my_key` *static context*
 - `$tag_keys:my_project/my_key` *project-level tag keys*
 - `$tag_values:my_key/my_value` *static context*
@@ -309,12 +356,9 @@ As an example, the id of the folder defined in `folders/networking/prod/.config.
 
 ### Project context ids
 
-Project ids ise the `$project_ids:` namespace, with ids defined in two different ways:
+Project ids use the `$project_ids:` namespace, keyed by the YAML filename stem (dirname is stripped) for projects defined under both `var.factories_config.paths.projects` and `var.factories_config.paths.folders`. Project filenames must therefore be unique across both trees.
 
-- projects defined in the `var.factories_config.paths.project` tree use the filename (dirname is stripped)
-- projects defined in the `var.factories_config.paths.folders` tree use the full path (dirname is kept)
-
-As an example, the id of the project defined in the `projects/team-0/app-0-0.yaml` file will be accessible via `$project_ids:app-0-0`. The id of the project defined in the `folders/shared/iac-core-0.yaml` file will be accessible via `$project_ids:shared/iac-core-0`.
+As an example, the id of the project defined in `projects/team-0/app-0-0.yaml` is accessible via `$project_ids:app-0-0`, and the id of the project defined in `folders/shared/iac-core-0.yaml` is accessible via `$project_ids:iac-core-0`.
 
 ### Service account context ids
 
@@ -406,10 +450,10 @@ vpc_sc:
 
 ### IAM condition variables
 
-IAM conditions in project-level IAM and PAM entitlements are rendered via `templatestring`, using the variables passed in `context.condition_vars` merged with these factory-managed maps:
+Conditions in folder- and project-level IAM, PAM entitlements, and organization policies (including `allow.values`, `deny.values`, `condition.*`, and `parameters`) are rendered via `templatestring`, using the variables passed in `context.condition_vars` merged with these factory-managed maps:
 
 - `folder_ids`: folder ids keyed by folder path, e.g. `${folder_ids["teams/team-a"]}`
-- `projects`: project ids keyed by project file name, e.g. `${projects["app-0-0"]}`
+- `projects`: project ids keyed by project file name, e.g. `${projects["app-0-0"]}`. Within project-level conditions, the reserved `_self_` key resolves to the current project id (`${projects._self_}` or `${projects["_self_"]}`), which is useful in project templates
 - `tag_keys`: tag key ids from `context.tag_keys` and project-level tag keys keyed by `project/key`, e.g. `${tag_keys["app-0-0/environment"]}`
 - `tag_values`: tag value ids from `context.tag_values` and project-level tag values keyed by `project/key/value`, e.g. `${tag_values["app-0-0/environment/dev"]}`
 
@@ -435,6 +479,72 @@ The `service_agents_project_bindings` and `service_agents_folder_bindings` proje
 Where both the granting project and the target are managed by the same factory, using `iam_by_principals` in combination with the `$service_agents` context is the preferred way of accomplishing the same, as it defines IAM grants in the context of the resource they apply to instead of the other way round.
 
 Reach for the service agent grants attributes when the target lives outside the factory, for example a folder or a project owned by a preceding stage. Service agents are defined here and are not known on the resource side, so granting from this end avoids shuffling static values around between stages, in the form of fully qualified service agent emails.
+
+## Model Armor floor settings and templates
+
+Folders and projects support the `model_armor_floor_setting` attribute, which is passed through to the `model_armor_floor_setting` variable of the [folder](../folder/) and [project](../project/) modules. Integrated services (`ai_platform`, `google_mcp_server`) are only supported on projects, so they are only accepted in project files. A folder floor setting also applies to the projects under it.
+
+The floor setting is a singleton: removing the attribute does not reset it in GCP. The identity running the factory needs the Model Armor floor settings admin role (`roles/modelarmor.floorSettingsAdmin`) on the folder or project.
+
+Projects also support the `model_armor_templates` attribute, which is passed through to the `model_armor_templates` variable of the [project](../project/) module. The identity running the factory needs the Model Armor admin role (`roles/modelarmor.admin`) on the project to manage templates. Template ids are returned by the `model_armor_templates` output, keyed by `<project>/<template>`.
+
+```hcl
+module "project-factory" {
+  source = "./fabric/modules/project-factory"
+  data_defaults = {
+    billing_account = "012345-67890A-ABCDEF"
+    locations = {
+      storage = "eu"
+    }
+    prefix = "foo"
+  }
+  factories_config = {
+    basepath = "data"
+  }
+}
+# tftest files=ma-0,ma-1 inventory=model-armor.yaml
+```
+
+```yaml
+parent: folders/1234567890
+name: AI workloads
+model_armor_floor_setting:
+  filters:
+    malicious_uris: true
+    pi_and_jailbreak:
+      confidence_level: MEDIUM_AND_ABOVE
+    rai:
+      DANGEROUS: MEDIUM_AND_ABOVE
+      HARASSMENT: HIGH
+    sdp:
+      basic: true
+# tftest-file id=ma-0 path=data/folders/ai/.config.yaml schema=folder.schema.json
+```
+
+```yaml
+parent: $folder_ids:ai
+services:
+  - modelarmor.googleapis.com
+model_armor_floor_setting:
+  multi_language_detection: true
+  filters:
+    pi_and_jailbreak:
+      confidence_level: HIGH
+  integrated_services:
+    ai_platform:
+      mode: inspect_and_block
+      cloud_logging: true
+model_armor_templates:
+  default:
+    location: europe-west4
+    filters:
+      malicious_uris: true
+      pi_and_jailbreak: {}
+    metadata:
+      data_residency_compliant: true
+      enforcement_type: INSPECT_AND_BLOCK
+# tftest-file id=ma-1 path=data/projects/ai-app-0.yaml schema=project.schema.json
+```
 
 ## Example
 
@@ -464,7 +574,11 @@ module "project-factory" {
       teams-baseline = "locations/global/securityPolicies/1234567890"
     }
     storage_buckets = {
-      log-bucket = "log-bucket"
+      log-bucket           = "log-bucket"
+      gcs-audit-log-bucket = "gcs-logging-bucket"
+    }
+    log_buckets = {
+      audit-log-bucket = "projects/my-gcp-project-123456/locations/global/buckets/logging-bucket"
     }
     tag_values = {
       "context/gke"                = "tagValues/654321"
@@ -518,7 +632,7 @@ module "project-factory" {
     }
   }
 }
-# tftest files=t0,0,1,2,2.1,2.2,2.3,3,4,5,6,7,8,9,10,99 inventory=example.yaml
+# tftest files=t0,0,1,2,2.1,2.2,2.3,2.4,3,4,5,6,7,8,9,10,99 inventory=example.yaml
 ```
 
 A project template for GKE projects:
@@ -599,6 +713,31 @@ asset_feeds:
     asset_types:
       - compute.googleapis.com/Instance
 # tftest-file id=2.3 path=data/folders/team-c/apps/test/app-x/.config.yaml schema=folder.schema.json
+```
+
+To setup logging for a given folder:
+```yaml
+name: Team D
+logging:
+  storage_location: europe-west1
+  sinks:
+    audit_gcs_logs:
+      destination: $storage_buckets:gcs-audit-log-bucket # Using a GCS storage bucket
+      type: storage
+      filter: |
+        log_id("cloudaudit.googleapis.com/activity") OR
+        log_id("cloudaudit.googleapis.com/system_event") OR
+        log_id("cloudaudit.googleapis.com/policy") OR
+        log_id("cloudaudit.googleapis.com/access_transparency")
+    audit_log_bucket_logs:
+      destination: $log_buckets:audit-log-bucket # Using a logging bucket
+      type: logging
+      filter: |
+        log_id("cloudaudit.googleapis.com/activity") OR
+        log_id("cloudaudit.googleapis.com/system_event") OR
+        log_id("cloudaudit.googleapis.com/policy") OR
+        log_id("cloudaudit.googleapis.com/access_transparency")
+# tftest-file id=2.4 path=data/folders/team-d/.config.yaml schema=folder.schema.json
 ```
 
 ```yaml
@@ -722,6 +861,11 @@ service_accounts:
     iam_project_roles:
       $project_ids:dev-spoke-0:
         - roles/compute.networkUser
+      # roles on this project can also be set here, and are merged with
+      # iam_self_roles
+      $project_ids:dev-ta-app0-be:
+        - roles/cloudtrace.agent
+        - roles/logging.logWriter
     iam_self_roles:
       - roles/logging.logWriter
       - roles/monitoring.metricWriter
@@ -986,22 +1130,23 @@ compute.disableSerialPortAccess:
 
 | name | description | sensitive |
 |---|---|:---:|
-| [bigquery_datasets](outputs.tf#L121) | BigQuery dataset ids. |  |
-| [custom_roles](outputs.tf#L128) | Custom role ids. |  |
-| [folder_ids](outputs.tf#L135) | Folder ids. |  |
-| [iam_principals](outputs.tf#L140) | IAM principals mappings. |  |
-| [kms_keys](outputs.tf#L145) | KMS key ids. |  |
-| [log_buckets](outputs.tf#L150) | Log bucket ids. |  |
-| [project_ids](outputs.tf#L157) | Project ids. |  |
-| [project_numbers](outputs.tf#L162) | Project numbers. |  |
-| [projects](outputs.tf#L169) | Project attributes. |  |
-| [pubsub_topics](outputs.tf#L174) | PubSub topic ids. |  |
-| [service_account_emails](outputs.tf#L181) | Service account emails. |  |
-| [service_account_iam_emails](outputs.tf#L188) | Service account IAM-format emails. |  |
-| [service_account_ids](outputs.tf#L195) | Service account IDs. |  |
-| [service_accounts](outputs.tf#L202) | Service account emails. |  |
-| [service_agents](outputs.tf#L207) | Service agent emails. |  |
-| [storage_buckets](outputs.tf#L218) | Bucket names. |  |
+| [bigquery_datasets](outputs.tf#L125) | BigQuery dataset ids. |  |
+| [custom_roles](outputs.tf#L132) | Custom role ids. |  |
+| [folder_ids](outputs.tf#L139) | Folder ids. |  |
+| [iam_principals](outputs.tf#L144) | IAM principals mappings. |  |
+| [kms_keys](outputs.tf#L149) | KMS key ids. |  |
+| [log_buckets](outputs.tf#L154) | Log bucket ids. |  |
+| [model_armor_templates](outputs.tf#L161) | Model Armor template ids. |  |
+| [project_ids](outputs.tf#L168) | Project ids. |  |
+| [project_numbers](outputs.tf#L173) | Project numbers. |  |
+| [projects](outputs.tf#L178) | Project attributes. |  |
+| [pubsub_topics](outputs.tf#L183) | PubSub topic ids. |  |
+| [service_account_emails](outputs.tf#L190) | Service account emails. |  |
+| [service_account_iam_emails](outputs.tf#L197) | Service account IAM-format emails. |  |
+| [service_account_ids](outputs.tf#L204) | Service account IDs. |  |
+| [service_accounts](outputs.tf#L211) | Service account emails. |  |
+| [service_agents](outputs.tf#L216) | Service agent emails. |  |
+| [storage_buckets](outputs.tf#L227) | Bucket names. |  |
 <!-- END TFDOC -->
 ## Tests
 
@@ -1063,7 +1208,7 @@ module "project-factory" {
 output "test_1_automation" {
   value = module.project-factory.projects["test-1"].automation
 }
-# tftest files=folder-0,test-0,test-1,test-2 inventory=test-1.yaml
+# tftest files=folder-0,test-0,test-1,test-2,test-3,test-4 inventory=test-1.yaml
 ```
 
 ```yaml
@@ -1083,6 +1228,19 @@ automation:
       iam_sa_roles:
         $service_account_ids:folder-hcl/automation/hcl-sa:
           - roles/iam.serviceAccountTokenCreator
+org_policies:
+  compute.disableSerialPortAccess:
+    rules:
+      - enforce: true
+        condition:
+          title: org-${organization.id}
+          expression: >-
+            resource.matchTagId('${tag_keys["context"]}', '${tag_values["context/project-factory"]}')
+  compute.trustedImageProjects:
+    rules:
+      - allow:
+          values:
+            - 'projects/${projects["test-0"]}'
 # tftest-file id=folder-0 path=data/folders/folder-0/.config.yaml schema=folder.schema.json
 ```
 
@@ -1100,6 +1258,12 @@ iam_bindings_additive:
     condition:
       title: Test context
       expression: resource.matchTag('${organization.id}/context', 'project-factory')
+  test_self_project:
+    role: roles/storage.objectViewer
+    member: user:user1@example.com
+    condition:
+      title: Test self project
+      expression: resource.name.startsWith('projects/_/buckets/${projects._self_}-')
 tags:
   context:
     description: Test org-level tag value shadowing.
@@ -1169,6 +1333,20 @@ log_buckets:
         iam:
           roles/logging.viewAccessor:
             - $iam_principals:tag-test
+org_policies:
+  compute.disableSerialPortAccess:
+    rules:
+      - enforce: true
+        condition:
+          description: Org ${organization.id} condition
+          expression: >-
+            resource.matchTag('${organization.id}/context', 'project-factory')
+          location: org-${organization.id}
+          title: org-${organization.id}
+  essentialcontacts.managed.allowedContactDomains:
+    rules:
+      - enforce: true
+        parameters: '{"allowedDomains": ["@${organization.id}.example.com"]}'
 # tftest-file id=test-0 path=data/projects/test-0.yaml
 ```
 
@@ -1229,4 +1407,25 @@ service_accounts:
         role: roles/iam.serviceAccountTokenCreator
         member: $iam_principals:service_accounts/_self_/bindings-only
 # tftest-file id=test-2 path=data/projects/test-2.yaml schema=project.schema.json
+```
+
+```yaml
+parent: folders/1234567890
+# partial universe object, omitted attributes use defaults
+universe:
+  prefix: tpc
+  unavailable_services:
+    - container.googleapis.com
+# tftest-file id=test-3 path=data/projects/test-3.yaml schema=project.schema.json
+```
+
+```yaml
+parent: folders/1234567890
+# partial project reuse attributes, services_enabled uses default
+project_reuse:
+  use_data_source: false
+  attributes:
+    name: foo-test-4
+    number: 1234567890
+# tftest-file id=test-4 path=data/projects/test-4.yaml schema=project.schema.json
 ```

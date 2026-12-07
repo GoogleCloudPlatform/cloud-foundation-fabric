@@ -695,21 +695,23 @@ values:
     project: fast-prod-net-core-0
     resource_policies: null
     scheduling:
-    - automatic_restart: true
+    - automatic_restart: false
       availability_domain: null
       graceful_shutdown: []
       host_error_timeout_seconds: null
-      instance_termination_action: null
+      instance_termination_action: STOP
       local_ssd_recovery_timeout: []
       maintenance_interval: null
-      max_run_duration: []
+      max_run_duration:
+      - nanos: null
+        seconds: 3600
       min_node_cpus: null
       node_affinities: []
-      on_host_maintenance: MIGRATE
+      on_host_maintenance: TERMINATE
       on_instance_stop_action: []
-      preemptible: false
+      preemptible: true
       preemption_notice_duration: []
-      provisioning_model: STANDARD
+      provisioning_model: SPOT
       skip_guest_os_shutdown: false
       termination_time: null
     scratch_disk: []
@@ -767,10 +769,6 @@ values:
     condition: []
     project: fast-prod-net-core-0
     role: roles/monitoring.notificationServiceAgent
-  module.projects.module.projects["net-core-0"].google_project_iam_member.service_agents["networkmanagement"]:
-    condition: []
-    project: fast-prod-net-core-0
-    role: roles/networkmanagement.serviceAgent
   module.projects.module.projects["net-core-0"].google_project_iam_member.service_agents["service-networking"]:
     condition: []
     project: fast-prod-net-core-0
@@ -1096,12 +1094,12 @@ counts:
   google_network_connectivity_hub: 1
   google_network_connectivity_spoke: 4
   google_project: 1
-  google_project_iam_member: 8
+  google_project_iam_member: 7
   google_project_service: 10
   google_project_service_identity: 8
   google_storage_bucket_object: 2
   modules: 7
-  resources: 74
+  resources: 73
   terraform_data: 13
 
 outputs:
@@ -1113,6 +1111,9 @@ outputs:
       europe-west1/trusted-default: 10.0.1.0/24
     untrusted:
       europe-west1/untrusted-default: 10.0.0.0/24
+  subnet_private_nat_self_links:
+    trusted: {}
+    untrusted: {}
   subnet_proxy_only_self_links:
     trusted: {}
     untrusted: {}

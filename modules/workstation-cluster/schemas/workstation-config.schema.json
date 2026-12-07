@@ -173,7 +173,7 @@
             "properties": {
               "machine_type": {
                 "type": "string",
-                "description": "Boost instaconfigce machine type (optional)."
+                "description": "Boost instance machine type (optional)."
               },
               "boot_disk_size_gb": {
                 "type": "number",
@@ -203,62 +203,13 @@
       }
     },
     "iam": {
-      "type": "object",
-      "description": "IAM policy per role for the resource (optional, defaults to {}).",
-      "additionalProperties": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        }
-      },
-      "default": {}
+      "$ref": "#/$defs/iam"
     },
     "iam_bindings": {
-      "type": "object",
-      "description": "IAM bindings for the resource (optional, defaults to {}).",
-      "additionalProperties": {
-        "type": "object",
-        "properties": {
-          "role": {
-            "type": "string",
-            "description": "The role name (required)."
-          },
-          "members": {
-            "type": "array",
-            "description": "List of members (required).",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "role",
-          "members"
-        ]
-      },
-      "default": {}
+      "$ref": "#/$defs/iam_bindings"
     },
     "iam_bindings_additive": {
-      "type": "object",
-      "description": "Additive IAM bindings for the resource (optional, defaults to {}).",
-      "additionalProperties": {
-        "type": "object",
-        "properties": {
-          "role": {
-            "type": "string",
-            "description": "The role name (required)."
-          },
-          "member": {
-            "type": "string",
-            "description": "The member (required)."
-          }
-        },
-        "required": [
-          "role",
-          "member"
-        ]
-      },
-      "default": {}
+      "$ref": "#/$defs/iam_bindings_additive"
     },
     "labels": {
       "type": "object",
@@ -365,62 +316,13 @@
             }
           },
           "iam": {
-            "type": "object",
-            "description": "IAM policy per role for the workstation (optional, defaults to {}).",
-            "additionalProperties": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "default": {}
+            "$ref": "#/$defs/iam"
           },
           "iam_bindings": {
-            "type": "object",
-            "description": "IAM bindings for the workstation (optional, defaults to {}).",
-            "additionalProperties": {
-              "type": "object",
-              "properties": {
-                "role": {
-                  "type": "string",
-                  "description": "The role name (required)."
-                },
-                "members": {
-                  "type": "array",
-                  "description": "List of members (required).",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              },
-              "required": [
-                "role",
-                "members"
-              ]
-            },
-            "default": {}
+            "$ref": "#/$defs/iam_bindings"
           },
           "iam_bindings_additive": {
-            "type": "object",
-            "description": "Additive IAM bindings for the workstation (optional, defaults to {}).",
-            "additionalProperties": {
-              "type": "object",
-              "properties": {
-                "role": {
-                  "type": "string",
-                  "description": "The role name (required)."
-                },
-                "member": {
-                  "type": "string",
-                  "description": "The member (required)."
-                }
-              },
-              "required": [
-                "role",
-                "member"
-              ]
-            },
-            "default": {}
+            "$ref": "#/$defs/iam_bindings_additive"
           },
           "labels": {
             "type": "object",
@@ -433,9 +335,114 @@
               }
             }
           }
-        }
+        },
+        "additionalProperties": false
       },
       "default": {}
+    }
+  },
+  "$defs": {
+    "iam": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(?:roles/|\\$custom_roles:|organizations/[0-9]+/roles/|([a-z0-9.]+:)?projects/[a-z0-9-]+/roles/)": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-zA-Z0-9_./-]+)"
+          }
+        }
+      }
+    },
+    "iam_bindings": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z0-9_-]+$": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "role",
+            "members"
+          ],
+          "properties": {
+            "members": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-zA-Z0-9_./-]+)"
+              }
+            },
+            "role": {
+              "type": "string",
+              "pattern": "^(?:roles/|\\$custom_roles:|organizations/[0-9]+/roles/|([a-z0-9.]+:)?projects/[a-z0-9-]+/roles/)"
+            },
+            "condition": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "expression",
+                "title"
+              ],
+              "properties": {
+                "expression": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "iam_bindings_additive": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z0-9_-]+$": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "role",
+            "member"
+          ],
+          "properties": {
+            "member": {
+              "type": "string",
+              "pattern": "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-zA-Z0-9_./-]+)"
+            },
+            "role": {
+              "type": "string",
+              "pattern": "^(?:roles/|\\$custom_roles:|organizations/[0-9]+/roles/|([a-z0-9.]+:)?projects/[a-z0-9-]+/roles/)"
+            },
+            "condition": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "expression",
+                "title"
+              ],
+              "properties": {
+                "expression": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

@@ -31,8 +31,14 @@ locals {
     swp_cas_pool_ids = {
       for k, v in module.cas : k => v.ca_pool_id
     }
+    swp_gateway_addresses = {
+      for k, v in module.swp : k => v.gateway.addresses
+    }
     swp_gateway_ids = {
       for k, v in module.swp : k => v.id
+    }
+    swp_gateway_ports = {
+      for k, v in module.swp : k => v.gateway.ports
     }
     swp_gateway_security_policy_ids = {
       for k, v in module.swp : k => v.gateway_security_policy
@@ -66,6 +72,16 @@ output "ids" {
 output "service_attachments" {
   description = "Service attachment IDs."
   value       = local.tfvars.swp_service_attachment_ids
+}
+
+output "swp_gateway_addresses" {
+  description = "SWP gateway IP addresses."
+  value       = local.tfvars.swp_gateway_addresses
+}
+
+output "swp_gateway_ports" {
+  description = "SWP gateway ports."
+  value       = local.tfvars.swp_gateway_ports
 }
 
 resource "local_file" "ca_chains" {

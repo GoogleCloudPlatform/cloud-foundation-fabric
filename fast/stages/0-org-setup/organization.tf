@@ -118,7 +118,7 @@ module "organization" {
 
 module "organization-iam" {
   source          = "../../../modules/organization"
-  count           = local.organization.id != null ? 1 : 0
+  count           = local.organization_id != null ? 1 : 0
   organization_id = module.organization[0].id
   asset_feeds     = lookup(local.organization, "asset_feeds", {})
   context = merge(local.ctx, {
@@ -190,7 +190,10 @@ module "organization-iam" {
   )
   logging_data_access = try(local.organization.data_access_logs, {})
   logging_sinks       = try(local.organization.logging.sinks, {})
-  pam_entitlements    = try(local.organization.pam_entitlements, {})
+  model_armor_floor_setting = try(
+    local.organization.model_armor_floor_setting, null
+  )
+  pam_entitlements = try(local.organization.pam_entitlements, {})
   context_aware_access_bindings = lookup(
     local.organization, "context_aware_access_bindings", {}
   )

@@ -195,3 +195,8 @@ outputs:
   ids: __missing__
   service_attachments:
     swp-shared-pri: null
+  swp_gateway_addresses:
+    swp-shared-pri: []
+  swp_gateway_ports:
+    swp-shared-pri:
+    - 443

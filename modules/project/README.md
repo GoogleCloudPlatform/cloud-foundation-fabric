@@ -51,6 +51,9 @@ This module implements the creation and management of one GCP project including 
 - [Observability factory](#observability-factory)
 - [Workload Identity Federation](#workload-identity-federation)
 - [IAM Deny Policies](#iam-deny-policies)
+- [Model Armor Floor Settings](#model-armor-floor-settings)
+- [Model Armor Templates](#model-armor-templates)
+- [Capability Configurations](#capability-configurations)
 - [Files](#files)
 - [Variables](#variables)
 - [Outputs](#outputs)
@@ -801,14 +804,14 @@ module "gcs" {
 module "dataset" {
   source     = "./fabric/modules/bigquery-dataset"
   project_id = var.project_id
-  id         = "bq_sink"
+  id         = "${replace(var.prefix, "-", "_")}_bq_sink"
   options    = { delete_contents_on_destroy = true }
 }
 
 module "pubsub" {
   source     = "./fabric/modules/pubsub"
   project_id = var.project_id
-  name       = "pubsub_sink"
+  name       = "${var.prefix}-pubsub_sink"
 }
 
 module "bucket" {
@@ -1340,6 +1343,17 @@ module "project" {
   prefix          = var.prefix
   parent          = var.folder_id
   context = {
+    condition_vars = {
+      organization = {
+        id = 1122334455
+      }
+    }
+    custom_roles = {
+      tag_viewer = "projects/test-project/roles/customTagViewer"
+    }
+    iam_principals = {
+      backend_sa = "serviceAccount:backend@test-project.iam.gserviceaccount.com"
+    }
     tag_keys = {
       service = "tagKeys/1234567890"
     }
@@ -1351,7 +1365,7 @@ module "project" {
     tags = "data/tags"
   }
 }
-# tftest modules=1 resources=8 files=0,1 inventory=tags-factory.yaml
+# tftest modules=1 resources=11 files=0,1 inventory=tags-factory.yaml
 ```
 
 ```yaml
@@ -1361,11 +1375,30 @@ description: "Tag for workload classifications."
 iam:
   "roles/resourcemanager.tagViewer":
     - "group:devops@example.com"
+iam_bindings:
+  devops-admins:
+    role: roles/resourcemanager.tagAdmin
+    members:
+      - "group:devops-admins@example.com"
+    condition:
+      title: expires_after_2026_12_31
+      expression: request.time < timestamp("2027-01-01T00:00:00Z")
 values:
   frontend:
     description: "Frontend workload."
+    iam_bindings_additive:
+      frontend-user:
+        role: roles/resourcemanager.tagUser
+        member: "group:frontend@example.com"
   backend:
     description: "Backend workload."
+    iam_bindings_additive:
+      backend-viewer:
+        role: $custom_roles:tag_viewer
+        member: $iam_principals:backend_sa
+        condition:
+          title: match_dev_env
+          expression: resource.matchTag('${organization.id}/environment', 'development')
 ```
 
 ```yaml
@@ -2122,7 +2155,6 @@ module "project" {
   }
   services = [
     "apigee.googleapis.com",
-    "bigquery.googleapis.com",
     "container.googleapis.com",
     "compute.googleapis.com",
     "logging.googleapis.com",
@@ -2177,14 +2209,14 @@ module "gcs" {
 module "dataset" {
   source     = "./fabric/modules/bigquery-dataset"
   project_id = var.project_id
-  id         = "bq_sink"
+  id         = "${replace(var.prefix, "-", "_")}_bq_sink"
   options    = { delete_contents_on_destroy = true }
 }
 
 module "pubsub" {
   source     = "./fabric/modules/pubsub"
   project_id = var.project_id
-  name       = "pubsub_sink"
+  name       = "${var.prefix}-pubsub_sink"
 }
 
 module "bucket" {
@@ -2472,6 +2504,122 @@ module "project" {
 # tftest modules=1 resources=3 inventory=iam-deny-policies.yaml
 ```
 
+## Model Armor Floor Settings
+
+A [Model Armor floor setting](https://docs.cloud.google.com/model-armor/configure-floor-settings) defines the minimum filters that Model Armor templates in the project must apply, and can screen Vertex AI and Google Cloud MCP server traffic inline. It is managed via the `model_armor_floor_setting` variable. The `modelarmor.googleapis.com` service needs to be enabled in the project, by listing it in the `services` variable.
+
+Each `integrated_services` entry also adds the service to the floor setting's integrated services, and `mode` selects between `inspect_only` (default) and `inspect_and_block`. Inline screening of Vertex AI and MCP server traffic is applied per project, and a project floor setting takes precedence over the ones set on its folders or organization. Integrated services are only supported on project floor settings, not on folders or the organization. Enforcement is enabled by default when the variable is set, and multi-language detection is disabled by default.
+
+The floor setting is a singleton that always exists: removing the variable only removes the resource from the Terraform state, and does not reset the floor setting in GCP.
+
+```hcl
+module "project" {
+  source          = "./fabric/modules/project"
+  name            = "my-project"
+  parent          = var.folder_id
+  billing_account = var.billing_account_id
+  services = [
+    "aiplatform.googleapis.com",
+    "modelarmor.googleapis.com"
+  ]
+  model_armor_floor_setting = {
+    filters = {
+      malicious_uris = true
+      pi_and_jailbreak = {
+        confidence_level = "MEDIUM_AND_ABOVE"
+      }
+      rai = {
+        DANGEROUS  = "MEDIUM_AND_ABOVE"
+        HARASSMENT = "HIGH"
+      }
+      sdp = {
+        basic = true
+      }
+    }
+    integrated_services = {
+      ai_platform = {
+        mode          = "inspect_and_block"
+        cloud_logging = true
+      }
+    }
+  }
+}
+# tftest modules=1 resources=26 inventory=model-armor-floor-setting.yaml
+```
+
+## Model Armor Templates
+
+[Model Armor templates](https://docs.cloud.google.com/model-armor/manage-templates) are managed via the `model_armor_templates` variable, keyed by template id. Each template needs a regional or multi-regional (`eu`, `us`) `location`, since templates are not supported in `global`. The location can also be a `$locations:` context reference. The `modelarmor.googleapis.com` service needs to be enabled in the project, by listing it in the `services` variable.
+
+The `filters` attribute uses the same shape as the floor setting filters. Template metadata is computed by the API when not set, so once `metadata` has been configured, removing it does not clear it in GCP: set `metadata = {}` to reset it. The `model_armor_template_ids` output returns the fully qualified template ids keyed by template id, which can be used for example in the `request_template_id` and `response_template_id` attributes of the [geap-agent-gateway](../geap-agent-gateway/) module `model_armor_config` variable.
+
+```hcl
+module "project" {
+  source          = "./fabric/modules/project"
+  name            = "my-project"
+  parent          = var.folder_id
+  billing_account = var.billing_account_id
+  services = [
+    "modelarmor.googleapis.com"
+  ]
+  model_armor_templates = {
+    agent-gateway = {
+      location = "europe-west4"
+      filters = {
+        malicious_uris = true
+        pi_and_jailbreak = {
+          confidence_level = "MEDIUM_AND_ABOVE"
+        }
+        rai = {
+          DANGEROUS   = "MEDIUM_AND_ABOVE"
+          HATE_SPEECH = "MEDIUM_AND_ABOVE"
+        }
+        sdp = {
+          basic = true
+        }
+      }
+      metadata = {
+        data_residency_compliant = true
+        enforcement_type         = "INSPECT_AND_BLOCK"
+        log_sanitize_operations  = true
+      }
+    }
+    inspect-only = {
+      location = "eu"
+      filters = {
+        pi_and_jailbreak = {}
+      }
+      metadata = {
+        enforcement_type = "INSPECT_ONLY"
+        modalities       = ["MODALITY_TEXT", "MODALITY_IMAGE"]
+      }
+    }
+  }
+}
+# tftest modules=1 resources=6 inventory=model-armor-templates.yaml
+```
+
+## Capability Configurations
+
+Resource Manager [capability configurations](https://docs.cloud.google.com/resource-manager/docs/manage-capability-configs) enable standalone project-level management experiences such as [Agent Registry](https://docs.cloud.google.com/agent-registry/setup#configure-boundary) (`AGENT_MANAGEMENT`, the default).
+
+On projects, `boundaries` is not supported and fails at plan time; `management_project` defaults to the project itself (`projects/{number}`) when omitted.
+
+```hcl
+module "project" {
+  source          = "./fabric/modules/project"
+  name            = "my-project"
+  parent          = var.folder_id
+  billing_account = var.billing_account_id
+  capability_configs = {
+    agent-registry = {
+      display_name = "Project Agent Registry"
+    }
+  }
+}
+# tftest modules=1 resources=2 inventory=capability-configs.yaml
+```
+
 <!-- TFDOC OPTS files:1 -->
 <!-- BEGIN TFDOC -->
 ## Files
@@ -2481,6 +2629,7 @@ module "project" {
 | [alerts.tf](./alerts.tf) | None | <code>google_monitoring_alert_policy</code> |
 | [assets.tf](./assets.tf) | None | <code>google_cloud_asset_project_feed</code> |
 | [bigquery-reservation.tf](./bigquery-reservation.tf) | None | <code>google_bigquery_reservation</code> · <code>google_bigquery_reservation_assignment</code> |
+| [capabilities.tf](./capabilities.tf) | Resource Manager capability configurations. | <code>google_resource_manager_capability_config</code> |
 | [cmek.tf](./cmek.tf) | Service Agent IAM Bindings for CMEK | <code>google_kms_crypto_key_iam_member</code> |
 | [deny-policies.tf](./deny-policies.tf) | IAM Deny policies. | <code>google_iam_deny_policy</code> |
 | [iam.tf](./iam.tf) | IAM bindings. | <code>google_project_iam_binding</code> · <code>google_project_iam_custom_role</code> · <code>google_project_iam_member</code> |
@@ -2489,6 +2638,7 @@ module "project" {
 | [logging-metrics.tf](./logging-metrics.tf) | None | <code>google_logging_metric</code> |
 | [logging.tf](./logging.tf) | Log sinks and supporting resources. | <code>google_bigquery_dataset_iam_member</code> · <code>google_logging_log_scope</code> · <code>google_logging_project_exclusion</code> · <code>google_logging_project_sink</code> · <code>google_project_iam_audit_config</code> · <code>google_project_iam_member</code> · <code>google_pubsub_topic_iam_member</code> · <code>google_storage_bucket_iam_member</code> |
 | [main.tf](./main.tf) | Module-level locals and resources. | <code>google_compute_organization_security_policy_association</code> · <code>google_compute_project_default_network_tier</code> · <code>google_compute_project_metadata_item</code> · <code>google_essential_contacts_contact</code> · <code>google_kms_key_handle</code> · <code>google_monitoring_monitored_project</code> · <code>google_project</code> · <code>google_project_service</code> · <code>google_resource_manager_lien</code> |
+| [model-armor.tf](./model-armor.tf) | Model Armor floor setting and templates. | <code>google_model_armor_floorsetting</code> · <code>google_model_armor_template</code> |
 | [notification-channels.tf](./notification-channels.tf) | None | <code>google_monitoring_notification_channel</code> |
 | [organization-policies.tf](./organization-policies.tf) | Project-level organization policies. | <code>google_org_policy_policy</code> |
 | [outputs.tf](./outputs.tf) | Module outputs. |  |
@@ -2500,8 +2650,11 @@ module "project" {
 | [service-agents.tf](./service-agents.tf) | Service agents supporting resources. | <code>google_project_default_service_accounts</code> · <code>google_project_iam_member</code> · <code>google_project_service_identity</code> |
 | [shared-vpc.tf](./shared-vpc.tf) | Shared VPC project-level configuration. | <code>google_compute_shared_vpc_host_project</code> · <code>google_compute_shared_vpc_service_project</code> · <code>google_compute_subnetwork_iam_member</code> · <code>google_project_iam_member</code> |
 | [tags.tf](./tags.tf) | Manages GCP Secure Tags, keys, values, and IAM. | <code>google_tags_tag_binding</code> · <code>google_tags_tag_key</code> · <code>google_tags_tag_key_iam_binding</code> · <code>google_tags_tag_key_iam_member</code> · <code>google_tags_tag_value</code> · <code>google_tags_tag_value_iam_binding</code> · <code>google_tags_tag_value_iam_member</code> |
+| [variables-capabilities.tf](./variables-capabilities.tf) | None |  |
 | [variables-iam.tf](./variables-iam.tf) | None |  |
 | [variables-identity-providers.tf](./variables-identity-providers.tf) | None |  |
+| [variables-model-armor-templates.tf](./variables-model-armor-templates.tf) | None |  |
+| [variables-model-armor.tf](./variables-model-armor.tf) | None |  |
 | [variables-observability.tf](./variables-observability.tf) | None |  |
 | [variables-pam.tf](./variables-pam.tf) | None |  |
 | [variables-quotas.tf](./variables-quotas.tf) | None |  |
@@ -2515,23 +2668,24 @@ module "project" {
 
 | name | description | type | required | default |
 |---|---|:---:|:---:|:---:|
-| [name](variables.tf#L285) | Project name and id suffix. | <code>string</code> | ✓ |  |
+| [name](variables.tf#L287) | Project name and id suffix. | <code>string</code> | ✓ |  |
 | [alerts](variables-observability.tf#L17) | Monitoring alerts. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [asset_feeds](variables.tf#L18) | Cloud Asset Inventory feeds. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [asset_search](variables.tf#L51) | Cloud Asset Inventory search configurations. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [auto_create_network](variables.tf#L61) | Whether to create the default network for the project. | <code>bool</code> |  | <code>false</code> |
 | [bigquery_reservations](variables.tf#L67) | BigQuery reservations and assignments. Assignment specified as {JOB_TYPE = ['projects/PROJECT_ID']}. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [billing_account](variables.tf#L104) | Billing account id. | <code>string</code> |  | <code>null</code> |
+| [capability_configs](variables-capabilities.tf#L17) | Resource Manager capability configurations keyed by capability config id. `boundaries` is only supported on organizations and folders (accepts keys from `boundary_configs.boundaries` or full resource names). `management_project` accepts `projects/{number}` or `$project_numbers:` context references; on projects it defaults to the project itself. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [cloud_armor_policy](variables.tf#L110) | Hierarchical Cloud Armor policy to associate to this project. Project-level associations don't support exclusions. The association name defaults to `project-<number>`. The policy id accepts `$security_policies:` context references. Manage each association either here or via the `attachments` variable of the `net-cloud-armor` module, not both. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
 | [compute_metadata](variables.tf#L128) | Optional compute metadata key/values. Only usable if compute API has been enabled. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
 | [contacts](variables.tf#L135) | List of essential contacts for this resource. Must be in the form EMAIL -> [NOTIFICATION_TYPES]. Valid notification types are ALL, SUSPENSION, SECURITY, TECHNICAL, BILLING, LEGAL, PRODUCT_UPDATES. | <code>map&#40;list&#40;string&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [context](variables.tf#L153) | Context-specific interpolations. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [custom_roles](variables.tf#L181) | Map of role name => role attributes to create in this project. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [default_network_tier](variables.tf#L202) | Default compute network tier for the project. | <code>string</code> |  | <code>null</code> |
-| [default_service_account](variables.tf#L208) | Project default service account setting: can be one of `delete`, `deprivilege`, `disable`, or `keep`. | <code>string</code> |  | <code>&#34;keep&#34;</code> |
-| [deletion_policy](variables.tf#L221) | Deletion policy setting for this project. | <code>string</code> |  | <code>&#34;DELETE&#34;</code> |
-| [descriptive_name](variables.tf#L232) | Descriptive project name. Set when name differs from project id. | <code>string</code> |  | <code>null</code> |
-| [factories_config](variables.tf#L238) | Paths to data files and folders that enable factory functionality. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [custom_roles](variables.tf#L183) | Map of role name => role attributes to create in this project. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [default_network_tier](variables.tf#L204) | Default compute network tier for the project. | <code>string</code> |  | <code>null</code> |
+| [default_service_account](variables.tf#L210) | Project default service account setting: can be one of `delete`, `deprivilege`, `disable`, or `keep`. | <code>string</code> |  | <code>&#34;keep&#34;</code> |
+| [deletion_policy](variables.tf#L223) | Deletion policy setting for this project. | <code>string</code> |  | <code>&#34;DELETE&#34;</code> |
+| [descriptive_name](variables.tf#L234) | Descriptive project name. Set when name differs from project id. | <code>string</code> |  | <code>null</code> |
+| [factories_config](variables.tf#L240) | Paths to data files and folders that enable factory functionality. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [iam](variables-iam.tf#L17) | Authoritative IAM bindings in {ROLE => [MEMBERS]} format. | <code>map&#40;list&#40;string&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [iam_bindings](variables-iam.tf#L24) | Authoritative IAM bindings in {KEY => {role = ROLE, members = [], condition = {}}}. Keys are arbitrary. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [iam_bindings_additive](variables-iam.tf#L39) | Individual additive IAM bindings. Keys are arbitrary. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
@@ -2539,39 +2693,41 @@ module "project" {
 | [iam_by_principals_additive](variables-iam.tf#L54) | Additive IAM binding in {PRINCIPAL => [ROLES]} format. Principals need to be statically defined to avoid errors. Merged internally with the `iam_bindings_additive` variable. | <code>map&#40;list&#40;string&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [iam_by_principals_conditional](variables-iam.tf#L68) | Authoritative IAM binding in {PRINCIPAL => {roles = [roles], condition = {cond}}} format. Principals need to be statically defined to avoid errors. Condition is required. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [iam_deny_policies](variables-iam.tf#L98) | IAM Deny policies to be applied to the project. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [kms_autokeys](variables.tf#L254) | KMS Autokey key handles. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [labels](variables.tf#L272) | Resource labels. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
-| [lien_reason](variables.tf#L279) | If non-empty, creates a project lien with this description. | <code>string</code> |  | <code>null</code> |
+| [kms_autokeys](variables.tf#L256) | KMS Autokey key handles. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [labels](variables.tf#L274) | Resource labels. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
+| [lien_reason](variables.tf#L281) | If non-empty, creates a project lien with this description. | <code>string</code> |  | <code>null</code> |
 | [log_scopes](variables-observability.tf#L117) | Log scopes under this project. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [logging_data_access](variables-observability.tf#L127) | Control activation of data access logs. The special 'allServices' key denotes configuration for all services. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [logging_exclusions](variables-observability.tf#L138) | Logging exclusions for this project in the form {NAME -> FILTER}. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
 | [logging_metrics](variables-observability.tf#L145) | Log-based metrics. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [logging_sinks](variables-observability.tf#L185) | Logging sinks to create for this project. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [metric_scopes](variables-observability.tf#L216) | List of projects that will act as metric scopes for this project. | <code>list&#40;string&#41;</code> |  | <code>&#91;&#93;</code> |
+| [model_armor_floor_setting](variables-model-armor.tf#L17) | Model Armor floor setting for this resource. Integrated services are only supported on projects. Removing it does not reset the floor setting in GCP. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
+| [model_armor_templates](variables-model-armor-templates.tf#L17) | Model Armor templates keyed by template id. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [network_tags](variables-tags.tf#L17) | Network tags by key name. If `id` is provided, key creation is skipped. The `iam` attribute behaves like the similarly named one at module level. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [notification_channels](variables-observability.tf#L223) | Monitoring notification channels. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [org_policies](variables.tf#L290) | Organization policies applied to this project keyed by policy name. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [org_policies](variables.tf#L292) | Organization policies applied to this project keyed by policy name. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [pam_entitlements](variables-pam.tf#L17) | Privileged Access Manager entitlements for this resource, keyed by entitlement ID. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [parent](variables.tf#L318) | Parent folder or organization in 'folders/folder_id' or 'organizations/org_id' format. | <code>string</code> |  | <code>null</code> |
-| [prefix](variables.tf#L332) | Optional prefix used to generate project id and name. | <code>string</code> |  | <code>null</code> |
-| [project_reuse](variables.tf#L342) | Reuse existing project if not null. If name and number are not passed in, a data source is used. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
+| [parent](variables.tf#L320) | Parent folder or organization in 'folders/folder_id' or 'organizations/org_id' format. | <code>string</code> |  | <code>null</code> |
+| [prefix](variables.tf#L334) | Optional prefix used to generate project id and name. | <code>string</code> |  | <code>null</code> |
+| [project_reuse](variables.tf#L344) | Reuse existing project if not null. If name and number are not passed in, a data source is used. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
 | [quotas](variables-quotas.tf#L17) | Service quota configuration. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [scc_mute_configs](variables-scc.tf#L17) | SCC mute configurations keyed by name. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [scc_sha_custom_modules](variables-scc.tf#L28) | SCC custom modules keyed by module name. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [service_agents_config](variables.tf#L362) | Automatic service agent configuration options. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [service_agents_config](variables.tf#L364) | Automatic service agent configuration options. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [service_agents_folder_bindings](variables-iam.tf#L134) | Additive IAM bindings for this project's service agents on external folders, in key => binding format. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [service_agents_project_bindings](variables-iam.tf#L150) | Additive IAM bindings for this project's service agents on external projects, in key => binding format. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [service_config](variables.tf#L374) | Configure service API activation. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#8230;&#125;</code> |
-| [service_encryption_key_ids](variables.tf#L386) | Service Agents to be granted encryption/decryption permissions over Cloud KMS encryption keys. Format {SERVICE_AGENT => [KEY_ID]}. | <code>map&#40;list&#40;string&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [services](variables.tf#L393) | Service APIs to enable. | <code>list&#40;string&#41;</code> |  | <code>&#91;&#93;</code> |
-| [shared_vpc_host_config](variables.tf#L399) | Configures this project as a Shared VPC host project (mutually exclusive with shared_vpc_service_project). | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
-| [shared_vpc_service_config](variables.tf#L409) | Configures this project as a Shared VPC service project (mutually exclusive with shared_vpc_host_config). | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#8230;&#125;</code> |
-| [skip_delete](variables.tf#L446) | Deprecated. Use deletion_policy. | <code>bool</code> |  | <code>null</code> |
+| [service_config](variables.tf#L376) | Configure service API activation. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#8230;&#125;</code> |
+| [service_encryption_key_ids](variables.tf#L388) | Service Agents to be granted encryption/decryption permissions over Cloud KMS encryption keys. Format {SERVICE_AGENT => [KEY_ID]}. | <code>map&#40;list&#40;string&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [services](variables.tf#L395) | Service APIs to enable. | <code>list&#40;string&#41;</code> |  | <code>&#91;&#93;</code> |
+| [shared_vpc_host_config](variables.tf#L401) | Configures this project as a Shared VPC host project (mutually exclusive with shared_vpc_service_project). | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
+| [shared_vpc_service_config](variables.tf#L411) | Configures this project as a Shared VPC service project (mutually exclusive with shared_vpc_host_config). | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#8230;&#125;</code> |
+| [skip_delete](variables.tf#L448) | Deprecated. Use deletion_policy. | <code>bool</code> |  | <code>null</code> |
 | [tag_bindings](variables-tags.tf#L89) | Tag bindings for this project, in key => tag value id format. | <code>map&#40;string&#41;</code> |  | <code>null</code> |
 | [tags](variables-tags.tf#L96) | Tags by key name. If `id` is provided, key or value creation is skipped. The `iam` attribute behaves like the similarly named one at module level. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [tags_config](variables-tags.tf#L171) | Fine-grained control on tag resource and IAM creation. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [universe](variables.tf#L458) | GCP universe where to deploy the project. The prefix will be prepended to the project id. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
-| [vpc_sc](variables.tf#L469) | VPC-SC configuration for the project, use when `ignore_changes` for resources is set in the VPC-SC module. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
+| [universe](variables.tf#L460) | GCP universe where to deploy the project. The prefix will be prepended to the project id. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
+| [vpc_sc](variables.tf#L471) | VPC-SC configuration for the project, use when `ignore_changes` for resources is set in the VPC-SC module. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
 | [workload_identity_pools](variables-identity-providers.tf#L17) | Workload Identity Federation pools and providers. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 
 ## Outputs
@@ -2581,30 +2737,32 @@ module "project" {
 | [alert_ids](outputs.tf#L17) | Monitoring alert IDs. |  |
 | [asset_search_results](outputs.tf#L25) | Cloud Asset Inventory search results. |  |
 | [bigquery_reservations](outputs.tf#L32) | BigQuery reservations and assignments. |  |
-| [custom_role_id](outputs.tf#L40) | Map of custom role IDs created in the project. |  |
-| [custom_roles](outputs.tf#L45) | Map of custom roles resources created in the project. |  |
-| [default_service_accounts](outputs.tf#L50) | Emails of the default service accounts for this project. |  |
-| [id](outputs.tf#L55) | Project id. |  |
-| [kms_autokeys](outputs.tf#L75) | KMS Autokey key ids. |  |
-| [name](outputs.tf#L82) | Project name. |  |
-| [network_tag_keys](outputs.tf#L94) | Tag key resources. |  |
-| [network_tag_values](outputs.tf#L103) | Tag value resources. |  |
-| [notification_channel_names](outputs.tf#L111) | Notification channel names. |  |
-| [notification_channels](outputs.tf#L119) | Full notification channel objects. |  |
-| [number](outputs.tf#L124) | Project number. |  |
-| [organization_policies_ids](outputs.tf#L141) | Map of ORGANIZATION_POLICIES => ID in the organization. |  |
-| [project_id](outputs.tf#L148) | Project id. |  |
-| [quota_configs](outputs.tf#L168) | Quota configurations. |  |
-| [quotas](outputs.tf#L179) | Quota resources. |  |
-| [scc_custom_sha_modules_ids](outputs.tf#L184) | Map of SCC CUSTOM SHA MODULES => ID in the project. |  |
-| [service_agents](outputs.tf#L189) | List of all (active) service agents for this project. |  |
-| [services](outputs.tf#L200) | Service APIs to enable in the project. |  |
-| [sink_writer_identities](outputs.tf#L209) | Writer identities created for each sink. |  |
-| [tag_keys](outputs.tf#L216) | Tag key resources. |  |
-| [tag_values](outputs.tf#L225) | Tag value resources. |  |
-| [workload_identity_pool_ids](outputs.tf#L233) | Workload identity provider ids. |  |
-| [workload_identity_provider_ids](outputs.tf#L240) | Workload identity provider attributes. |  |
-| [workload_identity_providers](outputs.tf#L248) | Workload identity provider attributes. |  |
+| [capability_configs](outputs.tf#L40) | Resource Manager capability config resources. |  |
+| [custom_role_id](outputs.tf#L50) | Map of custom role IDs created in the project. |  |
+| [custom_roles](outputs.tf#L55) | Map of custom roles resources created in the project. |  |
+| [default_service_accounts](outputs.tf#L60) | Emails of the default service accounts for this project. |  |
+| [id](outputs.tf#L65) | Project id. |  |
+| [kms_autokeys](outputs.tf#L85) | KMS Autokey key ids. |  |
+| [model_armor_template_ids](outputs.tf#L92) | Model Armor template ids. |  |
+| [name](outputs.tf#L99) | Project name. |  |
+| [network_tag_keys](outputs.tf#L111) | Tag key resources. |  |
+| [network_tag_values](outputs.tf#L120) | Tag value resources. |  |
+| [notification_channel_names](outputs.tf#L128) | Notification channel names. |  |
+| [notification_channels](outputs.tf#L136) | Full notification channel objects. |  |
+| [number](outputs.tf#L141) | Project number. |  |
+| [organization_policies_ids](outputs.tf#L158) | Map of ORGANIZATION_POLICIES => ID in the organization. |  |
+| [project_id](outputs.tf#L165) | Project id. |  |
+| [quota_configs](outputs.tf#L185) | Quota configurations. |  |
+| [quotas](outputs.tf#L196) | Quota resources. |  |
+| [scc_custom_sha_modules_ids](outputs.tf#L201) | Map of SCC CUSTOM SHA MODULES => ID in the project. |  |
+| [service_agents](outputs.tf#L206) | List of all (active) service agents for this project. |  |
+| [services](outputs.tf#L217) | Service APIs to enable in the project. |  |
+| [sink_writer_identities](outputs.tf#L226) | Writer identities created for each sink. |  |
+| [tag_keys](outputs.tf#L233) | Tag key resources. |  |
+| [tag_values](outputs.tf#L242) | Tag value resources. |  |
+| [workload_identity_pool_ids](outputs.tf#L250) | Workload identity provider ids. |  |
+| [workload_identity_provider_ids](outputs.tf#L257) | Workload identity provider attributes. |  |
+| [workload_identity_providers](outputs.tf#L265) | Workload identity provider attributes. |  |
 
 ## Fixtures
 

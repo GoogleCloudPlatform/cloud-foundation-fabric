@@ -18,6 +18,7 @@
   - [Cloud NAT and Routers](#cloud-nat-and-routers)
   - [Network Virtual Appliances (NVAs)](#network-virtual-appliances-nvas)
   - [VPC Connectivity](#vpc-connectivity)
+    - [VPN shared secrets](#vpn-shared-secrets)
 - [Context-based interpolation](#context-based-interpolation)
 - [Files](#files)
 - [Variables](#variables)
@@ -35,6 +36,7 @@ This stage sets up the networking infrastructure for the organization. It provid
   - Forwarding, Public, Private Zones
   - Response Policy Rules
 - Firewall policies
+- Hierarchical Cloud Armor policies
 - VPC connectivity
   - Network Connectivity Center (NCC)
   - Network Virtual Appliances (NVAs)
@@ -88,6 +90,7 @@ factories_config = {
     ncc_hubs              = "/some/path/data/ncc-hubs"
     nvas                  = "/some/path/data/nvas"
     projects              = "/some/path/data/projects"
+    security_policies     = "/some/path/data/security-policies"
     vpcs                  = "/some/path/data/vpcs"
   }
 }
@@ -111,29 +114,37 @@ ln -s ~/fast-config/tfvars/0-org-setup.auto.tfvars.json ./
 
 # conventional location for this stage terraform.tfvars (manually managed)
 ln -s ~/fast-config/2-networking.auto.tfvars ./
+
+# optional files
+ln -s ~/fast-config/tfvars/1-vpcsc.auto.tfvars.json ./
+ln -s ~/fast-config/tfvars/2-networking-ngfw.auto.tfvars.json ./
 ```
 
 If you have no local output files, check the previous state's outputs for the name of your GCS outputs bucket and replace it in the example below.
 
 ```bash
-../fast-links.sh gs://myprefix-prod-iac-org-0-iac-outputs
+../fast-links.sh gs://myprefix-prod-iac-core-0-iac-outputs
 
 # File linking commands for networking stage
 
 # provider file
-gcloud storage cp gs://myprefix-prod-iac-org-0-iac-outputs/providers/2-networking-providers.tf ./
+gcloud storage cp gs://myprefix-prod-iac-core-0-iac-outputs/providers/2-networking-providers.tf ./
 
 # input files from other stages
-gcloud storage cp gs://myprefix-prod-iac-org-0-iac-outputs/tfvars/0-globals.auto.tfvars.json ./
-gcloud storage cp gs://myprefix-prod-iac-org-0-iac-outputs/tfvars/0-org-setup.auto.tfvars.json ./
+gcloud storage cp gs://myprefix-prod-iac-core-0-iac-outputs/tfvars/0-globals.auto.tfvars.json ./
+gcloud storage cp gs://myprefix-prod-iac-core-0-iac-outputs/tfvars/0-org-setup.auto.tfvars.json ./
 
 # conventional location for this stage terraform.tfvars (manually managed)
-gcloud storage cp gs://myprefix-prod-iac-org-0-iac-outputs/2-networking.auto.tfvars ./
+gcloud storage cp gs://myprefix-prod-iac-core-0-iac-outputs/2-networking.auto.tfvars ./
+
+# optional files
+gcloud storage cp gs://myprefix-prod-iac-core-0-iac-outputs/tfvars/1-vpcsc.auto.tfvars.json ./
+gcloud storage cp gs://myprefix-prod-iac-core-0-iac-outputs/tfvars/2-networking-ngfw.auto.tfvars.json ./
 ```
 
-Once you have one of the above outputs, copy/paste it in your terminal from within this stage's folder.
+Once you have one of the above outputs, copy/paste it in your terminal from within this stage's folder, leaving out the commands for files you don't have.
 
-Note that the last command in both outputs is optional: this is our recommended best practice to centrally store the tfvars file you created for this stage. If this convention works for you, move the tfvars file created in the previous steps to the path shown in the output, then run the command.
+Note that the last three commands in both outputs are optional. The first is our recommended best practice to centrally store the tfvars file you created for this stage: if this convention works for you, move the tfvars file created in the previous steps to the path shown in the output, then run the command. The optional files are only available once the VPC-SC stage or the NGFW add-on have been applied, and their commands should be skipped otherwise as Terraform fails on missing tfvars files.
 
 ### Terraform init/apply cycle
 
@@ -143,6 +154,9 @@ Once everything is set up, simply run the usual `init`/`apply` cycle.
 terraform init
 terraform apply
 ```
+
+> [!NOTE]
+> Running `terraform destroy` on this stage also removes `2-networking.auto.tfvars.json` from both the outputs bucket and the configured local output path (`output_files.local_path`). Destroy dependent downstream roots first, or keep an explicit copy to pass via `-var-file` before tearing down `2-networking`.
 
 ## Default Dataset: Hub and Spoke with VPC Peering
 
@@ -174,7 +188,9 @@ The following diagram shows the canonical paths for the different factory config
 └── vpcs
     └── [vpc-name]           # Each subfolder represents a VPC.
         ├── .config.yaml     # Main VPC configuration, peerings, NAT.
+        ├── addresses.yaml   # Arbitrary address reservations.
         ├── firewall-rules   # VPC-level firewall rules.
+        ├── psc-endpoints.yaml # Private Service Connect consumer endpoints.
         ├── subnets          # Subnet definitions.
         ├── vlan-attachments # VLAN attachment configurations.
         └── vpns             # VPN configurations.
@@ -192,7 +208,45 @@ Note that the stage doesn't force you to create projects; factories also allow y
 
 The VPC factory allows for the definition of an arbitrary number of VPCs, along with their subnets, routes, firewall rules, and connectivity settings, all through YAML files.
 
-VPCs are defined in `.config.yaml` files within the `vpcs/[vpc-name]` directory of a dataset. This file contains the VPC's main configuration. Subnets, firewall rules, VPNs, and VLAN attachments are defined in subdirectories within each VPC's folder. An optional `addresses.yaml` file can be placed in the VPC directory to define arbitrary addresses (external, internal, global, PSC).
+VPCs are defined in `.config.yaml` files within the `vpcs/[vpc-name]` directory of a dataset. This file contains the VPC's main configuration. Subnets, firewall rules, VPNs, and VLAN attachments are defined in subdirectories within each VPC's folder. An optional `addresses.yaml` file can be placed in the VPC directory to define arbitrary addresses (`external`, `internal`, `global`, `psa`, and bare global `psc` `PRIVATE_SERVICE_CONNECT` addresses). An optional `psc-endpoints.yaml` file can also be placed in the VPC directory to provision Private Service Connect consumer endpoints (`global_apis`, `published_services`, `regional_apis`) via [`net-psc-endpoint`](../../../modules/net-psc-endpoint/). Using `regional_apis` requires enabling `networkconnectivity.googleapis.com` on the project (and granting `roles/compute.networkUser` to the Network Connectivity service agent on Shared VPC host projects when targeting shared subnets).
+
+```yaml
+# vpcs/hub/psc-endpoints.yaml
+global_apis:
+  pscallapis:
+    address: 10.0.250.1
+    network: $networks:hub
+    target: all-apis
+
+published_services:
+  ssm-http:
+    region: $locations:primary
+    subnetwork: $subnets:hub/europe-west1/hub-default
+    target: $service_attachments:ssm-http
+    global_access: true
+
+regional_apis:
+  aiplatform-eu:
+    network: $networks:hub
+    region: $locations:primary
+    subnetwork: $subnets:hub/europe-west1/hub-default
+    target: aiplatform.eu.rep.googleapis.com
+```
+
+```yaml
+# dns/zones/net-core-0/pvt-aiplatform-eu-rep.yaml
+project_id: $project_ids:net-core-0
+domain: aiplatform.eu.rep.googleapis.com.
+private:
+  client_networks:
+    - $networks:hub
+recordsets:
+  "A ":
+    records:
+      - $addresses:hub/regional_apis/aiplatform-eu
+```
+
+When configuring PSC `network_attachments` in a VPC's `.config.yaml`, `automatic_connection: true` (`ACCEPT_AUTOMATIC`) rejects `producer_reject_lists` when managed service producers retain connected endpoints after teardown. Keep `automatic_connection: false` (`ACCEPT_MANUAL`, the default) where teardown control matters.
 
 ### DNS
 
@@ -401,9 +455,6 @@ Each policy is created on its router using the map key as name, which is also th
 
 Policies can equally be declared under a VPN's or VLAN attachment's own `router_config` when the router is created by the module rather than by the stage, in which case peers reference them by key in exactly the same way.
 
-> [!NOTE]
-> Cloud Router serializes configuration changes. Updating or deleting several route policies on the same router in a single apply may fail with `Error 400: [...] is not ready, resourceNotReady`. Re-running the apply converges, and `-parallelism=1` avoids the error entirely.
-
 Routers can also declare `interfaces` and BGP `peers` to peer with NVAs attached as NCC Router Appliance spokes (see [NVAs](#network-virtual-appliances-nvas) below). Interfaces belong to a subnet of the router's VPC, and the second interface sets `redundant_interface` to the key of the first. Each interface requires a literal `ip_address` so the NVA factory can render the guest BGP configuration before the router is created. Each peer references an interface by key and sets either `nva` (creating one BGP session per instance of that NVA's Router Appliance spoke in the VPC) or an explicit `address` (with an optional `router_appliance_instance`).
 
 ```yaml
@@ -543,6 +594,36 @@ This stage supports multiple ways to connect VPCs to other VPCs or other network
 - **Network Connectivity Center (NCC):** Managed via the `ncc_config` section in a VPC's `.config.yaml` file for VPC spokes, `ncc_spoke_config` in VPN and VLAN attachment files for hybrid spokes, and `ncc_ra_config` in NVA files for Router Appliance spokes.
 - **Network Virtual Appliances (NVAs):** Defined in the `nvas` directory, see the [dedicated section](#network-virtual-appliances-nvas).
 
+#### VPN shared secrets
+
+In `vpcs/[vpc-name]/vpns/*.yaml`, each tunnel's `shared_secret` follows the [standard secret value object](../../../adrs/modules/20261029-write-only-secrets.md) (`value`, `path`, `wo_version`) so pre-shared keys stay out of committed YAML files and out of Terraform state:
+
+1. Generate a 24-byte random Base64 pre-shared key (32 printable ASCII characters, within Cloud VPN's 1 to 128 character limit) without a trailing newline, and keep the secret file outside version control:
+
+   ```bash
+   openssl rand -base64 24 | tr -d '\n' > vpn-onprem-0.psk
+   ```
+
+   Strip the trailing newline (`tr -d '\n'`): `file(pathexpand(path))` reads the file verbatim relative to the `2-networking` stage directory, so a trailing `\n` becomes part of the tunnel secret and mismatches a peer router configured with the single-line value.
+
+2. Reference `path` and set `wo_version` in the VPN YAML file:
+
+   ```yaml
+   tunnels:
+     remote-0:
+       bgp_peer:
+         address: 169.254.128.2
+         asn: 64513
+       bgp_session_range: "169.254.128.1/30"
+       peer_external_gateway_interface: 0
+       shared_secret:
+         path: ./secrets/vpn-onprem-0.psk
+         wo_version: 1
+       vpn_gateway_interface: 0
+   ```
+
+When upgrading an existing VPN YAML file from a legacy string (`shared_secret: "..."`), wrap the existing secret as `shared_secret: { value: "..." }` (or `{ path: "..." }`) and leave `wo_version` unset: both `shared_secret` and `shared_secret_wo_version` on `google_compute_vpn_tunnel` are `ForceNew`, so adding `wo_version` to an already-deployed tunnel destroys and recreates the live IPsec tunnel. Use `wo_version` on new tunnels or during a planned maintenance window.
+
 ## Context-based interpolation
 
 Interpolation allows referring to resources that are either created at runtime or externally managed via short aliases.
@@ -581,6 +662,8 @@ Context variables are accessed by keys that match the YAML file name for resourc
 Assuming keys of the form `my_folder`, `my_project`, `my_vpc`, etc. this is an example of referencing the actual IDs via interpolation in YAML files.
 
 - `$addresses:my_vpc/my_address`
+- `$addresses:my_vpc/psc/my_address` (bare global `PRIVATE_SERVICE_CONNECT` address from `addresses.yaml`)
+- `$addresses:my_vpc/global_apis/my_endpoint` (also `published_services` and `regional_apis` from `psc-endpoints.yaml`)
 - `$folder_ids:my_folder`
 - `$locations:my_region`
 - `$ncc_groups:my_hub/my_group`
@@ -590,6 +673,7 @@ Assuming keys of the form `my_folder`, `my_project`, `my_vpc`, etc. this is an e
 - `$nva_instances:my_nva-b-0` (NVA instance self link)
 - `$project_ids:my_project`
 - `$routers:my_vpc/my_vpn`
+- `$service_attachments:my_service` (PSC service attachment for `published_services` in `psc-endpoints.yaml`, defined under `context` in `defaults.yaml`)
 - `$vpn_gateways:my_vpc/my_gateway`
 
 Internally created resources are mapped to context namespaces, and use specific prefixes to express the relationship with their container.
@@ -608,6 +692,7 @@ Internally created resources are mapped to context namespaces, and use specific 
 | [factory-nva.tf](./factory-nva.tf) | NVA factory | <code>compute-vm</code> · <code>net-lb-int</code> | <code>google_compute_health_check</code> · <code>google_compute_instance_group</code> · <code>google_network_connectivity_spoke</code> · <code>terraform_data</code> |
 | [factory-peering.tf](./factory-peering.tf) | VPC Peering factory. |  | <code>google_compute_network_peering</code> |
 | [factory-projects.tf](./factory-projects.tf) | Projects factory. | <code>project-factory</code> |  |
+| [factory-psc.tf](./factory-psc.tf) | PSC endpoints factory. | <code>net-psc-endpoint</code> |  |
 | [factory-routers.tf](./factory-routers.tf) | Routers factory. |  | <code>google_compute_router</code> · <code>google_compute_router_interface</code> · <code>google_compute_router_peer</code> · <code>google_compute_router_route_policy</code> · <code>terraform_data</code> |
 | [factory-security-policies.tf](./factory-security-policies.tf) | Security policies factory. | <code>net-cloud-armor</code> |  |
 | [factory-vlan-attachments.tf](./factory-vlan-attachments.tf) | VLAN attachments factory. | <code>net-vlan-attachment</code> | <code>google_compute_interconnect_attachment_group</code> |
@@ -627,7 +712,7 @@ Internally created resources are mapped to context namespaces, and use specific 
 | [prefix](variables-fast.tf#L75) | Prefix used for resources that need unique names. Use a maximum of 9 chars for organizations, and 11 chars for tenants. | <code>string</code> | ✓ |  |
 | [context](variables.tf#L17) | Context-specific interpolations. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [custom_roles](variables-fast.tf#L25) | Custom roles defined at the org level, in key => id format. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
-| [factories_config](variables.tf#L45) | Configuration for the resource factories or external data. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [factories_config](variables.tf#L46) | Configuration for the resource factories or external data. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [folder_ids](variables-fast.tf#L33) | Folders created in the bootstrap stage. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
 | [iam_principals](variables-fast.tf#L41) | IAM-format principals. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
 | [kms_keys](variables-fast.tf#L50) | KMS key ids. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
@@ -645,12 +730,14 @@ Internally created resources are mapped to context namespaces, and use specific 
 
 | name | description | sensitive |
 |---|---|:---:|
-| [host_project_ids](outputs.tf#L76) | Project IDs. |  |
-| [host_project_numbers](outputs.tf#L81) | Project numbers. |  |
-| [security_policies](outputs.tf#L86) | Hierarchical security policy ids. |  |
-| [subnet_ips](outputs.tf#L91) | Subnet IP ranges. |  |
-| [subnet_proxy_only_self_links](outputs.tf#L96) | Subnet proxy-only self-links. |  |
-| [subnet_psc_self_links](outputs.tf#L101) | Subnet PSC self-links. |  |
-| [subnet_self_links](outputs.tf#L106) | Subnet self-links. |  |
-| [vpc_self_links](outputs.tf#L111) | VPC self-links. |  |
+| [host_project_ids](outputs.tf#L85) | Project IDs. |  |
+| [host_project_numbers](outputs.tf#L90) | Project numbers. |  |
+| [network_attachment_ids](outputs.tf#L95) | PSC network attachment ids. |  |
+| [security_policies](outputs.tf#L100) | Hierarchical security policy ids. |  |
+| [subnet_ips](outputs.tf#L105) | Subnet IP ranges. |  |
+| [subnet_private_nat_self_links](outputs.tf#L110) | Subnet private NAT self-links. |  |
+| [subnet_proxy_only_self_links](outputs.tf#L115) | Subnet proxy-only self-links. |  |
+| [subnet_psc_self_links](outputs.tf#L120) | Subnet PSC self-links. |  |
+| [subnet_self_links](outputs.tf#L125) | Subnet self-links. |  |
+| [vpc_self_links](outputs.tf#L130) | VPC self-links. |  |
 <!-- END TFDOC -->

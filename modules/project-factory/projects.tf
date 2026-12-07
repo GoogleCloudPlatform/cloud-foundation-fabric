@@ -85,7 +85,7 @@ locals {
   project_ids = {
     for k, v in module.projects : k => v.project_id
   }
-  projects_input = merge(var.projects, local._projects_output)
+  projects_input = local._projects_output
   project_numbers = {
     for k, v in module.projects : k => v.number
   }
@@ -208,9 +208,10 @@ module "projects-iam" {
         folder_ids = {
           for k, v in local.ctx_folder_ids : replace(k, "$folder_ids:", "") => v
         }
-        projects = {
-          for k, v in module.projects : k => v.project_id
-        }
+        projects = merge(
+          { for k, v in module.projects : k => v.project_id },
+          { "_self_" = module.projects[each.key].project_id }
+        )
         tag_keys   = local.ctx_tag_keys
         tag_values = local.ctx_tag_values
       }
@@ -257,6 +258,12 @@ module "projects-iam" {
   metric_scopes = distinct(concat(
     each.value.metric_scopes, var.data_merges.metric_scopes
   ))
+  model_armor_floor_setting = lookup(
+    each.value, "model_armor_floor_setting", null
+  )
+  model_armor_templates = lookup(
+    each.value, "model_armor_templates", {}
+  )
   pam_entitlements = try(each.value.pam_entitlements, {})
   # The second pass handles the authoritative cloudservices editor binding.
   # We disable primary agents creation and default roles here because they

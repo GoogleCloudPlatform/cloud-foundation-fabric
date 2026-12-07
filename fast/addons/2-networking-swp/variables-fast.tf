@@ -27,8 +27,8 @@ variable "_fast_debug" {
 }
 
 variable "automation" {
-  # tfdoc:variable:source 0-bootstrap
-  description = "Automation resources created by the bootstrap stage."
+  # tfdoc:variable:source 0-org-setup
+  description = "Automation resources created by the org setup stage."
   type = object({
     outputs_bucket = string
   })

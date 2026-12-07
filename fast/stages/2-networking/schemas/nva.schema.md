@@ -30,8 +30,29 @@
   - **metadata**: *object*
   - **confidential_compute**: *boolean*
   - **encryption**: *object*
-  - **options**: *object*
+  - **scheduling_config**: *reference([scheduling_config](#refs-scheduling_config))*
   - **shielded_config**: *object*
+- **scheduling_config**<a name="refs-scheduling_config"></a>: *object*
+  <br>*additional properties: false*
+  - **automatic_restart**: *boolean*
+  - **local_ssd_recovery_timeout**: *object*
+    <br>*additional properties: false*
+    - **nanos**: *number*
+    - ⁺**seconds**: *number*
+  - **maintenance_interval**: *string*
+  - **max_run_duration**: *object*
+    <br>*additional properties: false*
+    - **nanos**: *number*
+    - ⁺**seconds**: *number*
+  - **min_node_cpus**: *number*
+  - **node_affinities**: *object*
+    <br>*additional properties: object*
+  - **on_host_maintenance**: *string*
+    <br>*enum: ['MIGRATE', 'TERMINATE']*
+  - **provisioning_model**: *string*
+    <br>*enum: ['STANDARD', 'SPOT']*
+  - **termination_action**: *string*
+    <br>*enum: ['STOP', 'DELETE']*
 - **nic**<a name="refs-nic"></a>: *object*
   <br>*additional properties: false*
   - ⁺**network**: *string*
