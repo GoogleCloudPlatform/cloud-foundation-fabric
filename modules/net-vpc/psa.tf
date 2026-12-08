@@ -26,15 +26,28 @@ locals {
       }
     ]
   ])
-  _psa_peered_domains = flatten([
+  _psa_peered_domains_raw = flatten([
     for config in local.psa_configs : [
       for v in config.peered_domains : {
-        key              = "${config.key}${trimsuffix(replace(v, ".", "-"), "-")}"
+        name             = "${config.key}${trimsuffix(replace(v, ".", "-"), "-")}"
         dns_suffix       = v
         service_producer = config.service_producer
       }
     ]
   ])
+  # Service Networking rejects peered DNS domain names longer than 63
+  # characters with an error that carries no message, so long names are
+  # trimmed and disambiguated with the hash of the untrimmed name. Names that
+  # already fit are used verbatim, which keeps existing resources unchanged.
+  _psa_peered_domains = [
+    for v in local._psa_peered_domains_raw : merge(v, {
+      key = (
+        length(v.name) <= 63
+        ? v.name
+        : "${trimsuffix(substr(v.name, 0, 53), "-")}-${substr(sha256(v.name), 0, 8)}"
+      )
+    })
+  ]
   psa_configs = {
     for v in var.psa_configs : v.service_producer => merge(v, {
       key = (
