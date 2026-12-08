@@ -17,10 +17,6 @@ values:
     condition: []
     project: project-id
     role: roles/aiplatform.user
-  module.agent_runtime.google_project_iam_member.iam_member_identity["roles/storage.objectViewer"]:
-    condition: []
-    project: project-id
-    role: roles/storage.objectViewer
   module.agent_runtime.google_storage_bucket.default[0]:
     autoclass: []
     cors: []
@@ -40,6 +36,7 @@ values:
     logging: []
     name: my-agent
     project: project-id
+    public_access_prevention: enforced
     requester_pays: null
     retention_policy: []
     storage_class: STANDARD
@@ -131,11 +128,11 @@ values:
     timeouts: null
 
 counts:
-  google_project_iam_member: 2
+  google_project_iam_member: 1
   google_storage_bucket: 1
   google_storage_bucket_object: 3
   google_vertex_ai_reasoning_engine: 1
   modules: 1
-  resources: 7
+  resources: 6
 
 outputs: {}

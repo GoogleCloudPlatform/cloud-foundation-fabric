@@ -1,0 +1,199 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+values:
+  module.ai-applications.google_data_loss_prevention_deidentify_template.default[0]:
+    deidentify_config:
+    - image_transformations: []
+      info_type_transformations:
+      - transformations:
+        - info_types:
+          - name: EMAIL_ADDRESS
+            sensitivity_score: []
+            version: null
+          primitive_transformation:
+          - bucketing_config: []
+            character_mask_config: []
+            crypto_deterministic_config: []
+            crypto_hash_config: []
+            crypto_replace_ffx_fpe_config: []
+            date_shift_config: []
+            fixed_size_bucketing_config: []
+            redact_config: []
+            replace_config:
+            - new_value:
+              - boolean_value: null
+                date_value: []
+                day_of_week_value: null
+                float_value: null
+                integer_value: null
+                string_value: '[REDACTED]'
+                time_value: []
+                timestamp_value: null
+            replace_dictionary_config: []
+            replace_with_info_type_config: null
+            time_part_config: []
+      record_transformations: []
+      transformation_error_handling: []
+    description: Terraform managed.
+    display_name: my-chat-app
+    parent: projects/project-id/locations/global
+    timeouts: null
+  module.ai-applications.google_data_loss_prevention_inspect_template.default[0]:
+    allow_limited_availability_info_types: null
+    description: Terraform managed.
+    display_name: my-chat-app
+    inspect_config:
+    - content_options: []
+      custom_info_types:
+      - dictionary: []
+        exclusion_type: null
+        info_type:
+        - name: INTERNAL_ID
+          sensitivity_score: []
+          version: null
+        likelihood: VERY_LIKELY
+        metadata_key_value_expression: []
+        regex:
+        - group_indexes: null
+          pattern: ID-[0-9]{6}
+        sensitivity_score: []
+        stored_type: []
+        surrogate_type: []
+      exclude_info_types: false
+      include_quote: false
+      info_types:
+      - name: EMAIL_ADDRESS
+        sensitivity_score:
+        - score: SENSITIVITY_MODERATE
+        version: null
+      limits: []
+      min_likelihood: POSSIBLE
+      min_likelihood_per_info_type: []
+      rule_set: []
+    parent: projects/project-id/locations/global
+    timeouts: null
+  module.ai-applications.google_dialogflow_cx_agent.default[0]:
+    answer_feedback_settings: []
+    avatar_uri: null
+    client_certificate_settings: []
+    default_language_code: en
+    delete_chat_engine_on_destroy: false
+    deletion_policy: DELETE
+    description: Terraform managed.
+    display_name: my-chat-app
+    enable_multi_language_training: null
+    enable_spell_correction: null
+    enable_stackdriver_logging: null
+    git_integration_settings: []
+    location: global
+    locked: null
+    personalization_settings: []
+    project: project-id
+    speech_to_text_settings: []
+    start_playbook: null
+    supported_language_codes: null
+    text_to_speech_settings: []
+    time_zone: America/Los_Angeles
+    timeouts: null
+  module.ai-applications.google_dialogflow_cx_security_settings.default[0]:
+    audio_export_settings:
+    - audio_export_pattern: export
+      audio_format: OGG
+      enable_audio_redaction: true
+      gcs_bucket: my-chat-audio-export
+    deletion_policy: DELETE
+    display_name: my-chat-app
+    insights_export_settings: []
+    location: global
+    project: project-id
+    purge_data_types: null
+    redaction_scope: REDACT_DISK_STORAGE
+    redaction_strategy: REDACT_WITH_SERVICE
+    retention_strategy: null
+    retention_window_days: null
+    timeouts: null
+  module.ai-applications.google_discovery_engine_chat_engine.default[0]:
+    chat_engine_config:
+    - agent_creation_config: []
+      allow_cross_region: true
+    collection_id: default_collection
+    common_config:
+    - company_name: Google
+    data_store_ids:
+    - my-chat-app-data-store-1
+    deletion_policy: DELETE
+    display_name: my-chat-app
+    engine_id: my-chat-app
+    industry_vertical: GENERIC
+    location: global
+    project: project-id
+    timeouts: null
+  module.ai-applications.google_discovery_engine_data_store.default["data-store-1"]:
+    acl_enabled: null
+    content_config: NO_CONTENT
+    create_advanced_site_search: false
+    data_store_id: my-chat-app-data-store-1
+    deletion_policy: DELETE
+    display_name: my-chat-app-data-store-1
+    document_processing_config: []
+    industry_vertical: GENERIC
+    kms_key_name: null
+    location: global
+    project: project-id
+    skip_default_schema_creation: false
+    solution_types:
+    - SOLUTION_TYPE_CHAT
+    timeouts: null
+  module.ai-applications.module.audio-export-settings-bucket[0].google_storage_bucket.bucket[0]:
+    autoclass: []
+    cors: []
+    custom_placement_config: []
+    default_event_based_hold: null
+    deletion_policy: DELETE
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    enable_object_retention: null
+    encryption: []
+    force_destroy: false
+    hierarchical_namespace: []
+    ip_filter: []
+    labels: null
+    lifecycle_rule: []
+    location: EU
+    logging: []
+    name: my-chat-audio-export
+    project: project-id
+    requester_pays: null
+    retention_policy: []
+    storage_class: STANDARD
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts: null
+    uniform_bucket_level_access: true
+    versioning:
+    - enabled: true
+
+counts:
+  google_data_loss_prevention_deidentify_template: 1
+  google_data_loss_prevention_inspect_template: 1
+  google_dialogflow_cx_agent: 1
+  google_dialogflow_cx_security_settings: 1
+  google_discovery_engine_chat_engine: 1
+  google_discovery_engine_data_store: 1
+  google_storage_bucket: 1
+  modules: 2
+  resources: 7
+
+outputs: {}
