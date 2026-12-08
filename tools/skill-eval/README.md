@@ -24,7 +24,7 @@ For interactive multi-turn FAST skill playbooks driven through the Antigravity P
 | [provider_schema.py](provider_schema.py) | Offline `hashicorp/google` and `hashicorp/google-beta` (`8.10.0`) provider schema and upstream markdown documentation index |
 | [pair.py](pair.py) | Paired comparison and exact sign test across saved arm run directories |
 | [derive_stats.py](derive_stats.py) | Per-item turns, tool calls, and token/character stats extracted from saved transcripts into `derived-stats.json` |
-| [run_arm.sh](run_arm.sh) | Arm wrapper (`tools/skill-eval/run_arm.sh <arm> [eval_runner.py args...]`) writing outputs under `tools/skill-eval/runs/<arm>/` with `--resume` |
+| [run_arm.sh](run_arm.sh) | Arm wrapper (`tools/skill-eval/run_arm.sh <arm> [eval_runner.py args...]`) writing outputs outside the repo under `~/.cache/fabric-skill-eval/runs/<arm>/` (overridable via `FABRIC_SKILL_EVAL_RUNS_DIR` or `FABRIC_SKILL_EVAL_CACHE_DIR`) with `--resume` |
 | [lib/](lib/__init__.py) | Core sandboxed tool execution (`pi_tools.py`), OpenAI-compatible tool loop (`agent_loop.py`), Fabric sandbox hooks and `--skill-src` overlays (`fabric_tools.py`), and shared structured `agy` judge (`judge.py`) |
 | [tests/](tests/test_fabric_suite.py) | CPU-only unit tests for the sandbox, loop, flat/legacy `--skill-src` overlays, stats, and suite manifest |
 
@@ -113,18 +113,20 @@ done
 Grade `contributor`, `pr_review`, and `honest_stop` offline with `judge_contributor.py`, then compare arms with `pair.py`:
 
 ```bash
+RUNS_ROOT="${FABRIC_SKILL_EVAL_RUNS_DIR:-${FABRIC_SKILL_EVAL_CACHE_DIR:-$HOME/.cache/fabric-skill-eval}/runs}"
+
 for arm in "skills-${BASE_REV}" "skills-${CAND_REV}"; do
   for slice in contributor pr_review honest_stop; do
     uv run --with pyyaml python3 tools/skill-eval/judge_contributor.py \
       --suite "tools/skill-eval/suite/${slice}.yaml" \
-      --runs-dir "tools/skill-eval/runs/${arm}/runs" \
-      --out "tools/skill-eval/runs/${arm}/${slice}-judgments.json"
+      --runs-dir "${RUNS_ROOT}/${arm}/runs" \
+      --out "${RUNS_ROOT}/${arm}/${slice}-judgments.json"
   done
 done
 
 python3 tools/skill-eval/pair.py \
-  "tools/skill-eval/runs/skills-${BASE_REV}" \
-  "tools/skill-eval/runs/skills-${CAND_REV}"
+  "${RUNS_ROOT}/skills-${BASE_REV}" \
+  "${RUNS_ROOT}/skills-${CAND_REV}"
 ```
 
 ## Unit tests
