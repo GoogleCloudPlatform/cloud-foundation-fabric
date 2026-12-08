@@ -16,3 +16,5 @@ module: modules/ai-applications
 
 tests:
   context:
+  security-settings-existing-bucket:
+  security-settings-minimal-dlp:
