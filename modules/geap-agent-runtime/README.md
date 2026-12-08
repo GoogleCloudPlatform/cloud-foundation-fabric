@@ -140,7 +140,7 @@ module "agent_runtime" {
 
 ## Unmanaged deployments
 
-If you want to use the module just to bootstrap the infrastructure and then manage the code updates yourself, you can set the `managed` variable to `false`.
+If you want to use the module just to bootstrap the infrastructure and then manage code and runtime deployments yourself (ignoring drift on `description`, `class_methods`, `deployment_spec.env`, and code source/package/container attributes), you can set the `managed` variable to `false`.
 
 ```hcl
 module "agent_runtime" {
