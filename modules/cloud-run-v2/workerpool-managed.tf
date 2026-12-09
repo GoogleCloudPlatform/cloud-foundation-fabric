@@ -15,7 +15,10 @@
  */
 
 resource "google_cloud_run_v2_worker_pool" "default_managed" {
-  count               = var.type == "WORKERPOOL" && var.managed_revision ? 1 : 0
+  count = (
+    var.type == "WORKERPOOL" && var.managed_revision && var.managed_scaling
+    ? 1 : 0
+  )
   project             = local.project_id
   location            = local.location
   name                = var.name
