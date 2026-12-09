@@ -384,6 +384,18 @@ def _is_deleted_container(asset):
   return False
 
 
+def _is_deleted_role(asset):
+  """Checks if an IAM custom Role asset is soft-deleted (`deleted: true`)."""
+  if asset.get('assetType', '') != 'iam.googleapis.com/Role':
+    return False
+  res_data = asset.get('resource', {}).get('data', {})
+  if res_data.get('deleted') is True:
+    return True
+  if asset.get('additionalAttributes', {}).get('deleted') is True:
+    return True
+  return False
+
+
 def _has_deleted_ancestor(asset, deleted_containers):
   """Checks if an asset itself or any ancestor is in deleted_containers."""
   if not deleted_containers:
@@ -490,6 +502,7 @@ class ProjectRegistry:
     self.num_to_id = {}
     self._unresolvable = set()
     self.deleted_containers = set()
+    self.deleted_roles = set()
 
   def register(self, num, pid, is_deleted=False):
     if num:
@@ -584,6 +597,9 @@ class ProjectRegistry:
         c_path = name.removeprefix('//cloudresourcemanager.googleapis.com/')
         if deleted:
           self.deleted_containers.add(c_path)
+      elif t == 'iam.googleapis.com/Role':
+        if _is_deleted_role(a) and a.get('name'):
+          self.deleted_roles.add(a['name'])
 
 
 def _level_of(path):
@@ -895,6 +911,14 @@ def _strip_pam_grant_bindings(iam_assets, records):
       a['iamPolicy'] = {}
 
 
+def _strip_constraint_prefix(constraint):
+  """Strips legacy `constraints/` or `customConstraints/` prefix."""
+  for prefix in ('constraints/', 'customConstraints/'):
+    if constraint.startswith(prefix):
+      return constraint[len(prefix):]
+  return constraint
+
+
 def _normalize_org_policies(assets):
   out = []
   for a in assets:
@@ -902,9 +926,7 @@ def _normalize_org_policies(assets):
     if level is None:
       continue
     for pol in a.get('orgPolicy') or []:
-      constraint = pol.get('constraint', '')
-      if constraint.startswith('constraints/'):
-        constraint = constraint.split('/', 1)[1]
+      constraint = _strip_constraint_prefix(pol.get('constraint', ''))
       out.append({
           'key': f'{a["name"]}#org-policy/{constraint}',
           'asset_type': 'org-policy',
@@ -968,8 +990,7 @@ def _normalize_org_policies_from_service(policies, container=''):
       if m:
         c, constraint = m.group(1), m.group(2)
     if constraint and c:
-      if constraint.startswith('constraints/'):
-        constraint = constraint.split('/', 1)[1]
+      constraint = _strip_constraint_prefix(constraint)
       out.append(_org_policy_entry(c, constraint))
   return out
 
@@ -1041,12 +1062,56 @@ NATIVE_ENUMERATORS = {
 # native enumerator that is not a list/describe.
 _NATIVE_READ_VERBS = frozenset(('list', 'describe', 'get', 'search'))
 
-# Flags the tool owns, or that reshape/limit output. A `--filter` or
-# `--limit` in an enumerator shrinks the denominator with no trace, which
-# is precisely the failure mode the gates exist to prevent; scope is
-# expressed in the manifest's scope block, never in the command.
-_NATIVE_FORBIDDEN_FLAGS = ('--format', '--filter', '--limit', '--page-size',
-                           '--flatten', '--sort-by', '--uri')
+# Mutating verbs refused anywhere in the command path so a positional
+# argument named `list` or `get` cannot smuggle a destructive command
+# past the trailing-verb check.
+_NATIVE_FORBIDDEN_VERBS = frozenset((
+    'add',
+    'add-iam-policy-binding',
+    'apply',
+    'create',
+    'delete',
+    'deploy',
+    'destroy',
+    'disable',
+    'enable',
+    'export',
+    'import',
+    'insert',
+    'migrate',
+    'modify',
+    'move',
+    'patch',
+    'purge',
+    'remove',
+    'remove-iam-policy-binding',
+    'reset',
+    'restart',
+    'restore',
+    'set',
+    'set-iam-policy',
+    'start',
+    'stop',
+    'undelete',
+    'update',
+))
+
+# Flags the tool owns, or that reshape/limit output or switch identity/config.
+# A `--filter` or `--limit` in an enumerator shrinks the denominator with no
+# trace, which is precisely the failure mode the gates exist to prevent; scope
+# is expressed in the manifest's scope block, never in the command.
+_NATIVE_FORBIDDEN_FLAGS = (
+    '--format',
+    '--filter',
+    '--limit',
+    '--page-size',
+    '--flatten',
+    '--sort-by',
+    '--uri',
+    '--flags-file',
+    '--account',
+    '--configuration',
+)
 
 _KEY_TOKEN = re.compile(r'\{([^{}]+)\}')
 
@@ -1076,12 +1141,6 @@ def validate_native_spec(asset_type, spec):
         f'manifest type {asset_type!r}: drop the leading `gcloud` from '
         '`enumerate.command`; the tool supplies it (and nothing else is '
         'executable from a manifest)')
-  verbs = [c for c in cmd if not c.startswith('-')]
-  if not verbs or verbs[-1] not in _NATIVE_READ_VERBS:
-    raise SystemExit(
-        f'manifest type {asset_type!r}: `enumerate.command` must end in a '
-        f'read-only verb {sorted(_NATIVE_READ_VERBS)}; refusing to run '
-        f'{verbs[-1] if verbs else cmd[-1]!r} against live infrastructure')
   for c in cmd:
     for bad in _NATIVE_FORBIDDEN_FLAGS:
       if c == bad or c.startswith(bad + '='):
@@ -1090,11 +1149,39 @@ def validate_native_spec(asset_type, spec):
             f'carry {bad}. Output shape is the tool\'s; narrowing belongs '
             'in the manifest scope, not in a flag that would shrink the '
             'denominator invisibly')
-    if c.startswith('--impersonate-service-account'):
+    if c == '--impersonate-service-account' or c.startswith(
+        '--impersonate-service-account='):
       raise SystemExit(
           f'manifest type {asset_type!r}: `enumerate.command` may not '
           'choose an identity; set CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT '
           'for the whole run instead')
+  # Extract positional command tokens while skipping space-separated flag
+  # values that appear after a read verb (e.g. `list --kind denypolicies`),
+  # and reject mutating verbs anywhere in the command path so a trailing
+  # positional named `list` cannot mask `delete`.
+  verbs = []
+  i = 0
+  while i < len(cmd):
+    c = cmd[i]
+    if c.startswith('-'):
+      if '=' not in c and verbs and verbs[-1] in _NATIVE_READ_VERBS:
+        i += 2
+        continue
+      i += 1
+      continue
+    verbs.append(c)
+    i += 1
+  for tok in verbs:
+    if tok in _NATIVE_FORBIDDEN_VERBS:
+      raise SystemExit(
+          f'manifest type {asset_type!r}: `enumerate.command` must use a '
+          f'read-only verb {sorted(_NATIVE_READ_VERBS)}; refusing mutating '
+          f'verb {tok!r} against live infrastructure')
+  if not verbs or verbs[-1] not in _NATIVE_READ_VERBS:
+    raise SystemExit(
+        f'manifest type {asset_type!r}: `enumerate.command` must end in a '
+        f'read-only verb {sorted(_NATIVE_READ_VERBS)}; refusing to run '
+        f'{verbs[-1] if verbs else cmd[-1]!r} against live infrastructure')
   carg = spec.get('container_arg')
   if carg is not None:
     if not isinstance(carg, str) or not carg.startswith('--'):
@@ -1103,6 +1190,15 @@ def validate_native_spec(asset_type, spec):
           "a flag template, e.g. "
           "'--attachment-point=cloudresourcemanager.googleapis.com/"
           "{container}'")
+    carg_flag = carg.split('=', 1)[0]
+    if carg_flag in _NATIVE_FORBIDDEN_FLAGS:
+      raise SystemExit(
+          f'manifest type {asset_type!r}: `enumerate.container_arg` may not '
+          f'carry {carg_flag}')
+    if carg_flag == '--impersonate-service-account':
+      raise SystemExit(
+          f'manifest type {asset_type!r}: `enumerate.container_arg` may not '
+          'choose an identity')
     tokens = _KEY_TOKEN.findall(carg)
     if not tokens or any(
         t not in ('container', 'container_id') for t in tokens):
@@ -1490,8 +1586,6 @@ def collect(manifest, include_deleted=False, include_auto_generated=None,
 
   all_entries = []
   scope_summaries = []
-  excluded_defaults_count = 0
-  excluded_pam_grants_count = 0
 
   for s in scopes:
     root = s['root']
@@ -1582,7 +1676,9 @@ def collect(manifest, include_deleted=False, include_auto_generated=None,
         ])
         registry.ingest_assets(cont_assets)
         for a in cont_assets:
-          if not include_deleted and _is_deleted_container(a):
+          if not include_deleted and (_is_deleted_container(a) or
+                                      _has_deleted_ancestor(
+                                          a, registry.deleted_containers)):
             continue
           if in_subtree(a, _include, _exclude, registry):
             c_path = a['name'].removeprefix(
@@ -1657,9 +1753,9 @@ def collect(manifest, include_deleted=False, include_auto_generated=None,
                              search_scope)
       filtered_res = []
       for a in assets:
-        if not include_deleted and (_is_deleted_container(a) or
-                                    _has_deleted_ancestor(
-                                        a, registry.deleted_containers)):
+        if not include_deleted and (
+            _is_deleted_container(a) or _is_deleted_role(a) or
+            _has_deleted_ancestor(a, registry.deleted_containers)):
           continue
         matched_filter = None
         for family, predicate, reason in AUTO_GENERATED_FILTERS:
@@ -1684,6 +1780,7 @@ def collect(manifest, include_deleted=False, include_auto_generated=None,
     if ('iam' in effective_levels_by_type and
         effective_levels_by_type['iam']) or iam_types:
       raw_iam_assets = run_gcloud_json([scope_arg, '--content-type=iam-policy'])
+      registry.ingest_assets(raw_iam_assets)
       assets = []
       for a in raw_iam_assets:
         if not include_deleted and _has_deleted_ancestor(
@@ -1707,7 +1804,6 @@ def collect(manifest, include_deleted=False, include_auto_generated=None,
           continue
         if in_subtree(a, include, exclude, registry):
           assets.append(a)
-      registry.ingest_assets(assets)
       # Active PAM grants are ALWAYS enumerated alongside IAM (one CAI
       # call per scope, covered by the same cloudasset.viewer grant) so
       # their machine-managed temporary bindings can be deterministically
@@ -1728,6 +1824,10 @@ def collect(manifest, include_deleted=False, include_auto_generated=None,
 
     if 'org-policy' in effective_levels_by_type and effective_levels_by_type[
         'org-policy']:
+      # Resolve in-scope containers first so registry.deleted_containers is
+      # populated before filtering the CAI org-policy streams.
+      org_pol_containers = containers_for(
+          effective_levels_by_type['org-policy'])
       assets = run_gcloud_json([scope_arg, '--content-type=org-policy'])
       scope_entries += _normalize_org_policies(
           a for a in assets
@@ -1744,8 +1844,7 @@ def collect(manifest, include_deleted=False, include_auto_generated=None,
               not _has_deleted_ancestor(a, registry.deleted_containers)) and
           in_subtree(a, include, exclude, registry))
 
-      for container, sweep_id in containers_for(
-          effective_levels_by_type['org-policy']):
+      for container, sweep_id in org_pol_containers:
         flag = _container_flag(container)
         if not flag:
           continue
@@ -1814,6 +1913,13 @@ def collect(manifest, include_deleted=False, include_auto_generated=None,
     print(
         f'\nNOTICE: excluded {len(registry.deleted_containers)} soft-deleted / pending-deletion container(s) and their child resources.',
         file=sys.stderr)
+    print('Use --include-deleted to retain them in the denominator.',
+          file=sys.stderr)
+
+  if registry.deleted_roles and not include_deleted:
+    print(
+        f'\nNOTICE: excluded {len(registry.deleted_roles)} soft-deleted IAM '
+        'custom role(s).', file=sys.stderr)
     print('Use --include-deleted to retain them in the denominator.',
           file=sys.stderr)
 
@@ -2003,7 +2109,8 @@ def survey(scope_root, include_deleted=False, include_auto_generated=None,
       include_pam_grants=include_pam_grants)
   if not include_deleted:
     assets = [
-        a for a in assets if not _is_deleted_container(a) and
+        a for a in assets
+        if not _is_deleted_container(a) and not _is_deleted_role(a) and
         not _has_deleted_ancestor(a, registry.deleted_containers)
     ]
   filtered = []
@@ -2079,9 +2186,23 @@ def main():
     entries = survey(args.scope, **kwargs)
     payload = json.dumps(entries, indent=2)
   else:
-    with open(args.manifest, 'rb') as f:
-      manifest_raw = f.read()
-    manifest = yaml.safe_load(manifest_raw)
+    try:
+      with open(args.manifest, 'rb') as f:
+        manifest_raw = f.read()
+    except OSError as e:
+      print(f'ERROR: could not read manifest {args.manifest}: {e}',
+            file=sys.stderr)
+      sys.exit(1)
+    try:
+      manifest = yaml.safe_load(manifest_raw)
+    except yaml.YAMLError as e:
+      print(f'ERROR: invalid YAML in manifest {args.manifest}: {e}',
+            file=sys.stderr)
+      sys.exit(1)
+    if not isinstance(manifest, dict):
+      print(f'ERROR: manifest {args.manifest} must be a YAML mapping',
+            file=sys.stderr)
+      sys.exit(1)
     kwargs = {}
     if args.include_deleted:
       kwargs['include_deleted'] = True
@@ -2189,6 +2310,8 @@ def main():
                     registry.id_to_num,
                 'excluded_deleted_containers':
                     sorted(list(registry.deleted_containers)),
+                'excluded_deleted_roles':
+                    sorted(list(registry.deleted_roles)),
             },
             'assets': entries,
         },

@@ -99,6 +99,20 @@ rules:
       provider: 7.45.0
       status: verified
 
+  - resource: google_kms_crypto_key
+    attributes: [skip_initial_version_creation]
+    when_before:
+      skip_initial_version_creation: null
+    when_after:
+      skip_initial_version_creation: false
+    reason: >-
+      Fabric modules/kms defaults skip_initial_version_creation to false via
+      optional(bool, false). The attribute is create-only and not returned on
+      read, so imported crypto keys emit null -> false with no live mutation.
+    verified_against:
+      provider: 8.12.0
+      status: verified
+
   - resource: "*"
     attributes: [terraform_labels]
     when_before:
@@ -114,4 +128,24 @@ rules:
       effective_labels and labels match live state with zero underlying mutation.
     verified_against:
       provider: 7.45.0
+      status: verified
+
+  - resource: "*"
+    attributes: [labels, terraform_labels]
+    when_before:
+      labels: {}
+      terraform_labels: {}
+    # Guard: when importing a resource that already carries live user labels,
+    # Google provider v7 reports labels and terraform_labels as {} -> {...}
+    # while effective_labels already matches the live labels on the API.
+    # If effective_labels moves too, this is a real label write and stays
+    # residual.
+    when_unchanged: [effective_labels]
+    reason: >-
+      Google provider v7 emits `labels` and `terraform_labels` as {} -> {...}
+      during import preview on resources with existing live user labels while
+      effective_labels is unchanged and matches live state with zero
+      underlying mutation.
+    verified_against:
+      provider: 8.12.0
       status: verified

@@ -122,6 +122,14 @@ entries:
     verified: r5
     disambiguation: 'org-level constraints; folder and project scopes have their own entries'
 
+  org-policy-custom-constraint:
+    resource: Org policy custom constraint
+    module: modules/organization
+    address: 'module.organization.google_org_policy_custom_constraint.constraint["<custom_constraint>"]'
+    import_id: 'organizations/<org>/customConstraints/<custom_constraint>'
+    asset_type: orgpolicy.googleapis.com/CustomConstraint
+    verified: false
+
   org-log-sink:
     resource: Org log sink
     module: modules/organization
@@ -580,6 +588,32 @@ entries:
     verified: false
     disambiguation: 'purpose GCE_ENDPOINT paired with a Network Connectivity regional endpoint'
 
+  psc-endpoint-global-apis-forwarding-rule:
+    resource: PSC forwarding rule (global Google APIs)
+    module: modules/net-psc-endpoint
+    address: 'module.<instance>.google_compute_global_forwarding_rule.global_apis["<key>"]'
+    import_id: 'projects/<project_id>/global/forwardingRules/<name>'
+    asset_type: compute.googleapis.com/ForwardingRule
+    verified: false
+    disambiguation: 'global PSC consumer forwarding rule targeting all-apis or vpc-sc'
+
+  psc-endpoint-published-services-forwarding-rule:
+    resource: PSC forwarding rule (regional published service)
+    module: modules/net-psc-endpoint
+    address: 'module.<instance>.google_compute_forwarding_rule.published_services["<key>"]'
+    import_id: 'projects/<project_id>/regions/<region>/forwardingRules/<name>'
+    asset_type: compute.googleapis.com/ForwardingRule
+    verified: false
+    disambiguation: 'regional PSC consumer forwarding rule targeting a published service attachment'
+
+  psc-endpoint-regional-apis-endpoint:
+    resource: PSC regional endpoint (regional Google APIs)
+    module: modules/net-psc-endpoint
+    address: 'module.<instance>.google_network_connectivity_regional_endpoint.regional_apis["<key>"]'
+    import_id: 'projects/<project_id>/locations/<region>/regionalEndpoints/<name>'
+    asset_type: null
+    verified: false
+
   # --- routers, NAT, VPN, interconnect ------------------------------
 
   cloud-router:
@@ -655,7 +689,7 @@ entries:
   interconnect-attachment:
     resource: Interconnect Attachment
     module: modules/net-vlan-attachment
-    address: 'module.<instance>.google_compute_interconnect_attachment.default["<key>"]'
+    address: 'module.<instance>.google_compute_interconnect_attachment.default'
     import_id: 'projects/<project_id>/regions/<region>/interconnectAttachments/<name>'
     asset_type: compute.googleapis.com/InterconnectAttachment
     verified: false
@@ -721,6 +755,15 @@ entries:
     asset_type: null
     verified: r13
 
+  kms-crypto-key-iam-member:
+    resource: KMS CryptoKey IAM member (additive, default)
+    module: modules/kms
+    address: 'module.<instance>.google_kms_crypto_key_iam_member.members["<key>:<binding_key>"]'
+    import_id: 'projects/<project_id>/locations/<location>/keyRings/<name>/cryptoKeys/<key> <role> <member>'
+    asset_type: null
+    verified: false
+    note: 'resource label is members (not bindings); conditional bindings append <condition_title>'
+
   # --- Certificate Authority Service --------------------------------
 
   cas-ca-pool:
@@ -785,12 +828,22 @@ entries:
   # --- Network Connectivity Center ----------------------------------
 
   ncc-hub:
-    resource: NCC Hub
+    resource: NCC Hub (with router appliance spoke)
     module: modules/ncc-spoke-ra
     address: 'module.<instance>.google_network_connectivity_hub.hub[0]'
     import_id: 'projects/<project_id>/locations/global/hubs/<hub_name>'
     asset_type: networkconnectivity.googleapis.com/Hub
     verified: false
+    disambiguation: 'hub paired with a router-appliance spoke; standalone hubs use raw fallback because ncc-spoke-ra unconditionally creates spoke_ra and a Cloud Router'
+
+  ncc-hub-raw:
+    resource: NCC Hub (raw — capability gap)
+    module: raw
+    address: 'google_network_connectivity_hub.<instance>'
+    import_id: 'projects/<project_id>/locations/global/hubs/<hub_name>'
+    asset_type: networkconnectivity.googleapis.com/Hub
+    verified: false
+    disambiguation: 'standalone hubs or hubs carrying linked-VPC/VPN spokes without a router appliance'
 
   ncc-spoke-ra:
     resource: NCC spoke (router appliance)

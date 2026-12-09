@@ -177,10 +177,11 @@ uv run scripts/inventory.py collect --manifest import-manifest.yaml \
 ```
 
 One extra call per scope; fatal if the search surface returns an asset
-the list sweep did not. `_meta.split_parity` EMPTY means the probe did
-not run; a probe that ran and found nothing is a record whose
-`only_in_search` is empty. Read the record, not the key — and say which
-in the report.
+the list sweep did not. `_meta.split_parity` EMPTY means either the
+probe did not run or none of the manifest's declared types are in
+`CAI_SPLIT_TYPES`; a probe that ran on at least one split type and found
+nothing is a record whose `only_in_search` is empty. Read the record,
+not the key — and say which in the report.
 
 Every entry that did not come from CAI is stamped into
 `inventory.json`'s `_meta.native_sweeps` with the verbatim command;
@@ -417,8 +418,9 @@ upstream-Fabric-issue material — plus
 benign diffs relied on, waivers in effect, proposed waivers/benign rules
 awaiting human review, and anything the manifest excludes that you
 believe deserves attention. State whether `--verify-search-parity` was
-run and what it found. An empty `_meta.split_parity` means the probe did
-not run; a clean probe is a record whose `only_in_search` is empty.
+run and what it found. An empty `_meta.split_parity` means either the
+probe did not run or no declared types are in `CAI_SPLIT_TYPES`; a clean
+probe is a record whose `only_in_search` is empty.
 Reporting an unchecked table as clean is exactly the kind of claim this
 section exists to prevent. Quote the **per-scope** yield tables
 (`_meta.scopes[].declared_types` / `zero_yield_types`), not only the
