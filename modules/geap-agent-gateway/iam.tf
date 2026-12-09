@@ -56,6 +56,13 @@ locals {
           ? null
           : templatestring(rv.condition, var.context.condition_vars)
         )
+        has_target_shortcut = (
+          rv.registry
+          || rv.agent_id != null
+          || rv.endpoint_id != null
+          || rv.mcp_server_id != null
+          || length(rv.unregistered_hosts) > 0
+        )
         location = (
           rv.location == null
           ? local.location
@@ -66,6 +73,7 @@ locals {
           ? null
           : lookup(local.ctx.locations, rv.location, rv.location)
         )
+        unregistered_hosts = distinct(rv.unregistered_hosts)
       })
     }
   }
@@ -95,7 +103,16 @@ locals {
               ? "destination.agent_registry.mcp_server.name == '${rv.mcp_server_id}'"
               : "destination.agent_registry.mcp_server.name == 'projects/${local.project_id}/locations/${rv.location}/mcpServers/${rv.mcp_server_id}'"
             ) : null,
-            rv.custom_cel
+            length(rv.unregistered_hosts) == 1 ? (
+              "destination.unregistered.host == '${rv.unregistered_hosts[0]}'"
+              ) : length(rv.unregistered_hosts) > 1 ? (
+              "destination.unregistered.host in [${join(", ", [for h in rv.unregistered_hosts : "'${h}'"])}]"
+            ) : null,
+            rv.custom_cel == null ? null : (
+              rv.has_target_shortcut && strcontains(rv.custom_cel, "||")
+              ? "(${rv.custom_cel})"
+              : rv.custom_cel
+            )
           ]))
         })
       }

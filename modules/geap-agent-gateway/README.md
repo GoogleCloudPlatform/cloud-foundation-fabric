@@ -264,7 +264,12 @@ The default is `V2`, which is recommended by product and is what the `access_pol
 
 Each entry in `access_policies` creates a project-level UAP (`google_iam_project_access_policy`) and binds it (`google_iam_projects_policy_binding`) to the project (`target_resource = "project"`, the default) or to the gateway (`target_resource = "gateway"`).
 
-Inside `rules`, set at most one target shortcut (`agent_id`, `endpoint_id`, `mcp_server_id`, or `registry = true`) to automatically build the destination `destination.agent_registry.*` CEL condition. Each shortcut defaults to the gateway region and accepts an explicit `location` for services registered elsewhere. If `condition` is also specified on the same rule, the module combines the shortcut condition and your custom [UAP CEL expression](https://docs.cloud.google.com/gemini-enterprise-agent-platform/govern/policies/cel-attributes-uap) with `&&`. Omit all shortcuts and set `condition` directly to govern unregistered external endpoints (`destination.unregistered.*`).
+Inside `rules`, set at most one target shortcut (`agent_id`, `endpoint_id`, `mcp_server_id`, `registry = true`, or `unregistered_hosts`) to automatically build the destination CEL condition:
+
+- `agent_id`, `endpoint_id`, `mcp_server_id`, and `registry = true` match registered services (`destination.agent_registry.*`). Each defaults to the gateway region and accepts an explicit `location` for services registered elsewhere.
+- `unregistered_hosts` matches one or more exact unregistered destination hostnames (`destination.unregistered.host == '...'` for a single host, or `destination.unregistered.host in [...]` for multiple hosts). Callers needing subdomain matching (such as `.endsWith(...)`) should omit shortcuts and set `condition` directly.
+
+If `condition` is also specified on the same rule, the module combines the shortcut condition and your custom [UAP CEL expression](https://docs.cloud.google.com/gemini-enterprise-agent-platform/govern/policies/cel-attributes-uap) with `&&`, wrapping `condition` in parentheses when it contains `||`.
 
 ```hcl
 module "agent-gateway" {
@@ -304,11 +309,21 @@ module "agent-gateway" {
           agent_id   = "partner-agent"
           location   = "global"
         }
-        # allow POST calls to an unregistered external API
-        external-ocr = {
-          description = "Allow POST to external OCR service"
+        # allow calls to multiple unregistered HTTPS endpoints
+        external-apis = {
+          description = "Allow access to unregistered API endpoints"
           principals  = [var.service_account.iam_email]
-          condition   = "destination.unregistered.host == 'ocr.example.com' && destination.unregistered.path.startsWith('/v2/process') && destination.unregistered.method == 'POST'"
+          unregistered_hosts = [
+            "oauth2.googleapis.com",
+            "${var.region}-aiplatform.googleapis.com"
+          ]
+        }
+        # allow POST calls to a single unregistered external API
+        external-ocr = {
+          description        = "Allow POST to external OCR service"
+          principals         = [var.service_account.iam_email]
+          unregistered_hosts = ["ocr.example.com"]
+          condition          = "destination.unregistered.path.startsWith('/v2/process') && destination.unregistered.method == 'POST'"
         }
       }
     }
