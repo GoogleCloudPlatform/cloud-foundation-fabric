@@ -36,11 +36,52 @@ Integer = collections.namedtuple('Integer', 'name default enum')
 AnyOf = collections.namedtuple('AnyOf', 'name default pattern types')
 Null = collections.namedtuple('Null', 'name')
 OneOf = collections.namedtuple('OneOf', 'name properties')
+OneOfRequired = collections.namedtuple('OneOfRequired', 'groups')
 Number = collections.namedtuple('Number', 'name default enum')
 Object = collections.namedtuple(
-    'Object', 'name required additional pattern properties defs')
+    'Object', 'name required additional pattern properties defs one_of',
+    defaults=[None])
 Reference = collections.namedtuple('Reference', 'name to')
 String = collections.namedtuple('String', 'name default enum pattern')
+
+
+def _is_forbidden(node):
+  'Returns True if a property schema forbids the property.'
+  return node is False or (isinstance(node, dict) and
+                           set(node.keys()) == {'not'})
+
+
+def _fmt_req_group(group):
+  'Formats a list of required property names.'
+  if len(group) == 1:
+    return f'`{group[0]}`'
+  return '(' + ', '.join(f'`{k}`' for k in group) + ')'
+
+
+def _parse_one_of(nodes, name=None):
+  'Parses structural branches of a oneOf list, or required-only constraints.'
+  branches = []
+  for p in nodes:
+    if not isinstance(p, dict):
+      continue
+    if 'type' in p or '$ref' in p:
+      branches.append(parse_node(p))
+    elif 'oneOf' in p:
+      el = _parse_one_of(p['oneOf'], p.get('title'))
+      if isinstance(el, OneOf):
+        branches.append(el)
+    elif ('properties' in p or 'patternProperties' in p or
+          isinstance(p.get('additionalProperties'), dict)):
+      el = parse_node(p)
+      if (el.properties or el.pattern or el.additional or
+          isinstance(el.one_of, OneOf)):
+        branches.append(el)
+  if branches:
+    return OneOf(name, branches)
+  req_groups = [
+      p['required'] for p in nodes if isinstance(p, dict) and p.get('required')
+  ]
+  return OneOfRequired(req_groups) if req_groups else None
 
 
 def parse_node(node, name=None):
@@ -48,6 +89,10 @@ def parse_node(node, name=None):
   logging.debug(f'parse {name} type {node.get("type")}')
   name = name or node.get('title')
   el_type = node.get('type')
+  if (el_type is None and '$ref' not in node and
+      ('properties' in node or 'patternProperties' in node or
+       isinstance(node.get('additionalProperties'), dict))):
+    el_type = 'object'
   default = node.get('default')
   enum = node.get('enum')
   pattern = node.get('pattern')
@@ -69,12 +114,15 @@ def parse_node(node, name=None):
           logging.debug('    additional as typed dict')
           additional = parse_node(additional)
         elif 'oneOf' in additional:
-          additional = OneOf(None, [parse_node(p) for p in additional['oneOf']])
-      el = Object(name, node.get('required', []), additional, [], [], [])
+          additional = _parse_one_of(additional['oneOf'])
+      one_of = _parse_one_of(node['oneOf']) if 'oneOf' in node else None
+      el = Object(name, node.get('required', []), additional, [], [], [],
+                  one_of)
       properties = node.get('properties')
       if properties:
-        for k in properties:
-          el.properties.append(parse_node(properties[k], k))
+        for k, v in properties.items():
+          if not _is_forbidden(v):
+            el.properties.append(parse_node(v, k))
       pattern = node.get('patternProperties')
       if pattern:
         for k, v in pattern.items():
@@ -97,7 +145,9 @@ def parse_node(node, name=None):
       if ref:
         el = Reference(name, ref.split('/')[-1])
       elif 'oneOf' in node:
-        el = OneOf(name, [parse_node(p) for p in node['oneOf']])
+        el = _parse_one_of(node['oneOf'], name)
+        if not isinstance(el, OneOf):
+          raise ValueError(f'{name} {el_type}')
       else:
         raise ValueError(f'{name} {el_type}')
   # logging.debug(f'return {el}')
@@ -120,18 +170,36 @@ def render_node(el, level=0, required=False, f_name=lambda f: f'**{f}**',
       buffer.append(f'{indent}- {r}{f_name(el.name)}: *{t}*')
   match t:
     case 'object':
-      if el.additional == False:
+      if isinstance(el.additional, bool):
+        val = 'true' if el.additional else 'false'
         if level == 0:
-          buffer.append(f'*additional properties: false*\n')
+          buffer.append(f'*additional properties: {val}*\n')
         else:
-          buffer.append(f'{indent}  <br>*additional properties: false*')
+          buffer.append(f'{indent}  <br>*additional properties: {val}*')
       elif el.additional:
-        buffer.append(
-            f'{indent}  <br>*additional properties: {el.additional.__class__.__name__.lower()}*'
-        )
+        if level == 0:
+          buffer.append(
+              f'*additional properties: {el.additional.__class__.__name__.lower()}*\n'
+          )
+        else:
+          buffer.append(
+              f'{indent}  <br>*additional properties: {el.additional.__class__.__name__.lower()}*'
+          )
         if isinstance(el.additional, OneOf):
           for p in el.additional.properties:
             buffer.append(render_node(p, level + 1, skip_name=True))
+        elif isinstance(el.additional, Object) and (
+            el.additional.properties or el.additional.pattern or
+            el.additional.additional is not None or el.additional.one_of):
+          buffer.append(render_node(el.additional, level + 1, skip_name=True))
+        elif isinstance(el.additional, Array) and el.additional.items:
+          buffer.append(render_node(el.additional.items, level + 1, f_name=str))
+      if isinstance(el.one_of, OneOfRequired):
+        req = ' | '.join(_fmt_req_group(g) for g in el.one_of.groups)
+        if level == 0:
+          buffer.append(f'*one of required: {req}*\n')
+        else:
+          buffer.append(f'{indent}  <br>*one of required: {req}*')
       if el.properties:
         for p in el.properties:
           buffer.append(render_node(p, level + 1, p.name in el.required))
@@ -139,6 +207,8 @@ def render_node(el, level=0, required=False, f_name=lambda f: f'**{f}**',
         for p in el.pattern:
           buffer.append(render_node(p, level + 1,
                                     f_name=lambda n: f'**`{n}`**'))
+      if isinstance(el.one_of, OneOf):
+        buffer.append(render_node(el.one_of, level + 1, skip_name=True))
       if level == 0 and el.defs:
         for p in el.defs:
           defs_buffer.append(

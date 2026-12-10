@@ -154,6 +154,22 @@
     - items: *string*
 - **tags**: *object*
   <br>*additional properties: object*
+  - *object*
+    <br>*additional properties: false*
+    - **description**: *string*
+    - **iam**: *reference([iam](#refs-iam))*
+    - **iam_bindings**: *reference([iam_bindings](#refs-iam_bindings))*
+    - **iam_bindings_additive**: *reference([iam_bindings_additive](#refs-iam_bindings_additive))*
+    - **id**: *string*
+    - **values**: *object*
+      <br>*additional properties: object*
+      - *object*
+        <br>*additional properties: false*
+        - **description**: *string*
+        - **iam**: *reference([iam](#refs-iam))*
+        - **iam_bindings**: *reference([iam_bindings](#refs-iam_bindings))*
+        - **iam_bindings_additive**: *reference([iam_bindings_additive](#refs-iam_bindings_additive))*
+        - **id**: *string*
 - **workforce_identity_pools**: *object*
   <br>*additional properties: false*
   - **`^[a-z][a-z0-9-]+[a-z0-9]$`**: *object*
@@ -182,6 +198,34 @@
         - **disabled**: *boolean*
         - **detailed_audit_logging**: *boolean*
         - **identity_provider**: *object*
+          - *oneof*
+            - *object*
+              <br>*additional properties: false*
+              - ⁺**oidc**: *object*
+                <br>*additional properties: false*
+                - ⁺**issuer_uri**: *string*
+                - ⁺**client_id**: *string*
+                - **client_secret**: *object*
+                  <br>*additional properties: false*
+                  - **value**: *string*
+                  - **path**: *string*
+                  - **wo_version**: *number*
+                - **jwks_json**: *string*
+                - **web_sso_config**: *object*
+                  <br>*additional properties: false*
+                  - **response_type**: *string*
+                    <br>*default: CODE*, *enum: ['CODE', 'ID_TOKEN']*
+                  - **assertion_claims_behavior**: *string*
+                    <br>*default: ONLY_ID_TOKEN_CLAIMS*, *enum: ['MERGE_USER_INFO_OVER_ID_TOKEN_CLAIMS', 'ONLY_ID_TOKEN_CLAIMS']*
+                  - **additional_scopes**: *array*
+                    - items: *string*
+            - *object*
+              <br>*additional properties: false*
+              - ⁺**saml**: *object*
+                <br>*additional properties: false*
+                <br>*one of required: `idp_metadata_xml` | `idp_metadata_xml_path`*
+                - **idp_metadata_xml**: *string*
+                - **idp_metadata_xml_path**: *string*
         - **oauth2_client_config**: *object*
           <br>*additional properties: false*
           - **extended_attributes**: *reference([wfif_oauth2_client_attrs](#refs-wfif_oauth2_client_attrs))*
