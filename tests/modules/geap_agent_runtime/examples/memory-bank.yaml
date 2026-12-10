@@ -17,10 +17,6 @@ values:
     condition: []
     project: project-id
     role: roles/aiplatform.user
-  module.agent_runtime.google_project_iam_member.iam_member_identity["roles/storage.objectViewer"]:
-    condition: []
-    project: project-id
-    role: roles/storage.objectViewer
   module.agent_runtime.google_vertex_ai_reasoning_engine.managed[0]:
     context_spec:
     - example_store_config: []
@@ -28,7 +24,8 @@ values:
       - customization_configs: []
         disable_memory_revisions: false
         generation_config:
-        - model: projects/my-project/locations/us-central1/publishers/google/models/gemini-2.0-flash-001
+        - generation_trigger_config: []
+          model: projects/my-project/locations/us-central1/publishers/google/models/gemini-2.0-flash-001
         similarity_search_config:
         - embedding_model: projects/my-project/locations/us-central1/publishers/google/models/text-embedding-005
         structured_memory_configs: []
@@ -71,9 +68,9 @@ values:
     timeouts: null
 
 counts:
-  google_project_iam_member: 2
+  google_project_iam_member: 1
   google_vertex_ai_reasoning_engine: 1
   modules: 1
-  resources: 3
+  resources: 2
 
 outputs: {}

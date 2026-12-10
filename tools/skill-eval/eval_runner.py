@@ -53,6 +53,19 @@ SNAPSHOT_SKILL_EXCLUDE_PATHS = (
 )
 
 
+def _validate_out_dir(out_dir: Path, *repo_dirs: Path) -> Path:
+  """Resolve out_dir and reject paths inside any checked-out Fabric repo."""
+  resolved = out_dir.expanduser().resolve()
+  for repo_dir in repo_dirs:
+    repo_resolved = repo_dir.expanduser().resolve()
+    if resolved.is_relative_to(repo_resolved):
+      raise ValueError(
+          f'--out-dir must lie outside the repository ({repo_resolved}): '
+          f'{resolved}. Use a path outside the checkout, e.g. '
+          '~/.cache/fabric-skill-eval/runs/<arm>.')
+  return resolved
+
+
 def _snapshot_exclude_paths(skill_context: str,
                             skill_src: Path | None) -> list[str] | None:
   """Return repo-relative skill/agent paths to strip from snapshots.
@@ -302,7 +315,11 @@ def main():
     print(f'Fabric git repo not found at {fabric_repo}', file=sys.stderr)
     sys.exit(2)
 
-  out_dir = Path(args.out_dir).resolve()
+  try:
+    out_dir = _validate_out_dir(Path(args.out_dir), REPO_ROOT, fabric_repo)
+  except ValueError as exc:
+    print(str(exc), file=sys.stderr)
+    sys.exit(2)
   runs_dir = out_dir / 'runs'
   ws_root = out_dir / 'workspaces'
   snap_dir = out_dir / '.snapshots'

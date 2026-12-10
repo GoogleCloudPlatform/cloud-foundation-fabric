@@ -76,8 +76,8 @@ def derive(record: dict, count_tokens=None) -> dict:
 def main():
   parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
   parser.add_argument(
-      '--arm-dir', required=True,
-      help='An arm directory, e.g. tools/skill-eval/runs/candidate-arm.')
+      '--arm-dir', required=True, help=
+      'An arm directory, e.g. ~/.cache/fabric-skill-eval/runs/candidate-arm.')
   parser.add_argument(
       '--tokenizer', default=None,
       help="The model's tokenizer.json; omit for characters only.")

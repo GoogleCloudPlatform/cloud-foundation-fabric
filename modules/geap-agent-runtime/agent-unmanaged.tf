@@ -24,14 +24,10 @@ resource "google_vertex_ai_reasoning_engine" "unmanaged" {
   deletion_policy = var.enable_deletion_protection ? null : "FORCE"
 
   dynamic "encryption_spec" {
-    for_each = var.encryption_key == null ? {} : { 1 = 1 }
+    for_each = local.encryption_key == null ? {} : { 1 = 1 }
 
     content {
-      kms_key_name = lookup(
-        local.ctx.kms_keys,
-        var.encryption_key,
-        var.encryption_key
-      )
+      kms_key_name = local.encryption_key
     }
   }
 
@@ -299,7 +295,10 @@ resource "google_vertex_ai_reasoning_engine" "unmanaged" {
 
   lifecycle {
     ignore_changes = [
+      description,
+      spec[0].class_methods,
       spec[0].container_spec,
+      spec[0].deployment_spec[0].env,
       spec[0].package_spec,
       spec[0].source_code_spec[0].inline_source[0].source_archive,
       spec[0].source_code_spec[0].developer_connect_source

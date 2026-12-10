@@ -24,14 +24,10 @@ resource "google_vertex_ai_reasoning_engine" "managed" {
   deletion_policy = var.enable_deletion_protection ? null : "FORCE"
 
   dynamic "encryption_spec" {
-    for_each = var.encryption_key == null ? {} : { 1 = 1 }
+    for_each = local.encryption_key == null ? {} : { 1 = 1 }
 
     content {
-      kms_key_name = lookup(
-        local.ctx.kms_keys,
-        var.encryption_key,
-        var.encryption_key
-      )
+      kms_key_name = local.encryption_key
     }
   }
 

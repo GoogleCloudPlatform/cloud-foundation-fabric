@@ -442,8 +442,11 @@ output_files:
       # at least one of the ro or rw matches needs to be defined
       ro: automation/ro
       rw: automation/rw
-    # which bucket is used for the provider backend
+    # which bucket is used for the provider backend, or $storage_buckets:_self_/<bucket-key>
+    # for per-project buckets
     storage_bucket: $storage_buckets:iac-0/iac-shared-state
+    # set the project key as backend prefix by default, disable for per-project buckets
+    # set_prefix: true
     # create managed folders in the bucket by default and set IAM on them
     # storage_folders_create: true
 ```
@@ -480,10 +483,17 @@ Using the second example, these file names will be in the local filesystem (the 
 - `~/fast-config/projects/providers/dev-foo-0-rw-providers.tf`
 - `~/fast-config/projects/tfvars/dev-foo-0.auto.tfvars.json`
 
+To resolve a dedicated state bucket created inside each project instead of a single shared state bucket, set `providers_pattern.storage_bucket` to `$storage_buckets:_self_/<bucket-key>` (for example `$storage_buckets:_self_/tfstate` or `$storage_buckets:_self_/automation/tf-state`):
+
+- each project resolves `$storage_buckets:<project-key>/<bucket-key>` against the merged stage and factory storage buckets map
+- projects that do not define `<bucket-key>` are skipped without emitting provider or tfvars files
+- managed folder creation is skipped automatically when `_self_` is used
+- set `set_prefix: false` alongside `_self_` when each per-project bucket stores state at the bucket root
+
 Pattern-based files make specific assumptions:
 
 - service accounts can only refer to project-factory generated service accounts in each project definition
-- the backend prefix is always set, as the same bucket is used for all provider files
+- the backend prefix is set by default (`set_prefix: true`), and can be disabled with `set_prefix: false` when using per-project state buckets
 
 ### Scaling with workspaces
 

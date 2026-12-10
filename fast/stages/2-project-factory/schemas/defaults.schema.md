@@ -250,6 +250,7 @@
       <br>*additional properties: false*
       - **ro**: *string*
       - **rw**: *string*
+    - **set_prefix**: *boolean*
     - ⁺**storage_bucket**: *string*
     - **storage_folders_create**: *boolean*
   - **providers**: *object*
