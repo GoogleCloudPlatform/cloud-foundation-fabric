@@ -34,6 +34,8 @@ Array = collections.namedtuple('Array', 'name items default', defaults=[None])
 Boolean = collections.namedtuple('Boolean', 'name default')
 Integer = collections.namedtuple('Integer', 'name default enum')
 AnyOf = collections.namedtuple('AnyOf', 'name default pattern types')
+AllOf = collections.namedtuple('AllOf', 'name properties required',
+                               defaults=[None])
 Null = collections.namedtuple('Null', 'name')
 OneOf = collections.namedtuple('OneOf', 'name properties')
 OneOfRequired = collections.namedtuple('OneOfRequired', 'groups')
@@ -84,6 +86,34 @@ def _parse_one_of(nodes, name=None):
   return OneOfRequired(req_groups) if req_groups else None
 
 
+def _parse_all_of(nodes, name=None):
+  'Parses structural branches and required constraints of an allOf list.'
+  branches = []
+  required = []
+  for p in nodes:
+    if not isinstance(p, dict):
+      continue
+    if 'required' in p:
+      for r in p['required']:
+        if r not in required:
+          required.append(r)
+    if 'type' in p or '$ref' in p:
+      branches.append(parse_node(p))
+    elif 'oneOf' in p:
+      el = _parse_one_of(p['oneOf'], p.get('title'))
+      if isinstance(el, OneOf):
+        branches.append(el)
+    elif ('properties' in p or 'patternProperties' in p or
+          isinstance(p.get('additionalProperties'), dict)):
+      el = parse_node(p)
+      if (el.properties or el.pattern or el.additional or
+          isinstance(el.one_of, OneOf)):
+        branches.append(el)
+  if not branches and not required:
+    return None
+  return AllOf(name, branches, required)
+
+
 def parse_node(node, name=None):
   'Parses a node recursively.'
   logging.debug(f'parse {name} type {node.get("type")}')
@@ -110,11 +140,13 @@ def parse_node(node, name=None):
       logging.debug('  start object parsing')
       additional = node.get('additionalProperties')
       if isinstance(additional, dict):
-        if 'type' in additional:
+        if 'type' in additional or '$ref' in additional:
           logging.debug('    additional as typed dict')
           additional = parse_node(additional)
         elif 'oneOf' in additional:
           additional = _parse_one_of(additional['oneOf'])
+        elif 'allOf' in additional:
+          additional = _parse_all_of(additional['allOf'])
       one_of = _parse_one_of(node['oneOf']) if 'oneOf' in node else None
       el = Object(name, node.get('required', []), additional, [], [], [],
                   one_of)
@@ -148,6 +180,10 @@ def parse_node(node, name=None):
         el = _parse_one_of(node['oneOf'], name)
         if not isinstance(el, OneOf):
           raise ValueError(f'{name} {el_type}')
+      elif 'allOf' in node:
+        el = _parse_all_of(node['allOf'], name)
+        if not el:
+          raise ValueError(f'{name} {el_type}')
       else:
         raise ValueError(f'{name} {el_type}')
   # logging.debug(f'return {el}')
@@ -177,23 +213,32 @@ def render_node(el, level=0, required=False, f_name=lambda f: f'**{f}**',
         else:
           buffer.append(f'{indent}  <br>*additional properties: {val}*')
       elif el.additional:
+        add = el.additional
+        req_suffix = ''
+        if isinstance(add, AllOf):
+          if add.required:
+            req = ', '.join(f'`{k}`' for k in add.required)
+            req_suffix = f', *required: {req}*'
+          if len(add.properties) == 1:
+            add = add.properties[0]
+        if isinstance(add, Reference):
+          label = f'reference([{add.to}](#refs-{add.to}))'
+        else:
+          label = add.__class__.__name__.lower()
         if level == 0:
-          buffer.append(
-              f'*additional properties: {el.additional.__class__.__name__.lower()}*\n'
-          )
+          buffer.append(f'*additional properties: {label}*{req_suffix}\n')
         else:
           buffer.append(
-              f'{indent}  <br>*additional properties: {el.additional.__class__.__name__.lower()}*'
-          )
-        if isinstance(el.additional, OneOf):
-          for p in el.additional.properties:
+              f'{indent}  <br>*additional properties: {label}*{req_suffix}')
+        if isinstance(add, (OneOf, AllOf)):
+          for p in add.properties:
             buffer.append(render_node(p, level + 1, skip_name=True))
-        elif isinstance(el.additional, Object) and (
-            el.additional.properties or el.additional.pattern or
-            el.additional.additional is not None or el.additional.one_of):
-          buffer.append(render_node(el.additional, level + 1, skip_name=True))
-        elif isinstance(el.additional, Array) and el.additional.items:
-          buffer.append(render_node(el.additional.items, level + 1, f_name=str))
+        elif isinstance(add,
+                        Object) and (add.properties or add.pattern or
+                                     add.additional is not None or add.one_of):
+          buffer.append(render_node(add, level + 1, skip_name=True))
+        elif isinstance(add, Array) and add.items:
+          buffer.append(render_node(add.items, level + 1, f_name=str))
       if isinstance(el.one_of, OneOfRequired):
         req = ' | '.join(_fmt_req_group(g) for g in el.one_of.groups)
         if level == 0:
@@ -224,11 +269,20 @@ def render_node(el, level=0, required=False, f_name=lambda f: f'**{f}**',
         buffer[-1] = (
             f'{indent}- {f_name(el.name)}: *reference([{el.to}](#refs-{el.to}))*'
         )
+    case 'allof':
+      if el.required:
+        req = ', '.join(f'`{k}`' for k in el.required)
+        buffer.append(f'{indent}  <br>*required: {req}*')
+      for p in el.properties:
+        buffer.append(render_node(p, level + 1, skip_name=True))
     case 'oneof':
       for p in el.properties:
         buffer.append(render_node(p, level + 1, skip_name=True))
     case 'anyof':
-      buffer[-1] = f'{indent}- {r}{f_name(el.name)}: *({"|".join(el.types)})*'
+      if skip_name:
+        buffer[-1] = f'{indent}- {r}*({"|".join(el.types)})*'
+      else:
+        buffer[-1] = f'{indent}- {r}{f_name(el.name)}: *({"|".join(el.types)})*'
       if el.pattern:
         buffer.append(f'{indent}  <br>*pattern: `{el.pattern}`*')
     case 'integer' | 'number' | 'string':

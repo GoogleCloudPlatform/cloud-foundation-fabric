@@ -7,7 +7,7 @@
 *additional properties: false*
 
 - **global_apis**: *object*
-  <br>*additional properties: dict*
+  <br>*additional properties: reference([global_api](#refs-global_api))*, *required: `name`*
   - **`^[a-z][a-z0-9]{0,19}$`**: *reference([global_api](#refs-global_api))*
 - **published_services**: *object*
   <br>*additional properties: object*
