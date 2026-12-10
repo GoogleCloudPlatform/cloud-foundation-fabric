@@ -711,10 +711,23 @@
                                 "idp_metadata_xml": {
                                   "type": "string",
                                   "description": "SAML IdP metadata XML."
+                                },
+                                "idp_metadata_xml_path": {
+                                  "type": "string",
+                                  "description": "Path to a file containing the SAML IdP metadata XML, relative to the stage directory."
                                 }
                               },
-                              "required": [
-                                "idp_metadata_xml"
+                              "oneOf": [
+                                {
+                                  "required": [
+                                    "idp_metadata_xml"
+                                  ]
+                                },
+                                {
+                                  "required": [
+                                    "idp_metadata_xml_path"
+                                  ]
+                                }
                               ],
                               "additionalProperties": false
                             }
@@ -773,7 +786,8 @@
                     "scim_usage": {
                       "type": "string",
                       "enum": [
-                        "ENABLED_FOR_GROUPS"
+                        "ENABLED_FOR_GROUPS",
+                        "ENABLED_FOR_USERS_GROUPS"
                       ]
                     }
                   }

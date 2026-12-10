@@ -197,7 +197,7 @@
           - **description**: *string*
           - **hard_delete**: *boolean*
         - **scim_usage**: *string*
-          <br>*enum: ['ENABLED_FOR_GROUPS']*
+          <br>*enum: ['ENABLED_FOR_GROUPS', 'ENABLED_FOR_USERS_GROUPS']*
 
 ## Definitions
 
