@@ -113,9 +113,12 @@ resource "google_discovery_engine_cmek_config" "default" {
 }
 
 resource "google_discovery_engine_user_store" "default" {
-  count                              = var.user_store_config == null ? 0 : 1
-  project                            = local.project_id
-  location                           = local.location
+  count   = var.user_store_config == null ? 0 : 1
+  project = local.project_id
+  location = coalesce(
+    one(google_discovery_engine_cmek_config.default[*].location),
+    local.location
+  )
   user_store_id                      = "default_user_store"
   default_license_config             = local.default_license_config
   enable_expired_license_auto_update = var.user_store_config.enable_expired_license_auto_update

@@ -18,11 +18,6 @@ values:
     member: serviceAccount:my-agent@project-id.iam.gserviceaccount.com
     project: project-id
     role: roles/aiplatform.user
-  module.agent_runtime.google_project_iam_member.iam_member_sa["roles/storage.objectViewer"]:
-    condition: []
-    member: serviceAccount:my-agent@project-id.iam.gserviceaccount.com
-    project: project-id
-    role: roles/storage.objectViewer
   module.agent_runtime.google_service_account.service_account[0]:
     account_id: my-agent
     create_ignore_already_exists: null
@@ -70,10 +65,10 @@ values:
     timeouts: null
 
 counts:
-  google_project_iam_member: 2
+  google_project_iam_member: 1
   google_service_account: 1
   google_vertex_ai_reasoning_engine: 1
   modules: 1
-  resources: 4
+  resources: 3
 
 outputs: {}

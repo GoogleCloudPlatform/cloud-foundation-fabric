@@ -847,8 +847,13 @@
                 }
               }
             },
+            "set_prefix": {
+              "type": "boolean",
+              "default": true
+            },
             "storage_bucket": {
-              "type": "string"
+              "type": "string",
+              "description": "Storage bucket for the provider backend. Supports $storage_buckets:_self_/<bucket-key> to resolve a per-project state bucket."
             },
             "storage_folders_create": {
               "type": "boolean",
