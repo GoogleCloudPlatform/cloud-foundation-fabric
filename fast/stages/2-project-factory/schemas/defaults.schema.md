@@ -44,6 +44,11 @@
           - items: *string*
     - **service_accounts**: *object*
       <br>*additional properties: object*
+      - *object*
+        - **display_name**: *string*
+          <br>*default: Terraform-managed.*
+        - **iam_self_roles**: *array*
+          - items: *string*
     - **service_encryption_key_ids**: *object*
       <br>*additional properties: false*
       - **`^[a-z0-9_-]+$`**: *array*
@@ -58,12 +63,15 @@
         - items: *string*
       - **service_agent_iam**: *object*
         <br>*additional properties: array*
+        - items: *string*
       - **service_agent_subnet_iam**: *object*
         <br>*additional properties: array*
+        - items: *string*
       - **service_iam_grants**: *array*
         - items: *string*
       - **network_subnet_users**: *object*
         <br>*additional properties: array*
+        - items: *string*
     - **tag_bindings**: *object*
       <br>*additional properties: string*
     - **universe**: *object*
@@ -92,6 +100,11 @@
         - items: *string*
     - **service_accounts**: *object*
       <br>*additional properties: object*
+      - *object*
+        - **display_name**: *string*
+          <br>*default: Terraform-managed.*
+        - **iam_self_roles**: *array*
+          - items: *string*
     - **services**: *array*
       - items: *string*
   - **overrides**: *object*
@@ -115,6 +128,11 @@
     - **prefix**: *string*
     - **service_accounts**: *object*
       <br>*additional properties: object*
+      - *object*
+        - **display_name**: *string*
+          <br>*default: Terraform-managed.*
+        - **iam_self_roles**: *array*
+          - items: *string*
     - **service_encryption_key_ids**: *object*
       <br>*additional properties: false*
       - **`^[a-z0-9_-]+$`**: *array*
@@ -203,8 +221,11 @@
   <br>*additional properties: false*
   - **cidr_ranges_sets**: *object*
     <br>*additional properties: array*
+    - items: *string*
   - **condition_vars**: *object*
     <br>*additional properties: object*
+    - *object*
+      <br>*additional properties: string*
   - **custom_roles**: *object*
     <br>*additional properties: string*
   - **email_addresses**: *object*
@@ -233,6 +254,8 @@
     <br>*additional properties: false*
     - **projects**: *object*
       <br>*additional properties: object*
+      - *object*
+        <br>*additional properties: string*
     - **organization**: *string*
   - **vpc_host_projects**: *object*
     <br>*additional properties: string*

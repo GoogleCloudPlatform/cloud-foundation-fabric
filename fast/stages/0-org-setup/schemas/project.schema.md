@@ -455,6 +455,23 @@
       - items: *string*
 - **tags**: *object*
   <br>*additional properties: object*
+  - *object*
+    <br>*additional properties: false*
+    - **allowed_values_regex**: *string*
+    - **description**: *string*
+    - **iam**: *reference([iam](#refs-iam))*
+    - **iam_bindings**: *reference([iam_bindings](#refs-iam_bindings))*
+    - **iam_bindings_additive**: *reference([iam_bindings_additive](#refs-iam_bindings_additive))*
+    - **id**: *string*
+    - **values**: *object*
+      <br>*additional properties: object*
+      - *object*
+        <br>*additional properties: false*
+        - **description**: *string*
+        - **iam**: *reference([iam](#refs-iam))*
+        - **iam_bindings**: *reference([iam_bindings](#refs-iam_bindings))*
+        - **iam_bindings_additive**: *reference([iam_bindings_additive](#refs-iam_bindings_additive))*
+        - **id**: *string*
 - **tag_bindings**: *object*
   <br>*additional properties: false*
   - **`^[a-z0-9_-]+$`**: *string*
@@ -489,6 +506,27 @@
         - **attribute_mapping**: *object*
           <br>*additional properties: string*
         - **identity_provider**: *object*
+          - *oneof*
+            - *object*
+              <br>*additional properties: false*
+              - ⁺**aws**: *object*
+                <br>*additional properties: false*
+                - ⁺**account_id**: *string*
+            - *object*
+              <br>*additional properties: false*
+              - ⁺**oidc**: *object*
+                <br>*additional properties: false*
+                - **allowed_audiences**: *array*
+                  - items: *string*
+                - **issuer_uri**: *string*
+                - **jwks_json**: *string*
+                - **template**: *string*
+                  <br>*enum: ['github', 'gitlab', 'okta', 'terraform']*
+            - *object*
+              <br>*additional properties: false*
+              - ⁺**saml**: *object*
+                <br>*additional properties: false*
+                - ⁺**idp_metadata_xml**: *string*
 
 ## Definitions
 
@@ -526,6 +564,7 @@
       - items: *string*
     - **vpc_network_sources**: *object*
       <br>*additional properties: array*
+      - items: *string*
   - **labels**: *reference([labels](#refs-labels))*
   - **lifecycle_rules**: *object*
     <br>*additional properties: false*

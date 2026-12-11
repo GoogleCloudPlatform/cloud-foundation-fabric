@@ -125,7 +125,15 @@ resource "google_iam_workforce_pool_provider" "default" {
   dynamic "saml" {
     for_each = each.value.identity_provider.saml == null ? [] : [""]
     content {
-      idp_metadata_xml = each.value.identity_provider.saml.idp_metadata_xml
+      # strip leading UTF-8 BOM (e.g. Entra Federation Metadata XML)
+      idp_metadata_xml = trimprefix(
+        each.value.identity_provider.saml.idp_metadata_xml_path == null
+        ? each.value.identity_provider.saml.idp_metadata_xml
+        : file(pathexpand(
+          each.value.identity_provider.saml.idp_metadata_xml_path
+        )),
+        "\ufeff"
+      )
     }
   }
   dynamic "oidc" {

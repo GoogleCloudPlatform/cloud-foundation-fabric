@@ -18,6 +18,7 @@
     <br>*additional properties: string*
   - **identity_sets**: *object*
     <br>*additional properties: array*
+    - items: *string*
   - **organization_ids**: *object*
     <br>*additional properties: string*
   - **project_numbers**: *object*
@@ -26,8 +27,10 @@
     <br>*additional properties: string*
   - **resource_sets**: *object*
     <br>*additional properties: array*
+    - items: *string*
   - **service_sets**: *object*
     <br>*additional properties: array*
+    - items: *string*
 - **output_files**: *object*
   <br>*additional properties: false*
   - **local_path**: *string*

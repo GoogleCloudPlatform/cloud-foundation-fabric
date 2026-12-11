@@ -14,6 +14,7 @@
 - **iam_by_principals**: *reference([iam_by_principals](#refs-iam_by_principals))*
 - ⁺**ca_pool_config**: *object*
   <br>*additional properties: false*
+  <br>*one of required: `create_pool` | `use_pool`*
   - **create_pool**: *object*
     <br>*additional properties: false*
     - **name**: *string*
