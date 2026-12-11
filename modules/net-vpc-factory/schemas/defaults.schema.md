@@ -14,8 +14,11 @@
     <br>*additional properties: string*
   - **cidr_ranges_sets**: *object*
     <br>*additional properties: array*
+    - items: *string*
   - **condition_vars**: *object*
     <br>*additional properties: object*
+    - *object*
+      <br>*additional properties: string*
   - **custom_roles**: *object*
     <br>*additional properties: string*
   - **iam_principals**: *object*

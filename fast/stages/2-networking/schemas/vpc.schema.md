@@ -226,6 +226,7 @@
       <br>*additional properties: false*
       - **`^[a-z0-9-]+$`**: *object*
         <br>*additional properties: false*
+        <br>*one of required: `nva` | `address`*
         - ⁺**interface**: *string*
         - ⁺**asn**: *number*
         - **nva**: *string*

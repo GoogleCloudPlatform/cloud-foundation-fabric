@@ -6,6 +6,8 @@
 
 *additional properties: false*
 
+*one of required: `private` | `peering` | `forwarding` | `public`*
+
 - ⁺**project_id**: *string*
 - **description**: *string*
 - **force_destroy**: *boolean*
@@ -28,6 +30,9 @@
       <br>*pattern: ^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:||\$iam_principals:[a-z0-9_-]+)*
 - **recordsets**<a name="refs-recordsets"></a>: *object*
   <br>*additional properties: object*
+  - *object*
+    - ⁺**records**: *array*
+      - items: *string*
 - **private_zone**<a name="refs-private_zone"></a>: *object*
   <br>*additional properties: false*
   - **service_directory_namespace**: *string*

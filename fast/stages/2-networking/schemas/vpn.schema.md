@@ -20,6 +20,14 @@
 - **peer_gateways**<a name="refs-peer_gateways"></a>: *object*
   - **`^[a-z0-9-]+$`**: *reference([peer_gateway](#refs-peer_gateway))*
 - **peer_gateway**<a name="refs-peer_gateway"></a>: *object*
+  - *oneof*
+    - *object*
+      - ⁺**external**: *object*
+        - **redundancy_type**: *string*
+        - **interfaces**: *array*
+          - items: *string*
+    - *object*
+      - ⁺**gcp**: *string*
 - **route_policies**<a name="refs-route_policies"></a>: *object*
   <br>*additional properties: false*
   - **`^[a-z]([-a-z0-9]{0,52}[a-z0-9])?$`**: *object*

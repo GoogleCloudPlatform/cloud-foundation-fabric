@@ -47,6 +47,11 @@
   - **min_node_cpus**: *number*
   - **node_affinities**: *object*
     <br>*additional properties: object*
+    - *object*
+      <br>*additional properties: false*
+      - **in**: *boolean*
+      - ⁺**values**: *array*
+        - items: *string*
   - **on_host_maintenance**: *string*
     <br>*enum: ['MIGRATE', 'TERMINATE']*
   - **provisioning_model**: *string*

@@ -30,5 +30,14 @@
     - ⁺**pool**: *string*
     - ⁺**provider**: *string*
     - ⁺**iam_principalsets**: *object*
+      - *oneof*
+        - *object*
+          <br>*additional properties: false*
+          - ⁺**template**: *string*
+            <br>*enum: ['github', 'gitlab', 'okta', 'terraform']*
+        - *object*
+          <br>*additional properties: false*
+          - ⁺**apply**: *string*
+          - ⁺**plan**: *string*
 
 ## Definitions

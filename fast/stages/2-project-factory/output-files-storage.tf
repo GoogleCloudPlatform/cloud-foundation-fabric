@@ -15,7 +15,11 @@
  */
 
 locals {
-  of_pf_create = local.of_p.bucket != null && local.of_p.folders_create
+  of_pf_create = (
+    local.of_p.bucket != null &&
+    local.of_p.folders_create &&
+    !local.of_p.bucket_self
+  )
 }
 
 module "output-pattern-folders" {
