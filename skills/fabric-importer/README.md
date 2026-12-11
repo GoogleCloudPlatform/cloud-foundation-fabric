@@ -387,10 +387,10 @@ to the current working directory.
 
 | Script | Purpose | Flags |
 |---|---|---|
-| `inventory.py survey` | Enumerate everything in scope, to draft a manifest from | `--scope` (required), `--out`, `--verbose`, `--include-deleted`, `--include-logging-defaults`, `--include-pam-grants` |
+| `inventory.py survey` | Enumerate everything in scope, to draft a manifest from | `--scope` (required), `--out`, `--verbose`, `--include-deleted`, `--include-auto-generated`, `--include-logging-defaults`, `--include-pam-grants` |
 | `manifest_init.py` | Draft a manifest from a survey (Mode B) | `--survey` (required), `--scope` (required), `--out` |
 | `manifest_from_state.py` | Infer a manifest from existing `.tfstate` (Mode A) | `--state` (1+, required), `--out` (`-` for stdout), `--force` to overwrite an existing manifest |
-| `inventory.py collect` | Build the denominator from CAI | `--manifest` (required), `--out`, `--verbose`, `--include-deleted`, `--include-logging-defaults`, `--include-pam-grants`, `--verify-search-parity` |
+| `inventory.py collect` | Build the denominator from CAI | `--manifest` (required), `--out`, `--verbose`, `--include-deleted`, `--include-auto-generated`, `--include-logging-defaults`, `--include-pam-grants`, `--verify-search-parity` |
 | `coverage.py` | Gate 1 — completeness | `--inventory` (required), `--workspace` (required), `--coverage-map`, `--waivers`, `--require-signed-waivers`, `--allow-empty-inventory`, `--worklist-out` |
 | `verify_plan.py` | Gate 2 — plan convergence | positional plan JSON (default stdin), `--rules`, `--allow-empty-plan` |
 | `integrity.py` | Print the frozen-tools provenance digest | `--verbose` for per-file digests |
@@ -442,6 +442,7 @@ Run the import using a dedicated read-only identity. The following roles on the 
 | `roles/iam.securityReviewer` | IAM policy discovery at organization, folder, and project levels |
 | `roles/orgpolicy.policyViewer` | Organization policy evaluation |
 | `roles/accesscontextmanager.policyReader` | VPC Service Controls discovery (when VPC-SC is in scope) |
+| `roles/serviceusage.serviceUsageConsumer` | Quota-project billing for `gcloud asset` / `org-policies` API calls (granted on the configured quota project) |
 
 No write or admin permissions are required.
 
@@ -449,7 +450,7 @@ No write or admin permissions are required.
 
 ## User Ownership Boundary
 
-Three human-owned files govern the process. The agent may propose edits, but only you commit them:
+Three human-owned files govern the gates (plus one advisory reference file). The agent may propose edits, but only you commit them:
 
 | File | Purpose |
 |---|---|
@@ -508,9 +509,10 @@ documented twice because nothing could detect it. Two invariants are now
 enforced:
 
 - an address pattern is claimed by exactly one entry;
-- a CAI asset type serviced by more than one module (the live case:
-  `compute.googleapis.com/Router`, created by both `net-cloudnat` and
-  `net-vpn-ha`) must say how to tell the carriers apart.
+- a CAI asset type serviced by more than one module (for example,
+  `compute.googleapis.com/Router`, carried by `net-cloudnat` and
+  `net-vpn-ha`, and also created by `net-vlan-attachment` and
+  `ncc-spoke-ra`) must say how to tell the carriers apart.
 
 **Reasoning** — ForceNew traps, provider quirks, waiver postures,
 capability gaps — stays in `references/mapping-cookbook.md`, in prose,

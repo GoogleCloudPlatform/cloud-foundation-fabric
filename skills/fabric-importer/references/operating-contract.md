@@ -84,8 +84,11 @@ it was meant to support.
 ## 2. Absolute invariants
 
 1. **NEVER run `terraform apply`** — against any environment, for any
-   reason. The generated authoritative IAM bindings make an apply
-   equivalent to overwriting live org IAM with a stale snapshot.
+   reason. The workspace contains authoritative surfaces (org policies,
+   sinks — and authoritative IAM where opted into), so an apply is
+   equivalent to overwriting live config with a snapshot. The
+   additive-IAM default narrows that blast radius; it does not lift this
+   rule.
 2. **Read-only against GCP APIs.** Allowed: `list`, `describe`,
    `get-iam-policy`, `search`, asset inventory reads, plus
    `terraform init/validate/plan/show`. Never
@@ -133,7 +136,9 @@ bound per scope, not as a single sentence about "the manifest".
 
 ## 5. Toolchain
 
-Terraform >= 1.5; google + google-beta providers `>= 7.40, < 8`; Fabric
+Terraform >= 1.5 (native `import {}` blocks; Fabric `v60.0.0` modules
+require `>= 1.12.2`); google + google-beta providers `>= 8.12.0, < 9.0.0`
+for Fabric `v60.0.0`; Fabric
 module refs pinned to released tags (surface unreleased-feature
 trade-offs to the user instead of silently pinning SHAs). Provider or
 Fabric ref bumps invalidate `benign-drift.yaml` verification stamps and
