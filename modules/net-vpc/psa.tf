@@ -26,28 +26,22 @@ locals {
       }
     ]
   ])
-  _psa_peered_domains_raw = flatten([
+  # Service Networking allows peered DNS domain names of 63 characters at
+  # most, and rejects longer names with an error that has no message. The
+  # generated name is predictable, and can be overridden in
+  # `peered_domains_names` when it is too long.
+  _psa_peered_domains = flatten([
     for config in local.psa_configs : [
       for v in config.peered_domains : {
-        name             = "${config.key}${trimsuffix(replace(v, ".", "-"), "-")}"
+        key = lookup(
+          config.peered_domains_names, v,
+          "${config.key}${trimsuffix(replace(v, ".", "-"), "-")}"
+        )
         dns_suffix       = v
         service_producer = config.service_producer
       }
     ]
   ])
-  # Service Networking rejects peered DNS domain names longer than 63
-  # characters with an error that carries no message, so long names are
-  # trimmed and disambiguated with the hash of the untrimmed name. Names that
-  # already fit are used verbatim, which keeps existing resources unchanged.
-  _psa_peered_domains = [
-    for v in local._psa_peered_domains_raw : merge(v, {
-      key = (
-        length(v.name) <= 63
-        ? v.name
-        : "${trimsuffix(substr(v.name, 0, 53), "-")}-${substr(sha256(v.name), 0, 8)}"
-      )
-    })
-  ]
   psa_configs = {
     for v in var.psa_configs : v.service_producer => merge(v, {
       key = (
@@ -112,4 +106,14 @@ resource "google_service_networking_peered_dns_domain" "name" {
   dns_suffix = each.value.dns_suffix
   service    = each.value.service_producer
   depends_on = [google_service_networking_connection.psa_connection]
+  lifecycle {
+    precondition {
+      condition = length(each.key) <= 63
+      error_message = join(" ", [
+        "Name for ${each.value.dns_suffix} is ${length(each.key)}",
+        "characters, over the 63 character limit. Set a name of 63",
+        "characters or less in psa_configs.peered_domains_names."
+      ])
+    }
+  }
 }

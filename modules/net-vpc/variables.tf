@@ -300,14 +300,15 @@ variable "project_id" {
 variable "psa_configs" {
   description = "The Private Service Access configuration."
   type = list(object({
-    deletion_policy  = optional(string, null)
-    ranges           = map(string)
-    labels           = optional(map(string), {})
-    export_routes    = optional(bool, false)
-    import_routes    = optional(bool, false)
-    peered_domains   = optional(list(string), [])
-    range_prefix     = optional(string)
-    service_producer = optional(string, "servicenetworking.googleapis.com")
+    deletion_policy      = optional(string, null)
+    ranges               = map(string)
+    labels               = optional(map(string), {})
+    export_routes        = optional(bool, false)
+    import_routes        = optional(bool, false)
+    peered_domains       = optional(list(string), [])
+    peered_domains_names = optional(map(string), {})
+    range_prefix         = optional(string)
+    service_producer     = optional(string, "servicenetworking.googleapis.com")
   }))
   nullable = false
   default  = []
