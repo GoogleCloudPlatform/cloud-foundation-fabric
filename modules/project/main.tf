@@ -216,6 +216,13 @@ resource "google_monitoring_monitored_project" "primary" {
   name          = local.project.project_id
 }
 
+resource "google_compute_project_cloud_armor_tier" "default" {
+  count            = var.cloud_armor_tier == null ? 0 : 1
+  project          = local.project.project_id
+  cloud_armor_tier = var.cloud_armor_tier
+  depends_on       = [google_project_service.project_services]
+}
+
 resource "google_compute_project_default_network_tier" "default_network_tier" {
   count        = var.default_network_tier == null ? 0 : 1
   network_tier = var.default_network_tier
