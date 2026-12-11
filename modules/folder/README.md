@@ -119,6 +119,7 @@ module "folder" {
     display_name              = "workload-name"
     location                  = "europe-west1"
     organization              = var.organization_id
+    billing_account           = "billingAccounts/012345-567890-ABCDEF"
     enable_sovereign_controls = true
   }
   iam = {
