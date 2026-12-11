@@ -40,6 +40,15 @@ variable "deletion_policy" {
   }
 }
 
+variable "factories_config" {
+  description = "Paths to folders that enable factory functionality."
+  type = object({
+    services = optional(string)
+  })
+  nullable = false
+  default  = {}
+}
+
 variable "location" {
   description = "Default Agent Registry location for services: 'global', a multi-region ('us', 'eu') or a region."
   type        = string
@@ -53,7 +62,7 @@ variable "project_id" {
 }
 
 variable "services" {
-  description = "Agent Registry services, keyed by service ID. Spec content is a JSON string or the path to a file containing it: the spec type is 'NO_SPEC' when content is null, otherwise 'A2A_AGENT_CARD' for agents and 'TOOL_SPEC' for MCP servers. Agents with an agent card have no interface, so their 'url' and 'protocol' are ignored. The protocol defaults to 'JSONRPC' for MCP servers and to 'HTTP_JSON' otherwise."
+  description = "Agent Registry services, keyed by service ID. Merged with factory services, and take precedence on duplicate service IDs. Spec content is a JSON string or the path to a file containing it: the spec type is 'NO_SPEC' when content is null, otherwise 'A2A_AGENT_CARD' for agents and 'TOOL_SPEC' for MCP servers. Agents with an agent card have no interface, so their 'url' and 'protocol' are ignored. The protocol defaults to 'JSONRPC' for MCP servers and to 'HTTP_JSON' otherwise."
   type = map(object({
     content      = optional(string)
     description  = optional(string)

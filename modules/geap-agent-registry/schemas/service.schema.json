@@ -1,0 +1,101 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Agent Registry service",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "content": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "display_name": {
+      "type": "string",
+      "maxLength": 63
+    },
+    "location": {
+      "type": "string"
+    },
+    "protocol": {
+      "type": "string",
+      "enum": [
+        "GRPC",
+        "HTTP_JSON",
+        "JSONRPC"
+      ]
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "agent",
+        "endpoint",
+        "mcp_server"
+      ]
+    },
+    "url": {
+      "type": "string"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "endpoint"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "url"
+        ],
+        "not": {
+          "required": [
+            "content"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "const": "mcp_server"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "content",
+          "url"
+        ],
+        "properties": {
+          "protocol": {
+            "const": "JSONRPC"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "const": "agent"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "content"
+        ]
+      }
+    }
+  ]
+}
