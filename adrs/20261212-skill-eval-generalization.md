@@ -1,6 +1,6 @@
 # Generalizing skill evaluation across Fabric and FAST workflows
 
-**authors:** [Ludo](https://github.com/ludoo), Gemini (AI Assistant) \
+**authors:** [Ludo](https://github.com/ludoo), Gemini Neon (AI Assistant) \
 **date:** 12 December 2026
 
 ## Status
