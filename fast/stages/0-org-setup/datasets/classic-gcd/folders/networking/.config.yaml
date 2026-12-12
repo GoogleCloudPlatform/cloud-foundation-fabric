@@ -17,16 +17,26 @@
 name: Networking
 iam_by_principals:
   $iam_principals:service_accounts/iac-0/iac-networking-rw:
+    - roles/compute.networkAdmin
+    - roles/compute.securityAdmin
     - roles/compute.xpnAdmin
+    - roles/dns.admin
+    - roles/iam.networkAdmin
     - roles/logging.admin
-    - roles/owner
     - roles/resourcemanager.folderAdmin
     - roles/resourcemanager.projectCreator
+    - roles/resourcemanager.projectDeleter
+    - roles/resourcemanager.projectIamAdmin
     - roles/resourcemanager.tagUser
+    - roles/serviceusage.serviceUsageAdmin
   $iam_principals:service_accounts/iac-0/iac-networking-ro:
+    - roles/compute.viewer
+    - roles/dns.reader
+    - roles/logging.viewer
     - roles/resourcemanager.folderViewer
     - roles/resourcemanager.tagViewer
-    - roles/viewer
+    - roles/serviceusage.serviceUsageViewer
+    - $custom_roles:project_iam_viewer
   $iam_principals:service_accounts/iac-0/iac-pf-rw:
     - $custom_roles:service_project_network_admin
   $iam_principals:service_accounts/iac-0/iac-pf-ro:

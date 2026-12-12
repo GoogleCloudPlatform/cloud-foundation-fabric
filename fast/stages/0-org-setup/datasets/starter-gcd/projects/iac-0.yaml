@@ -20,11 +20,22 @@ iam_by_principals:
     - roles/iam.serviceAccountTokenCreator
     - roles/iam.workloadIdentityPoolAdmin
   $iam_principals:service_accounts/iac-0/iac-org-rw:
+    - roles/bigquery.admin
+    - roles/billing.costsManager
     - roles/cloudbuild.builds.editor
+    - roles/cloudkms.admin
+    - roles/compute.admin
+    - roles/container.admin
     - roles/iam.serviceAccountAdmin
     - roles/iam.workloadIdentityPoolAdmin
-    - roles/owner
+    - roles/logging.admin
+    - roles/monitoring.admin
+    - roles/pubsub.admin
+    - roles/resourcemanager.projectIamAdmin
+    - roles/serviceusage.serviceUsageAdmin
     - roles/storage.admin
+iam:
+  roles/owner: []
 services:
   - accesscontextmanager.googleapis.com
   - bigquery.googleapis.com

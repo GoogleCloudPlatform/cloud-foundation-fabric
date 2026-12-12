@@ -17,9 +17,20 @@
 name: prod-audit-logs-0
 iam_by_principals:
   $iam_principals:service_accounts/iac-0/iac-org-ro:
-    - roles/viewer
+    - roles/browser
+    - roles/logging.viewer
+    - roles/monitoring.viewer
+    - roles/pubsub.viewer
+    - roles/storage.objectViewer
   $iam_principals:service_accounts/iac-0/iac-org-rw:
-    - roles/owner
+    - roles/logging.admin
+    - roles/monitoring.admin
+    - roles/pubsub.admin
+    - roles/resourcemanager.projectIamAdmin
+    - roles/serviceusage.serviceUsageAdmin
+    - roles/storage.admin
+iam:
+  roles/owner: []
 services:
   - logging.googleapis.com
   - pubsub.googleapis.com

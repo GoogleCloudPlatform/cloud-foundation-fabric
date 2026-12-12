@@ -23,13 +23,6 @@ contacts:
 # conditional authoritative IAM bindings
 iam_bindings:
   # these don't conflict with IAM / IAM by principal
-  pf_org_policy_admin:
-    role: roles/orgpolicy.policyAdmin
-    members:
-      - $iam_principals:service_accounts/iac-0/iac-pf-rw
-    condition:
-      expression: resource.matchTag('${organization.id}/context', 'project-factory')
-      title: Project factory org policy admin
   pf_org_policy_viewer:
     role: roles/orgpolicy.policyViewer
     members:
@@ -47,7 +40,6 @@ iam_by_principals:
     - roles/compute.osLoginExternalUser
     - roles/compute.xpnAdmin
     - roles/orgpolicy.policyAdmin
-    - roles/owner
     - roles/resourcemanager.folderAdmin
     - roles/resourcemanager.organizationAdmin
     - roles/resourcemanager.projectCreator

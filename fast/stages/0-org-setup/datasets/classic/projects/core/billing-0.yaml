@@ -17,9 +17,18 @@
 name: prod-billing-exp-0
 iam_by_principals:
   $iam_principals:service_accounts/iac-0/iac-org-ro:
-    - roles/viewer
+    - roles/bigquery.dataViewer
+    - roles/bigquery.jobUser
+    - roles/browser
+    - roles/serviceusage.serviceUsageViewer
+    - roles/storage.objectViewer
   $iam_principals:service_accounts/iac-0/iac-org-rw:
-    - roles/owner
+    - roles/bigquery.admin
+    - roles/resourcemanager.projectIamAdmin
+    - roles/serviceusage.serviceUsageAdmin
+    - roles/storage.admin
+iam:
+  roles/owner: []
 services:
   - bigquery.googleapis.com
   - bigquerydatatransfer.googleapis.com

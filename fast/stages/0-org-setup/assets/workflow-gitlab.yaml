@@ -35,6 +35,7 @@ workflow:
         COMMAND: plan
         FAST_SERVICE_ACCOUNT: ${service_accounts.plan}
         TF_PROVIDERS_FILE: ${provider_files.plan}
+      when: manual
 
 stages:
   - gcp-setup
@@ -48,7 +49,6 @@ gcp-setup:
     name: google/cloud-sdk:slim
   artifacts:
     paths:
-      - cicd-sa-credentials.json
       - providers.tf
       %{~ for f in tfvars_files ~}
       - ${f}
@@ -105,6 +105,13 @@ tf-plan-apply:
       EOF
       chmod 600 ~/.ssh/known_hosts
     - echo "$GITLAB_TOKEN" > token.txt
+    - |
+      gcloud iam workload-identity-pools create-cred-config \
+        $FAST_WIF_PROVIDER \
+        --service-account=$FAST_SERVICE_ACCOUNT \
+        --service-account-token-lifetime-seconds=900 \
+        --output-file=$GOOGLE_CREDENTIALS \
+        --credential-source-file=token.txt
     - terraform init
     - terraform validate
     - "if [ $COMMAND == 'plan' ]; then terraform plan -input=false -no-color -lock=false; fi"

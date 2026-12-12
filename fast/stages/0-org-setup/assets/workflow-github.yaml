@@ -45,11 +45,14 @@ jobs:
       id-token: write
       issues: write
       pull-requests: write
+    environment: $${{ github.event.pull_request.merged == true && 'iac-apply' || 'iac-plan' }}
     runs-on: ubuntu-latest
     steps:
       - id: checkout
         name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       # set up SSH key authentication to the modules repository
 

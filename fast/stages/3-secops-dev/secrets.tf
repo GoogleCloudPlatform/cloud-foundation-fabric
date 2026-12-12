@@ -27,7 +27,8 @@ module "secops-tenant-secrets" {
         versions = {
           latest = {
             data = {
-              value = google_apikeys_key.feed_api_key.key_string
+              value      = google_apikeys_key.feed_api_key.key_string
+              wo_version = 1
             }
           }
         }
@@ -42,7 +43,8 @@ module "secops-tenant-secrets" {
         versions = {
           latest = {
             data = {
-              value = google_service_account_key.workspace_integration_key[0].private_key
+              value      = google_service_account_key.workspace_integration_key[0].private_key
+              wo_version = 1
             }
           }
         }

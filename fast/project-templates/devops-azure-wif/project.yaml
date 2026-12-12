@@ -18,9 +18,12 @@
 # parent: $folder_ids:shared
 iam_by_principals:
   $iam_principals:service_accounts/_self_/az-test-0-ro:
-    - roles/viewer
+    - roles/browser
+    - roles/logging.viewer
+    - roles/monitoring.viewer
   $iam_principals:service_accounts/_self_/az-test-0-rw:
-    - roles/editor
+    - roles/logging.configWriter
+    - roles/monitoring.editor
   # TODO: uncomment for self hosted agent on GCP
   # $iam_principals:service_accounts/_self_/vm-default:
   #   - roles/artifactregistry.reader
@@ -47,7 +50,8 @@ org_policies:
   iam.workloadIdentityPoolProviders:
     rules:
       - allow:
-          all: true
+          values:
+            - https://login.microsoftonline.com/a659ec42-b896-4739-824b-abcdefghi/v2.0
 service_accounts:
   az-test-0-ro:
     display_name: Azure Devops test pipeline (read-only).
