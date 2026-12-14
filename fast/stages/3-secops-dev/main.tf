@@ -30,11 +30,13 @@ module "project" {
   parent          = var.parent_folder
   prefix          = var.prefix
   project_reuse   = var.project_reuse
-  org_policies = var.workspace_integration_config != null ? {
+  default_service_account = "deprivilege"
+  service_agents_config   = { grant_service_agent_editor = false }
+  org_policies = {
     "iam.disableServiceAccountKeyCreation" = {
-      rules = [{ enforce = false }]
+      rules = [{ enforce = true }]
     }
-  } : {}
+  }
   services = concat(
     [
       "apikeys.googleapis.com",
