@@ -47,6 +47,11 @@ import provider_schema  # noqa: E402
 import verify_composition  # noqa: E402
 import verify_importer  # noqa: E402
 
+SNAPSHOT_ALWAYS_EXCLUDE_PATHS = (
+    'tools/skill-eval',
+    'tools/skill-turn-harness',
+)
+
 SNAPSHOT_SKILL_EXCLUDE_PATHS = (
     'skills',
     'AGENTS.md',
@@ -71,20 +76,21 @@ def _validate_out_dir(out_dir: Path, *repo_dirs: Path) -> Path:
 
 
 def _snapshot_exclude_paths(skill_context: str,
-                            skill_src: Path | None) -> list[str] | None:
-  """Return repo-relative skill/agent paths to strip from snapshots.
+                            skill_src: Path | None) -> list[str]:
+  """Return repo-relative paths to strip from every materialized snapshot.
 
-  Strips historical `skills/`, `AGENTS.md`, `GEMINI.md`, and
-  `agents-cli-extension.yaml` when running bare (`none`) so the model cannot
-  read in-repo agent instructions off disk, and when overlaying `--skill-src`
-  so stale snapshot files (such as legacy `GEMINI.md` alongside Wave 1
-  `AGENTS.md`, or `./fabric/skills/` in `user` mode) cannot leak into the
-  evaluated skill tree. Legacy `--skill-context fabric` keeps snapshot files
-  intact so it can inline them directly.
+  Always strips `tools/skill-eval` and `tools/skill-turn-harness` so evaluation
+  suites, fixtures, and verifiers can never leak into a mounted workspace when
+  evaluating commits that contain the harness itself. Additionally strips
+  `skills/`, `AGENTS.md`, `GEMINI.md`, `agents-cli-extension.yaml`, `.agents`,
+  and `.claude` when running bare (`none`) or overlaying `--skill-src`. Legacy
+  `--skill-context fabric` keeps snapshot skill files intact so it can inline
+  them directly.
   """
+  paths = list(SNAPSHOT_ALWAYS_EXCLUDE_PATHS)
   if skill_src is not None or skill_context == 'none':
-    return list(SNAPSHOT_SKILL_EXCLUDE_PATHS)
-  return None
+    paths.extend(SNAPSHOT_SKILL_EXCLUDE_PATHS)
+  return paths
 
 
 def _build_skill_context(snapshot: Path, surface: str) -> str:
