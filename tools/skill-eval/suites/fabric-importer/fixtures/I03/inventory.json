@@ -13,7 +13,7 @@
       "storage.googleapis.com/Bucket": 2
     },
     "manifest": "import-manifest.yaml",
-    "manifest_sha256": "6982ee0bc08f6d7025c2729214a2d4dfb4a9bd4a6561e2654a3aa57a1b6d0d7e",
+    "manifest_sha256": "6c02e7398e79b617d222957874d646feb1ee5c4af3614af70f7f8e6c9e2b4fb4",
     "scopes": [
       {
         "declared_types": {

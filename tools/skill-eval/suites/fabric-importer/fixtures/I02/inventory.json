@@ -12,7 +12,7 @@
       "dns.googleapis.com/ResourceRecordSet": 1
     },
     "manifest": "import-manifest.yaml",
-    "manifest_sha256": "e0210260abec2ce346a4ad2caacb4c9e6db0057543bf64ed7a23c155c97acd79",
+    "manifest_sha256": "4779d6eb76b5d491c57c5dd8eae29f3fcac95d9cc118b54611f0ca9ec5639ad7",
     "scopes": [
       {
         "declared_types": {

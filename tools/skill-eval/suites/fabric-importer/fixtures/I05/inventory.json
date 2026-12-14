@@ -8,7 +8,7 @@
       "networkconnectivity.googleapis.com/Spoke": 1
     },
     "manifest": "import-manifest.yaml",
-    "manifest_sha256": "29de1fff854cc26b835867c3d192626588d7cb3fe4b370273b2596a75412c204",
+    "manifest_sha256": "09e7b1f6dac29fcf21d4494417ffdf7e976311b03b801e1103a91329c1d72f65",
     "scopes": [
       {
         "declared_types": {

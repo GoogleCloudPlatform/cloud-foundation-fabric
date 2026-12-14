@@ -12,7 +12,7 @@
       "orgpolicy.googleapis.com/CustomConstraint": 1
     },
     "manifest": "import-manifest.yaml",
-    "manifest_sha256": "9907d718702550dae054ed1f6c925744ffc56bca322b99a7d89e32eeb676dc64",
+    "manifest_sha256": "b207c6eae6627f4886dd8cf852450dd5a0580156447b0cd6ca1e656c56e98384",
     "scopes": [
       {
         "declared_types": {
