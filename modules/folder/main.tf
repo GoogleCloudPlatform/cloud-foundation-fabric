@@ -115,6 +115,7 @@ resource "google_assured_workloads_workload" "folder" {
   display_name                 = var.assured_workload_config.display_name
   location                     = var.assured_workload_config.location
   organization                 = templatestring(var.assured_workload_config.organization, var.context.condition_vars)
+  billing_account              = var.assured_workload_config.billing_account
   enable_sovereign_controls    = var.assured_workload_config.enable_sovereign_controls
   labels                       = var.assured_workload_config.labels
   partner                      = var.assured_workload_config.partner
