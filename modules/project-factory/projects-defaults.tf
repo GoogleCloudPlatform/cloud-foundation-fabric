@@ -44,6 +44,12 @@ locals {
     # the same in _projects_input to prevent falling back to default value
     for k, v in merge(var.projects, local._projects_yaml) : k => merge(v, {
       asset_feeds = try(v.asset_feeds, {})
+      auto_create_network = coalesce( # type: bool
+        local.data_defaults.overrides.auto_create_network,
+        try(v.auto_create_network, null),
+        local.data_defaults.defaults.auto_create_network,
+        false
+      )
       billing_account = try(coalesce( # type: string
         local.data_defaults.overrides.billing_account,
         try(v.billing_account, null),
@@ -312,10 +318,11 @@ locals {
   data_defaults = {
     defaults = merge(
       {
-        billing_account = null
-        contacts        = {}
-        deletion_policy = null
-        labels          = {}
+        auto_create_network = null
+        billing_account     = null
+        contacts            = {}
+        deletion_policy     = null
+        labels              = {}
         locations = {
           bigquery = try(local._data_defaults.defaults.locations.bigquery, null)
           logging  = try(local._data_defaults.defaults.locations.logging, null)
@@ -376,9 +383,10 @@ locals {
     )
     # data_overrides default to null's, to mark that they should not override
     overrides = merge({
-      billing_account = null
-      contacts        = null
-      deletion_policy = null
+      auto_create_network = null
+      billing_account     = null
+      contacts            = null
+      deletion_policy     = null
       locations = {
         bigquery = try(local._data_defaults.overrides.locations.bigquery, null)
         logging  = try(local._data_defaults.overrides.locations.logging, null)

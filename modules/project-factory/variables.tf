@@ -48,7 +48,8 @@ variable "context" {
 variable "data_defaults" {
   description = "Optional default values used when corresponding project or folder data from files are missing."
   type = object({
-    billing_account = optional(string)
+    auto_create_network = optional(bool)
+    billing_account     = optional(string)
     bucket = optional(object({
       force_destroy = optional(bool)
     }), {})
@@ -151,7 +152,8 @@ variable "data_overrides" {
   description = "Optional values that override corresponding data from files. Takes precedence over file data and `data_defaults`."
   type = object({
     # data overrides default to null to mark that they should not override
-    billing_account = optional(string)
+    auto_create_network = optional(bool)
+    billing_account     = optional(string)
     bucket = optional(object({
       force_destroy = optional(bool)
     }), {})

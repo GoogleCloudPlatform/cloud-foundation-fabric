@@ -27,6 +27,9 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "auto_create_network": {
+              "type": "boolean"
+            },
             "billing_account": {
               "type": "string"
             },
@@ -286,6 +289,9 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "auto_create_network": {
+              "type": "boolean"
+            },
             "billing_account": {
               "type": "string"
             },

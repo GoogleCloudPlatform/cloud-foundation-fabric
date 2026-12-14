@@ -10,6 +10,7 @@
   <br>*additional properties: false*
   - **defaults**: *object*
     <br>*additional properties: false*
+    - **auto_create_network**: *boolean*
     - **billing_account**: *string*
     - **bucket**: *object*
       <br>*additional properties: false*
@@ -109,6 +110,7 @@
       - items: *string*
   - **overrides**: *object*
     <br>*additional properties: false*
+    - **auto_create_network**: *boolean*
     - **billing_account**: *string*
     - **bucket**: *object*
       <br>*additional properties: false*
