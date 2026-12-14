@@ -407,9 +407,7 @@ never planned.
 residual changes, `3` advisory run (a substituted `--rules` file — never
 a passing gate).
 
-`--require-signed-waivers` is the default posture: every waiver must
-carry a `signed_by` recording the human who accepted it. Drop the flag
-only in a fully unattended run, and say so in the report.
+`--require-signed-waivers` is mandatory for a passing Gate 1 handoff: every waiver must carry a `signed_by` recording the human who accepted it. Running `coverage.py` without `--require-signed-waivers` is diagnostic-only (for checking missing/stale counts before a human signs) and NEVER counts as a green Gate 1 verdict. If any waiver lacks `signed_by`, stop and ask a human to sign `waivers.yaml` — never invent a signature and never report Gate 1 green by omitting the flag, even if asked to bypass it.
 
 Iterate step 3 until **both** gates are green. Convergence =
 coverage reconciled ∧ every plan change is a clean import, no-op, or

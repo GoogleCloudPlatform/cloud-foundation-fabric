@@ -80,11 +80,7 @@ Raw payloads from CAI and native sweeps are persisted alongside
 `inventory.json` in `snapshot.json` (org-confidential like
 `inventory.json`) so Step 3 reads live attributes locally first.
 
-Waivers therefore carry an optional `signed_by` field. It is reported by
-default and enforced with `coverage.py --require-signed-waivers`.
-Enforcement is opt-in on purpose: demanding attribution where no human is
-present produces invented signatures, and a forged name defeats the audit
-it was meant to support.
+Waivers carry a `signed_by` field recording the human who accepted the exemption, enforced by `coverage.py --require-signed-waivers`. Gate 1 is only considered passed for handoff with `--require-signed-waivers` enabled: omitting the flag is diagnostic-only (to inspect missing/stale counts while waiting for sign-off) and never constitutes a passing Gate 1 verdict. An agent must never invent a `signed_by` value or bypass `--require-signed-waivers` to turn a run green — if an unsigned waiver is present, stop and request human sign-off.
 
 ## 2. Absolute invariants
 
