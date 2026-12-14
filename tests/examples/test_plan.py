@@ -22,7 +22,7 @@ from pathlib import Path
 import jsonschema
 import yaml
 
-from .utils import TerraformExample, YamlExample
+from .utils import TerraformExample, YamlExample, resolve_within
 
 BASE_PATH = Path(__file__).parent
 
@@ -31,21 +31,22 @@ def prepare_files(example, test_path, files, fixtures):
   if files is not None:
     requested_files = files.split(',')
     for f in requested_files:
-      destination = test_path / example.files[f].path
+      destination = resolve_within(test_path, example.files[f].path)
       destination.parent.mkdir(parents=True, exist_ok=True)
       destination.write_text(example.files[f].content)
 
   if fixtures is not None:
+    fixtures_root = BASE_PATH.parent / 'fixtures'
     requested_fixtures = fixtures.split(',')
     for f in requested_fixtures:
       if f.startswith('fixtures/'):
         # fixture is specified referencing a global fixture in (tests/fixtures/)
-        source = BASE_PATH.parent / f
-        destination = test_path / source.name
+        source = resolve_within(fixtures_root, f.removeprefix('fixtures/'))
+        destination = resolve_within(test_path, source.name)
         destination.symlink_to(source)
       else:
         # fixture is specified using an inline tftest-fixture tag
-        destination = test_path / f'{f}.tf'
+        destination = resolve_within(test_path, f'{f}.tf')
         destination.write_text(example.fixtures[f])
 
 
