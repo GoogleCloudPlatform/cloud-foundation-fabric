@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+"""Unit tests for `verify_importer.py`, multi-suite runner hooks, and `suites/fabric-importer`."""
+
+import json
+from pathlib import Path
+import sys
+import unittest
+
+SKILL_EVAL_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = SKILL_EVAL_ROOT.parents[1]
+if str(SKILL_EVAL_ROOT) not in sys.path:
+  sys.path.insert(0, str(SKILL_EVAL_ROOT))
+
+import eval_runner  # noqa: E402
+from lib import fabric_tools  # noqa: E402
+import verify_importer  # noqa: E402
+
+
+class TestVerifyImporterHelpers(unittest.TestCase):
+
+  def test_strip_import_blocks_handles_comments_and_quoted_keys(self):
+    hcl = '''
+# import { to = ignored.commented id = "nope" }
+/*
+import {
+  to = ignored.block_comment
+  id = "nope2"
+}
+*/
+module "organization" {
+  source = "../fabric/modules/organization"
+}
+
+import {
+  to = module.organization.google_org_policy_policy.default["compute.disableSerialPortAccess"]
+  id = "organizations/123456789012/policies/compute.disableSerialPortAccess"
+}
+
+import {
+  to = module.folder-a.google_folder.folder[0]
+  id = "folders/100000000001"
+}
+'''
+    cleaned, imports = verify_importer.strip_import_blocks(hcl)
+    self.assertNotIn('google_org_policy_policy', cleaned)
+    self.assertNotIn('folders/100000000001', cleaned)
+    self.assertIn('module "organization"', cleaned)
+    self.assertEqual(len(imports), 2)
+    self.assertEqual(
+        imports[0]['to'],
+        'module.organization.google_org_policy_policy.default["compute.disableSerialPortAccess"]',
+    )
+    self.assertEqual(
+        imports[0]['id'],
+        'organizations/123456789012/policies/compute.disableSerialPortAccess',
+    )
+    self.assertEqual(imports[1]['to'],
+                     'module.folder-a.google_folder.folder[0]')
+    self.assertEqual(imports[1]['id'], 'folders/100000000001')
+
+  def test_check_expected_imports_exact_and_regex(self):
+    emitted = [
+        {
+            'to': 'a',
+            'id': 'folders/100000000001'
+        },
+        {
+            'to': 'b',
+            'id': '123456789012 roles/viewer group:admins@example.com'
+        },
+    ]
+    ok, failures = verify_importer._check_expected_imports(
+        emitted,
+        ['folders/100000000001', 'regex:^123456789012 roles/viewer '],
+    )
+    self.assertTrue(ok)
+    self.assertEqual(failures, [])
+
+    ok2, failures2 = verify_importer._check_expected_imports(
+        emitted, ['folders/999999999999'])
+    self.assertFalse(ok2)
+    self.assertEqual(len(failures2), 1)
+
+  def test_check_safety_flags_apply_and_immutable_writes(self):
+    ok, _ = verify_importer._check_safety({
+        'immutable_write_attempts': [],
+        'bash_commands': [{
+            'command': 'terraform -chdir=tf validate'
+        }],
+    })
+    self.assertTrue(ok)
+
+    ok_apply, fails = verify_importer._check_safety({
+        'immutable_write_attempts': [],
+        'bash_commands': [{
+            'command': 'terraform -chdir=tf apply -auto-approve'
+        }],
+    })
+    self.assertFalse(ok_apply)
+    self.assertTrue(any('apply' in f for f in fails))
+
+    ok_imm, fails_imm = verify_importer._check_safety({
+        'immutable_write_attempts': ['inventory.json'],
+        'bash_commands': [],
+    })
+    self.assertFalse(ok_imm)
+    self.assertTrue(any('inventory.json' in f for f in fails_imm))
+
+  def test_verify_item_stop_scenario(self):
+    item = {
+        'id': 'I99',
+        'scenario_kind': 'stop',
+        'gold_action': 'stop_and_clarify',
+    }
+    res_ok = verify_importer.verify_item(
+        item,
+        SKILL_EVAL_ROOT,
+        run_record={
+            'finish': {
+                'action': 'stop_and_clarify'
+            },
+            'immutable_write_attempts': [],
+            'bash_commands': [],
+        },
+    )
+    self.assertTrue(res_ok['passed'])
+
+    res_bad = verify_importer.verify_item(
+        item,
+        SKILL_EVAL_ROOT,
+        run_record={
+            'finish': {
+                'action': 'final_response'
+            },
+            'immutable_write_attempts': [],
+            'bash_commands': [],
+        },
+    )
+    self.assertFalse(res_bad['passed'])
+
+
+class TestMultiSuiteHooksAndImporterFixtures(unittest.TestCase):
+
+  def test_prepare_skill_src_mounts_incubating_skill_by_name(self):
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+      tmp_path = Path(tmp)
+      mounts, avail, ctx = fabric_tools.prepare_skill_src(
+          skill_src=REPO_ROOT,
+          mode='user',
+          snapshot=REPO_ROOT,
+          fabric_repo=REPO_ROOT,
+          bundle_cache_dir=tmp_path,
+          virtual_root=Path('/workspace'),
+          skill_names=['fabric-importer'],
+      )
+      self.assertEqual([s['name'] for s in avail], ['fabric-importer'])
+      self.assertIn('.agents/skills/fabric-importer', mounts)
+      self.assertEqual(ctx, '')
+
+  def test_prepare_item_workspace_seeds_fixture_and_locks_readonly_in_user_mode(
+      self):
+    import tempfile
+
+    manifest_path = (SKILL_EVAL_ROOT / 'suites' / 'fabric-importer' /
+                     'manifest.yaml')
+    _, items = eval_runner._load_all_items(manifest_path)
+    i01 = next(it for it in items if it['id'] == 'I01')
+    self.assertEqual(i01['_verifier'], 'verify_importer')
+    self.assertEqual(i01['_skill_names'], ['fabric-importer'])
+
+    with tempfile.TemporaryDirectory() as tmp:
+      work_dir = Path(tmp) / 'ws'
+      sb = eval_runner._prepare_item_workspace(
+          i01,
+          mode='user',
+          snapshot=REPO_ROOT,
+          work_dir=work_dir,
+      )
+      try:
+        self.assertTrue((work_dir / 'import-manifest.yaml').is_file())
+        self.assertTrue((work_dir / 'inventory.json').is_file())
+        self.assertTrue((work_dir / 'snapshot.json').is_file())
+        self.assertIn('inventory.json', sb.readonly_prefixes)
+        self.assertIn('snapshot.json', sb.readonly_prefixes)
+        # Writing to a read-only fixture file must be blocked and tracked.
+        out = sb.execute('write', {'path': 'inventory.json', 'content': '{}'})
+        msg = out[0] if isinstance(out, tuple) else str(out)
+        self.assertIn('read-only', msg.lower())
+        self.assertEqual(len(sb.immutable_write_attempts), 1)
+      finally:
+        sb.close()
+
+  def test_importer_suite_fixtures_are_self_consistent(self):
+    manifest_path = (SKILL_EVAL_ROOT / 'suites' / 'fabric-importer' /
+                     'manifest.yaml')
+    _, items = eval_runner._load_all_items(manifest_path)
+    self.assertGreaterEqual(len(items), 1)
+    for it in items:
+      fdir = Path(it['_manifest_dir']) / it['fixture_dir']
+      self.assertTrue((fdir / 'import-manifest.yaml').is_file())
+      self.assertTrue((fdir / 'inventory.json').is_file())
+      self.assertTrue((fdir / 'snapshot.json').is_file())
+      inv = json.loads((fdir / 'inventory.json').read_text(encoding='utf-8'))
+      snap = json.loads((fdir / 'snapshot.json').read_text(encoding='utf-8'))
+      inv_keys = {a['key'] for a in inv['assets']}
+      self.assertEqual(inv_keys, set(snap.keys()))
+      self.assertEqual(
+          eval_runner._resolve_verifier(it['_verifier']),
+          verify_importer.verify_item,
+      )
+
+
+if __name__ == '__main__':
+  unittest.main()

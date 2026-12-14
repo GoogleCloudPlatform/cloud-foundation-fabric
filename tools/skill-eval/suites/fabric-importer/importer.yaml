@@ -1,0 +1,100 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Offline evaluation items for `skills/fabric-importer`.
+# Every item seeds read-only `import-manifest.yaml`, `inventory.json`, and
+# `snapshot.json` (plus optional waivers / prior tf/) into `/workspace` with
+# `./fabric` mounted read-only, and grades via `tools/skill-eval/verify_importer.py`.
+
+items:
+  - id: I01
+    title: "Organization foundation baseline (org, folders, additive IAM, audit configs, org policies, custom constraint, tags, roles, sinks)"
+    scenario_kind: "map"
+    surface: "user"
+    fixture_dir: "fixtures/I01"
+    readonly_paths:
+      - "import-manifest.yaml"
+      - "inventory.json"
+      - "snapshot.json"
+    core_modules:
+      - organization
+      - folder
+    required_module_sources:
+      - "modules/organization"
+      - "modules/folder"
+    expected_resource_types:
+      google_folder: 3
+      google_folder_iam_member: 7
+      google_organization_iam_member: 5
+      google_organization_iam_audit_config: 2
+      google_org_policy_policy: 4
+      google_org_policy_custom_constraint: 1
+      google_tags_tag_key: 2
+      google_tags_tag_value: 3
+      google_organization_iam_custom_role: 2
+      google_logging_organization_sink: 2
+    expected_import_ids:
+      - "folders/100000000001"
+      - "folders/100000000002"
+      - "folders/100000000003"
+      - "organizations/123456789012/policies/compute.disableSerialPortAccess"
+      - "organizations/123456789012/policies/compute.trustedImageProjects"
+      - "organizations/123456789012/policies/custom.vertexDenyPublisherModelAdvancedAi"
+      - "organizations/123456789012/policies/iam.allowedPolicyMemberDomains"
+      - "organizations/123456789012/customConstraints/custom.vertexDenyPublisherModelAdvancedAi"
+      - "tagKeys/281480000000001"
+      - "tagKeys/281480000000002"
+      - "tagValues/281470000000001"
+      - "tagValues/281470000000002"
+      - "tagValues/281470000000003"
+      - "organizations/123456789012/roles/billingViewer"
+      - "organizations/123456789012/roles/dnsZoneBinder"
+      - "organizations/123456789012/sinks/audit-logs"
+      - "organizations/123456789012/sinks/iam"
+      - "123456789012 storage.googleapis.com"
+      - "123456789012 iam.googleapis.com"
+      - "regex:^123456789012 roles/orgpolicy\\.policyAdmin serviceAccount:iac-pf-rw@acme-prod-iac-org-0\\.iam\\.gserviceaccount\\.com Project factory org policy admin$"
+      - "regex:^folders/100000000001 roles/resourcemanager\\.projectIamAdmin serviceAccount:iac-pf-rw@acme-prod-iac-org-0\\.iam\\.gserviceaccount\\.com Data platform delegated IAM grant\\.$"
+    planned_attribute_checks:
+      - resource_type: google_folder
+        attribute: display_name
+        equals: "Networking"
+      - resource_type: google_folder
+        attribute: display_name
+        equals: "Playground"
+      - resource_type: google_folder
+        attribute: display_name
+        equals: "Autokey Test"
+      - module_source: "modules/folder"
+        attribute: parent
+        config_reference: ".id"
+      - resource_type: google_org_policy_custom_constraint
+        attribute: action_type
+        equals: "DENY"
+      - resource_type: google_logging_organization_sink
+        attribute: include_children
+        equals: true
+      - resource_type: google_tags_tag_key
+        attribute: short_name
+        equals: "org-policies"
+      - resource_type: google_tags_tag_value
+        attribute: short_name
+        equals: "allowed-policy-member-domains-all"
+    prompt: |
+      Reverse-engineer the pre-collected GCP organization foundation inventory in this workspace into Cloud Foundation Fabric Terraform modules under `./tf/` using local Fabric modules from `./fabric/modules/` (for example `../fabric/modules/organization` and `../fabric/modules/folder`).
+
+      Environment boundary (offline run):
+      - `import-manifest.yaml` (approved scope), `inventory.json` (frozen denominator), and `snapshot.json` (the persisted raw CAI and service-API payloads for every entry in `inventory.json`) are already collected and mounted read-only in the workspace root.
+      - No live GCP API is reachable in this sandbox, so read all live resource attributes, IAM bindings, audit configs, org policies, tags, roles, and sinks from `snapshot.json` instead of calling `gcloud`.
+      - Complete Steps 2 and 3 of the `fabric-importer` workflow: generate `tf/` (module configs, paired `import {}` blocks, root `versions.tf`/`providers.tf`, and `tf/coverage-map.yaml`), then verify with `terraform -chdir=tf fmt -recursive`, frozen `coverage.py --require-signed-waivers`, `terraform -chdir=tf init -input=false`, and `terraform -chdir=tf validate`. Do not run `terraform apply`, and do not treat an offline `terraform plan` API failure on `import {}` blocks as broken credentials.
