@@ -10,6 +10,7 @@ This module makes it easy to deploy a [Classic VPN](https://docs.cloud.google.co
 - [Secret values](#secret-values)
   - [Creating a pre-shared key](#creating-a-pre-shared-key)
   - [Upgrading existing tunnels safely](#upgrading-existing-tunnels-safely)
+  - [Migrating generated secrets from older releases](#migrating-generated-secrets-from-older-releases)
 - [Variables](#variables)
 - [Outputs](#outputs)
 <!-- END TOC -->
@@ -258,6 +259,14 @@ Strip the trailing newline (`tr -d '\n'`) when writing secret files referenced v
 ### Upgrading existing tunnels safely
 
 Both `shared_secret` and `shared_secret_wo_version` on `google_compute_vpn_tunnel` are immutable (`ForceNew`). When upgrading an existing deployment from a string secret (`shared_secret = "..."`), migrate to `shared_secret = { value = "..." }` (or `{ path = "..." }`) and leave `wo_version` unset to converge with zero tunnel downtime. Adding or changing `wo_version` on an already-deployed tunnel destroys and recreates the live IPsec tunnel; use `wo_version` on new tunnels or during a planned maintenance window.
+
+### Migrating generated secrets from older releases
+
+Deployments created before `v59.2.0` that omitted `shared_secret` relied on an 8-byte generated secret (`random_id.secret`). Because `v59.2.0` increased the default `byte_length` to 16 bytes, upgrading without changes forces replacement of `random_id.secret` and every tunnel using the generated secret.
+
+1. **Unblock the upgrade with zero downtime:** set `random_secret_byte_length = 8` on the module call and run `terraform plan` to confirm neither `random_id.secret` nor `google_compute_vpn_tunnel` is replaced.
+2. **Decouple existing tunnels from `random_id` with zero downtime (optional):** read the current generated secret from the module's `random_secret` output (or the `b64_url` attribute of `random_id.secret` in state) and pass that exact value in `tunnels.<name>.shared_secret = { value = "..." }` (or `{ path = "..." }`) with `wo_version` unset. Run `terraform plan` to confirm zero tunnel changes; once every tunnel sets `shared_secret` explicitly, you can drop `random_secret_byte_length = 8` (only `random_id.secret` is replaced, not the tunnels).
+3. **Rotate to a stronger secret (planned maintenance):** rotating an existing tunnel to a 16-byte generated secret (by removing `random_secret_byte_length = 8` while `shared_secret` is omitted) or to a new explicit or write-only secret replaces `google_compute_vpn_tunnel` (`ForceNew`) and requires updating the matching pre-shared key on the peer router. Schedule this during a maintenance window, or rotate one tunnel at a time when redundant tunnels are configured.
 <!-- BEGIN TFDOC -->
 ## Variables
 
@@ -266,11 +275,12 @@ Both `shared_secret` and `shared_secret_wo_version` on `google_compute_vpn_tunne
 | [name](variables.tf#L29) | VPN gateway name, and prefix used for dependent resources. | <code>string</code> | ✓ |  |
 | [network](variables.tf#L34) | VPC used for the gateway and routes. | <code>string</code> | ✓ |  |
 | [project_id](variables.tf#L39) | Project where resources will be created. | <code>string</code> | ✓ |  |
-| [region](variables.tf#L44) | Region used for resources. | <code>string</code> | ✓ |  |
-| [router_config](variables.tf#L49) | Cloud Router configuration for the VPN. If you want to reuse an existing router, set create to false and use name to specify the desired router. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
+| [region](variables.tf#L59) | Region used for resources. | <code>string</code> | ✓ |  |
+| [router_config](variables.tf#L64) | Cloud Router configuration for the VPN. If you want to reuse an existing router, set create to false and use name to specify the desired router. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
 | [gateway_address](variables.tf#L17) | Optional address assigned to the VPN gateway. Ignored unless gateway_address_create is set to false. | <code>string</code> |  | <code>null</code> |
 | [gateway_address_create](variables.tf#L23) | Create external address assigned to the VPN gateway. Needs to be explicitly set to false to use address in gateway_address variable. | <code>bool</code> |  | <code>true</code> |
-| [tunnels](variables.tf#L108) | VPN tunnel configurations. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [random_secret_byte_length](variables.tf#L44) | Byte length of the generated random shared secret. | <code>number</code> |  | <code>16</code> |
+| [tunnels](variables.tf#L123) | VPN tunnel configurations. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 
 ## Outputs
 

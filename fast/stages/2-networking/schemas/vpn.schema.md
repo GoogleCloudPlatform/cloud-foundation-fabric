@@ -7,6 +7,8 @@
 *additional properties: false*
 
 - ⁺**name**: *string*
+- **random_secret_byte_length**: *integer*
+  <br>*default: 16*
 - **region**: *string*
 - **stack_type**: *string*
   <br>*enum: ['IPV4_ONLY', 'IPV4_IPV6']*
