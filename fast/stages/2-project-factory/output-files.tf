@@ -21,20 +21,45 @@ locals {
     terraform.workspace == "default" ? "" : "${terraform.workspace}/"
   )
   _of = {
-    bucket           = try(local.defaults.output_files.storage_bucket, null)
-    local_path       = try(local.defaults.output_files.local_path, null)
-    p_bucket         = try(local._of_p.storage_bucket, null)
-    p_folders_create = try(local._of_p.storage_folders_create, true)
-    p_ro             = try(local._of_p.service_accounts_match.ro, null)
-    p_rw             = try(local._of_p.service_accounts_match.rw, null)
-    providers        = try(local.defaults.output_files.providers, {})
+    bucket     = try(local.defaults.output_files.storage_bucket, null)
+    local_path = try(local.defaults.output_files.local_path, null)
+    p_bucket   = try(local._of_p.storage_bucket, null)
+    p_folders_create = coalesce(
+      try(local._of_p.storage_folders_create, null), true
+    )
+    p_ro         = try(local._of_p.service_accounts_match.ro, null)
+    p_rw         = try(local._of_p.service_accounts_match.rw, null)
+    p_set_prefix = coalesce(try(local._of_p.set_prefix, null), true)
+    providers    = try(local.defaults.output_files.providers, {})
   }
+  _of_p_self_bucket = (
+    local._of.p_bucket == null
+    ? false
+    : startswith(local._of.p_bucket, "$storage_buckets:_self_/")
+  )
+  _of_p_self_suffix = (
+    local._of_p_self_bucket
+    ? trimprefix(local._of.p_bucket, "$storage_buckets:_self_/")
+    : null
+  )
   _of_p_use = local._of.p_bucket != null && (
     local._of.p_ro != null || local._of.p_rw != null
   )
-  # pattern projects with service account dereferencing
+  # pattern projects with service account and per-project bucket dereferencing
   _of_p_projects = !local._of_p_use ? {} : {
     for k, v in module.factory.projects : k => {
+      bucket = (
+        !local._of_p_self_bucket
+        ? local._of.p_bucket
+        : (
+          contains(
+            keys(local.of_storage_buckets),
+            "$storage_buckets:${k}/${local._of_p_self_suffix}"
+          )
+          ? "$storage_buckets:${k}/${local._of_p_self_suffix}"
+          : null
+        )
+      )
       ro = local._of.p_ro == null ? null : lookup(
         module.factory.service_account_emails, "${k}/${local._of.p_ro}", null
       )
@@ -46,7 +71,7 @@ locals {
   # merge single and pattern providers dereferencing service accounts
   _of_providers = merge(
     # single providers
-    {
+    local._of.providers == null ? {} : {
       for k, v in local._of.providers : k => {
         filename = "${local._of_ws_prefix}${k}"
         prefix = (
@@ -55,8 +80,12 @@ locals {
           : null
         )
         # single providers can reference external service accounts
-        service_account = lookup(
-          local.of_service_accounts, v.service_account, v.service_account
+        service_account = (
+          lookup(v, "service_account", null) == null
+          ? null
+          : lookup(
+            local.of_service_accounts, v.service_account, v.service_account
+          )
         )
         storage_bucket = lookup(v, "storage_bucket", null)
       }
@@ -64,20 +93,24 @@ locals {
     # pattern providers, read-only service account
     local._of.p_ro == null ? {} : {
       for k, v in local._of_p_projects : "${k}-ro" => {
-        filename        = "${local._of_ws_prefix}${k}-ro"
-        prefix          = "${local._of_ws_prefix}${k}"
+        filename = "${local._of_ws_prefix}${k}-ro"
+        prefix = (
+          local._of.p_set_prefix ? "${local._of_ws_prefix}${k}" : null
+        )
         service_account = v.ro
-        storage_bucket  = local._of.p_bucket
-      } if v.ro != null
+        storage_bucket  = v.bucket
+      } if v.bucket != null && v.ro != null
     },
     # pattern providers, read-write service account
     local._of.p_rw == null ? {} : {
       for k, v in local._of_p_projects : "${k}-rw" => {
-        filename        = "${local._of_ws_prefix}${k}-rw"
-        prefix          = "${local._of_ws_prefix}${k}"
+        filename = "${local._of_ws_prefix}${k}-rw"
+        prefix = (
+          local._of.p_set_prefix ? "${local._of_ws_prefix}${k}" : null
+        )
         service_account = v.rw
-        storage_bucket  = local._of.p_bucket
-      } if v.rw != null
+        storage_bucket  = v.bucket
+      } if v.bucket != null && v.rw != null
     }
   )
   # expose pattern config and data for managed folders
@@ -86,9 +119,11 @@ locals {
       for k, v in local._of : substr(k, 2, -1) => v if startswith(k, "p_")
     },
     {
+      bucket_self = local._of_p_self_bucket
       projects = {
         for k, v in local._of_p_projects :
-        "${local._of_ws_prefix}${k}" => v if v.ro != null || v.rw != null
+        "${local._of_ws_prefix}${k}" => v
+        if v.bucket != null && (v.ro != null || v.rw != null)
       }
     }
   )
@@ -97,8 +132,8 @@ locals {
     local = (
       local._of.local_path == null ? null : pathexpand(local._of.local_path)
     )
-    template = pathexpand(try(
-      local.defaults.output_files.providers_template_path,
+    template = pathexpand(coalesce(
+      try(local.defaults.output_files.providers_template_path, null),
       "assets/providers.tf.tpl"
     ))
   }
@@ -137,7 +172,8 @@ locals {
   of_template = file(local.of_paths.template)
   # tfvars files are generated for each project that has a providers file
   of_tfvars_projects = distinct([
-    for k, v in local._of_p_projects : k if v.ro != null || v.rw != null
+    for k, v in local._of_p_projects : k
+    if v.bucket != null && (v.ro != null || v.rw != null)
   ])
 }
 

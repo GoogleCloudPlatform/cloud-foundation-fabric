@@ -1121,6 +1121,41 @@ module "org" {
 # tftest inventory=wfif.yaml
 ```
 
+For SAML providers, IdP metadata XML can also be loaded from a file via `idp_metadata_xml_path` (read through `file(pathexpand(...))`, relative to the root module) instead of passing `idp_metadata_xml` inline.
+
+```hcl
+module "org" {
+  source          = "./fabric/modules/organization"
+  organization_id = var.organization_id
+  workforce_identity_pools = {
+    "test-pool" = {
+      display_name = "Test Pool"
+      providers = {
+        saml-file = {
+          scim_usage = "ENABLED_FOR_USERS_GROUPS"
+          attribute_mapping = {
+            "google.subject" = "assertion.subject"
+          }
+          identity_provider = {
+            saml = {
+              idp_metadata_xml_path = "assets/saml-metadata.xml"
+            }
+          }
+          scim_tenant = {
+            id = "my-scim-tenant"
+            claim_mapping = {
+              "google.subject" = "user.emails[0].value.lowerAscii()"
+              "google.group"   = "group.externalId"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+# tftest inventory=wfif-saml-path.yaml
+```
+
 ## Secret values
 
 `client_secret` is an object that follows the [shape used for secrets across modules](../../adrs/modules/20261029-write-only-secrets.md):
