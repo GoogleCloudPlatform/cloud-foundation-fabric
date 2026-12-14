@@ -11,6 +11,13 @@
     "name": {
       "type": "string"
     },
+    "random_secret_byte_length": {
+      "type": "integer",
+      "description": "Byte length of the generated random shared secret.",
+      "minimum": 1,
+      "maximum": 96,
+      "default": 16
+    },
     "region": {
       "type": "string"
     },

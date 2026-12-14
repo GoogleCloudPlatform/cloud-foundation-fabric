@@ -87,6 +87,9 @@
         }
       }
     },
+    "auto_create_network": {
+      "type": "boolean"
+    },
     "automation": {
       "type": "object",
       "additionalProperties": false,

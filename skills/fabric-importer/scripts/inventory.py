@@ -63,6 +63,9 @@ import re
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 
 import yaml
 
@@ -366,6 +369,218 @@ def run_gcloud_json(args):
   ] + args)
 
 
+# Refresh bearer tokens proactively before GCP's 60-minute lifetime and also
+# retry once on HTTP 401 so long sweeps cannot fail mid-flight on expiry.
+REST_TOKEN_MAX_AGE = 2700
+_DISABLED_SERVICE_PHRASES = (
+    'SERVICE_DISABLED',
+    'API has not been used',
+    'has not enabled',
+)
+_QUOTA_PROJECT_SENTINELS = (
+    '',
+    '(unset)',
+    'CURRENT_PROJECT',
+    'CURRENT_PROJECT_WITH_FALLBACK',
+    'LEGACY',
+)
+
+
+class _RestAuth:
+  """Caches an ADC/gcloud bearer token and quota project with expiry refresh."""
+
+  def __init__(self):
+    self._token = None
+    self._token_fetched_at = 0.0
+    self._quota_project = None
+    self._quota_resolved = False
+
+  def reset(self):
+    self._token = None
+    self._token_fetched_at = 0.0
+    self._quota_project = None
+    self._quota_resolved = False
+
+  def _gcloud_value(self, args):
+    executable = shutil.which('gcloud') or 'gcloud'
+    env = dict(os.environ, CLOUDSDK_CORE_DISABLE_PROMPTS='1')
+    res = subprocess.run(
+        [executable, '--quiet'] + args,
+        capture_output=True,
+        text=True,
+        encoding='utf-8',
+        errors='replace',
+        env=env,
+        timeout=30,
+    )
+    if res.returncode != 0:
+      return ''
+    return res.stdout.strip()
+
+  def _impersonate_sa(self):
+    sa = os.environ.get('CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT', '').strip()
+    if sa:
+      return sa
+    sa = self._gcloud_value(
+        ['config', 'get-value', 'auth/impersonate_service_account'])
+    return '' if sa in ('', '(unset)') else sa
+
+  def get_token(self, force_refresh=False):
+    now = time.monotonic()
+    if (not force_refresh and self._token and
+        (now - self._token_fetched_at) < REST_TOKEN_MAX_AGE):
+      return self._token
+    impersonate = self._impersonate_sa()
+    adc_cmd = ['auth', 'application-default', 'print-access-token']
+    if impersonate:
+      adc_cmd.append(f'--impersonate-service-account={impersonate}')
+    token = self._gcloud_value(adc_cmd)
+    if not token:
+      # Fallback for environments using `gcloud auth activate-service-account`
+      # or workload identity without an ADC file.
+      gcloud_cmd = ['auth', 'print-access-token']
+      if impersonate:
+        gcloud_cmd.append(f'--impersonate-service-account={impersonate}')
+      token = self._gcloud_value(gcloud_cmd)
+    if not token:
+      raise RuntimeError(
+          'failed to obtain an access token via '
+          '`gcloud auth application-default print-access-token` or '
+          '`gcloud auth print-access-token`')
+    self._token = token
+    self._token_fetched_at = time.monotonic()
+    return self._token
+
+  def get_quota_project(self):
+    if self._quota_resolved:
+      return self._quota_project
+    qp = os.environ.get('GOOGLE_CLOUD_QUOTA_PROJECT', '').strip()
+    if not qp:
+      qp = self._gcloud_value(['config', 'get-value', 'billing/quota_project'])
+    if qp in _QUOTA_PROJECT_SENTINELS:
+      qp = self._gcloud_value(['config', 'get-value', 'core/project'])
+    if qp in _QUOTA_PROJECT_SENTINELS:
+      qp = ''
+    self._quota_project = qp
+    self._quota_resolved = True
+    return self._quota_project
+
+
+_REST_AUTH = _RestAuth()
+
+
+def _validate_rest_url(url):
+  parsed = urllib.parse.urlparse(url)
+  host = (parsed.hostname or '').lower()
+  if parsed.scheme != 'https' or not (host == 'googleapis.com' or
+                                      host.endswith('.googleapis.com')):
+    raise ValueError(f'REST URL must use https://*.googleapis.com, got {url!r}')
+  return parsed
+
+
+def _append_query_param(url, key, value):
+  parsed = urllib.parse.urlparse(url)
+  qs = urllib.parse.parse_qsl(parsed.query, keep_blank_values=True)
+  qs = [(k, v) for k, v in qs if k != key]
+  qs.append((key, value))
+  return urllib.parse.urlunparse(
+      parsed._replace(query=urllib.parse.urlencode(qs)))
+
+
+def rest_get_json(url, items_field=None, ignore_errors=False,
+                  allow_disabled_service=False, timeout=60):
+  """Executes a read-only GET against a GCP REST API with pagination and 401 retry."""
+  _validate_rest_url(url)
+  label = f'GET {url}'
+  index = len(API_CALLS) + 1
+  record = {'n': index, 'command': label, 'outcome': 'unknown'}
+  API_CALLS.append(record)
+  _log_call(index, ['GET', url])
+  started = time.monotonic()
+
+  def finish(outcome, count=None):
+    elapsed = time.monotonic() - started
+    record['outcome'] = outcome
+    record['seconds'] = round(elapsed, 2)
+    if count is not None:
+      record['item_count'] = count
+    _log_result(index, outcome, elapsed, count)
+
+  def fetch_page(page_url):
+    quota_project = _REST_AUTH.get_quota_project()
+    for attempt in range(2):
+      token = _REST_AUTH.get_token(force_refresh=(attempt > 0))
+      headers = {
+          'Authorization': f'Bearer {token}',
+          'Accept': 'application/json',
+      }
+      if quota_project:
+        headers['X-Goog-User-Project'] = quota_project
+      req = urllib.request.Request(page_url, headers=headers, method='GET')
+      try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+          raw = resp.read().decode('utf-8', errors='replace')
+          return json.loads(raw) if raw.strip() else {}
+      except urllib.error.HTTPError as exc:
+        if exc.code == 401 and attempt == 0:
+          continue
+        raise
+
+  try:
+    if items_field:
+      items = []
+      page_token = None
+      while True:
+        page_url = (_append_query_param(url, 'pageToken', page_token)
+                    if page_token else url)
+        data = fetch_page(page_url)
+        if not isinstance(data, dict):
+          break
+        batch = data.get(items_field) or []
+        if isinstance(batch, list):
+          items.extend(batch)
+        page_token = data.get('nextPageToken')
+        if not page_token:
+          break
+      finish('ok', len(items))
+      return items
+    data = fetch_page(url)
+    finish('ok', len(data) if isinstance(data, list) else 1)
+    return data
+  except urllib.error.HTTPError as exc:
+    body = ''
+    try:
+      body = exc.read().decode('utf-8', errors='replace').strip()
+    except OSError:
+      pass
+    if (allow_disabled_service and exc.code == 403 and
+        any(phrase in body for phrase in _DISABLED_SERVICE_PHRASES)):
+      summary = body.splitlines()[0][:200] if body else f'HTTP {exc.code}'
+      msg = f'{label}: {summary}'
+      SUPPRESSED_SWEEPS.append(msg)
+      finish('SKIPPED (service disabled)')
+      print(f'WARNING: sweep suppressed as disabled-service: {msg}',
+            file=sys.stderr)
+      return []
+    finish(f'HTTP {exc.code}')
+    detail = f'HTTP {exc.code}: {body[:300]}' if body else f'HTTP {exc.code}'
+    if ignore_errors:
+      msg = f'{label}: {detail}'
+      SWEEP_FAILURES.append(msg)
+      print(f'WARNING: enumeration failure (recorded): {msg}', file=sys.stderr)
+      return []
+    raise SystemExit(f'REST request failed: {label}\n{detail}') from exc
+  except (urllib.error.URLError, RuntimeError, TimeoutError,
+          json.JSONDecodeError) as exc:
+    finish('FAILED')
+    if ignore_errors:
+      msg = f'{label}: {exc}'
+      SWEEP_FAILURES.append(msg)
+      print(f'WARNING: enumeration failure (recorded): {msg}', file=sys.stderr)
+      return []
+    raise SystemExit(f'REST request failed: {label}\n{exc}') from exc
+
+
 def _is_deleted_container(asset):
   """Checks if a Folder or Project asset is in a deleted or pending-deletion lifecycle state."""
   t = asset.get('assetType', '')
@@ -381,6 +596,18 @@ def _is_deleted_container(asset):
     state_str = str(state).upper()
     if state_str in ('DELETE_REQUESTED', 'DELETE_IN_PROGRESS', 'DELETED'):
       return True
+  return False
+
+
+def _is_deleted_role(asset):
+  """Checks if an IAM custom Role asset is soft-deleted (`deleted: true`)."""
+  if asset.get('assetType', '') != 'iam.googleapis.com/Role':
+    return False
+  res_data = asset.get('resource', {}).get('data', {})
+  if res_data.get('deleted') is True:
+    return True
+  if asset.get('additionalAttributes', {}).get('deleted') is True:
+    return True
   return False
 
 
@@ -490,6 +717,7 @@ class ProjectRegistry:
     self.num_to_id = {}
     self._unresolvable = set()
     self.deleted_containers = set()
+    self.deleted_roles = set()
 
   def register(self, num, pid, is_deleted=False):
     if num:
@@ -584,6 +812,9 @@ class ProjectRegistry:
         c_path = name.removeprefix('//cloudresourcemanager.googleapis.com/')
         if deleted:
           self.deleted_containers.add(c_path)
+      elif t == 'iam.googleapis.com/Role':
+        if _is_deleted_role(a) and a.get('name'):
+          self.deleted_roles.add(a['name'])
 
 
 def _level_of(path):
@@ -727,7 +958,40 @@ def in_subtree(asset, include, exclude, registry=None):
   return True
 
 
-def _normalize_resources(assets):
+def _record_payload(payloads, key, payload, priority=2):
+  """Records the richest raw payload for an inventory key.
+
+  Org policies are swept from up to three streams:
+    priority 1: legacy CAI `--content-type=org-policy`
+    priority 2: CAI `orgpolicy.googleapis.com/Policy` resource
+    priority 3: Org Policy v2 REST API (authoritative, includes dryRunSpec)
+  When priority 3 meets an existing priority 2 CAI envelope, keep the CAI
+  envelope (`ancestors`, `assetType`, `name`) and merge the v2 `spec` /
+  `dryRunSpec` into `resource.data`.
+  """
+  if payloads is None:
+    return
+  prev = payloads.get(key)
+  if prev is None:
+    payloads[key] = (priority, payload)
+    return
+  prev_prio, prev_val = prev
+  if (priority == 3 and prev_prio == 2 and isinstance(prev_val, dict) and
+      isinstance(payload, dict) and
+      isinstance(prev_val.get('resource'), dict) and
+      isinstance(prev_val['resource'].get('data'), dict)):
+    merged_data = dict(prev_val['resource']['data'])
+    for field in ('spec', 'dryRunSpec', 'alternate'):
+      if field in payload:
+        merged_data[field] = payload[field]
+    merged_res = dict(prev_val['resource'], data=merged_data)
+    payloads[key] = (priority, dict(prev_val, resource=merged_res))
+    return
+  if priority > prev_prio:
+    payloads[key] = (priority, payload)
+
+
+def _normalize_resources(assets, payloads=None):
   out = []
   for a in assets:
     c = ''
@@ -752,11 +1016,16 @@ def _normalize_resources(assets):
     # reader never has to guess where it came from.
     if a.get('_cai_list_type'):
       entry['cai_list_type'] = a['_cai_list_type']
+    if payloads is not None:
+      snap = ({
+          k: v for k, v in a.items() if k != '_cai_list_type'
+      } if '_cai_list_type' in a else a)
+      _record_payload(payloads, entry['key'], snap, priority=2)
     out.append(entry)
   return out
 
 
-def _normalize_leaf_iam(assets, iam_types):
+def _normalize_leaf_iam(assets, iam_types, payloads=None):
   """IAM pseudo-entries for explicitly requested LEAF asset types.
 
   Container IAM (org/folder/project) is the `iam` pseudo-type; IAM
@@ -770,8 +1039,10 @@ def _normalize_leaf_iam(assets, iam_types):
     t = a.get('assetType', '')
     if t not in iam_types or not a.get('iamPolicy'):
       continue
+    key = f'{a["name"]}#iam'
+    _record_payload(payloads, key, a, priority=2)
     out.append({
-        'key': f'{a["name"]}#iam',
+        'key': key,
         'asset_type': t,
         'level': asset_level(a),
         'container': (a.get('ancestors') or [''])[0],
@@ -779,7 +1050,7 @@ def _normalize_leaf_iam(assets, iam_types):
   return out
 
 
-def _normalize_iam(assets):
+def _normalize_iam(assets, payloads=None):
   """IAM pseudo-entries, restricted to container asset types.
 
   Live-run finding: without this restriction, IAM
@@ -793,8 +1064,10 @@ def _normalize_iam(assets):
     level = container_type_level(a)
     if level is None or not a.get('iamPolicy'):
       continue
+    key = f'{a["name"]}#iam'
+    _record_payload(payloads, key, a, priority=2)
     out.append({
-        'key': f'{a["name"]}#iam',
+        'key': key,
         'asset_type': 'iam',
         'level': level,
         'container': (a.get('ancestors') or [''])[0],
@@ -895,18 +1168,27 @@ def _strip_pam_grant_bindings(iam_assets, records):
       a['iamPolicy'] = {}
 
 
-def _normalize_org_policies(assets):
+def _strip_constraint_prefix(constraint):
+  """Strips legacy `constraints/` or `customConstraints/` prefix."""
+  for prefix in ('constraints/', 'customConstraints/'):
+    if constraint.startswith(prefix):
+      return constraint[len(prefix):]
+  return constraint
+
+
+def _normalize_org_policies(assets, payloads=None):
   out = []
   for a in assets:
     level = container_type_level(a)
     if level is None:
       continue
     for pol in a.get('orgPolicy') or []:
-      constraint = pol.get('constraint', '')
-      if constraint.startswith('constraints/'):
-        constraint = constraint.split('/', 1)[1]
+      constraint = _strip_constraint_prefix(pol.get('constraint', ''))
+      key = f'{a["name"]}#org-policy/{constraint}'
+      if payloads is not None:
+        _record_payload(payloads, key, dict(a, orgPolicy=[pol]), priority=1)
       out.append({
-          'key': f'{a["name"]}#org-policy/{constraint}',
+          'key': key,
           'asset_type': 'org-policy',
           'level': level,
           'container': (a.get('ancestors') or [''])[0],
@@ -932,7 +1214,7 @@ _ORG_POLICY_NAME = re.compile(
     r'((?:organizations|folders|projects)/[^/]+)/policies/(.+)$')
 
 
-def _normalize_org_policies_from_resources(assets):
+def _normalize_org_policies_from_resources(assets, payloads=None):
   """Normalizes orgpolicy.googleapis.com/Policy resource assets.
 
   Live-run finding: the legacy `org-policy`
@@ -944,20 +1226,23 @@ def _normalize_org_policies_from_resources(assets):
   for a in assets:
     m = _ORG_POLICY_NAME.match(a.get('name', ''))
     if m:
-      out.append(_org_policy_entry(m.group(1), m.group(2)))
+      entry = _org_policy_entry(m.group(1), m.group(2))
+      _record_payload(payloads, entry['key'], a, priority=2)
+      out.append(entry)
   return out
 
 
-def _normalize_org_policies_from_service(policies, container=''):
-  """Normalizes `gcloud org-policies list --format=json` output.
+def _normalize_org_policies_from_service(policies, container='', payloads=None):
+  """Normalizes Org Policy v2 REST API or `gcloud org-policies list` output.
 
   Live-run finding (round 3): BOTH CAI projections omit
   dry-run-only policies (dryRunSpec set, spec unset) entirely. The
   org-policy service API is the only complete enumeration, so collect()
   sweeps it per in-scope container and merges by key.
 
-  Live gcloud org-policies list outputs `constraint` (not `name`), so
-  the caller passes `container` when known.
+  Live `gcloud org-policies list` outputs `constraint` (not `name`), while
+  the v2 REST API outputs full `name` (`<container>/policies/<constraint>`);
+  both are accepted, with `container` as fallback.
   """
   out = []
   for p in policies:
@@ -968,9 +1253,10 @@ def _normalize_org_policies_from_service(policies, container=''):
       if m:
         c, constraint = m.group(1), m.group(2)
     if constraint and c:
-      if constraint.startswith('constraints/'):
-        constraint = constraint.split('/', 1)[1]
-      out.append(_org_policy_entry(c, constraint))
+      constraint = _strip_constraint_prefix(constraint)
+      entry = _org_policy_entry(c, constraint)
+      _record_payload(payloads, entry['key'], p, priority=3)
+      out.append(entry)
   return out
 
 
@@ -1024,29 +1310,80 @@ NATIVE_ENUMERATORS = {
     # modules/organization, modules/folder and modules/project. The
     # policy `name` returned by the API already contains the attachment
     # point, so it is unique across containers on its own.
-    # Command shape verified against gcloud 576; payload shape not yet
-    # exercised against a live deny policy — a wrong key template fails
-    # loudly (absent field, or non-unique key), never silently.
     'iam.googleapis.com/DenyPolicy': {
-        'command': ['iam', 'policies', 'list', '--kind=denypolicies'],
-        'container_arg':
-            '--attachment-point=cloudresourcemanager.googleapis.com/'
-            '{container}',
+        'rest': {
+            'url': 'https://iam.googleapis.com/v2/policies/'
+                   'cloudresourcemanager.googleapis.com%2F{container_url}/'
+                   'denypolicies',
+            'items_field': 'policies',
+        },
         'key': '//iam.googleapis.com/{item.name}',
     },
 }
+
+_REST_FORBIDDEN_QUERY_PARAMS = frozenset((
+    'filter',
+    'limit',
+    'maxResults',
+    'pageSize',
+    'pageToken',
+))
 
 # Read-only verbs only. This is the manifest-side expression of the
 # safety contract ("read-only against GCP"): the tool refuses to run a
 # native enumerator that is not a list/describe.
 _NATIVE_READ_VERBS = frozenset(('list', 'describe', 'get', 'search'))
 
-# Flags the tool owns, or that reshape/limit output. A `--filter` or
-# `--limit` in an enumerator shrinks the denominator with no trace, which
-# is precisely the failure mode the gates exist to prevent; scope is
-# expressed in the manifest's scope block, never in the command.
-_NATIVE_FORBIDDEN_FLAGS = ('--format', '--filter', '--limit', '--page-size',
-                           '--flatten', '--sort-by', '--uri')
+# Mutating verbs refused anywhere in the command path so a positional
+# argument named `list` or `get` cannot smuggle a destructive command
+# past the trailing-verb check.
+_NATIVE_FORBIDDEN_VERBS = frozenset((
+    'add',
+    'add-iam-policy-binding',
+    'apply',
+    'create',
+    'delete',
+    'deploy',
+    'destroy',
+    'disable',
+    'enable',
+    'export',
+    'import',
+    'insert',
+    'migrate',
+    'modify',
+    'move',
+    'patch',
+    'purge',
+    'remove',
+    'remove-iam-policy-binding',
+    'reset',
+    'restart',
+    'restore',
+    'set',
+    'set-iam-policy',
+    'start',
+    'stop',
+    'undelete',
+    'update',
+))
+
+# Flags the tool owns, or that reshape/limit output or switch identity/config.
+# A `--filter` or `--limit` in an enumerator shrinks the denominator with no
+# trace, which is precisely the failure mode the gates exist to prevent; scope
+# is expressed in the manifest's scope block, never in the command.
+_NATIVE_FORBIDDEN_FLAGS = (
+    '--format',
+    '--filter',
+    '--limit',
+    '--page-size',
+    '--flatten',
+    '--sort-by',
+    '--uri',
+    '--flags-file',
+    '--account',
+    '--configuration',
+)
 
 _KEY_TOKEN = re.compile(r'\{([^{}]+)\}')
 
@@ -1059,58 +1396,150 @@ def _container_flag(container_path):
   }.get(container_path.split('/', 1)[0])
 
 
+def _validate_rest_spec(asset_type, rest_spec):
+  if not isinstance(rest_spec, dict):
+    raise SystemExit(
+        f'manifest type {asset_type!r}: `enumerate.rest` must be a mapping '
+        "with `url` (and optional `items_field`)")
+  url = rest_spec.get('url')
+  if not isinstance(url, str) or not url.strip():
+    raise SystemExit(
+        f'manifest type {asset_type!r}: `enumerate.rest.url` must be a '
+        'non-empty https://*.googleapis.com URL template')
+  tokens = _KEY_TOKEN.findall(url)
+  if not tokens or any(
+      t not in ('container', 'container_id', 'container_url') for t in tokens):
+    raise SystemExit(
+        f'manifest type {asset_type!r}: `enumerate.rest.url` must reference '
+        '{container}, {container_id}, or {container_url} and nothing else')
+  sample_url = _KEY_TOKEN.sub('organizations/1', url)
+  try:
+    parsed = _validate_rest_url(sample_url)
+  except ValueError as exc:
+    raise SystemExit(
+        f'manifest type {asset_type!r}: invalid `enumerate.rest.url`: '
+        f'{exc}') from exc
+  for qk, _ in urllib.parse.parse_qsl(parsed.query, keep_blank_values=True):
+    if qk in _REST_FORBIDDEN_QUERY_PARAMS:
+      raise SystemExit(
+          f'manifest type {asset_type!r}: `enumerate.rest.url` may not '
+          f'carry query parameter {qk!r}; narrowing belongs in the manifest '
+          'scope, not in a query parameter')
+  items_field = rest_spec.get('items_field')
+  if items_field is not None and (not isinstance(items_field, str) or
+                                  not items_field.strip()):
+    raise SystemExit(
+        f'manifest type {asset_type!r}: `enumerate.rest.items_field` must be '
+        'a non-empty string when set')
+
+
 def validate_native_spec(asset_type, spec):
   """Validates one `enumerate:` block, fail-closed."""
   if not isinstance(spec, dict):
     raise SystemExit(
         f'manifest type {asset_type!r}: `enumerate` must be a mapping with '
-        '`command` and `key`')
-  cmd = spec.get('command')
-  if (not isinstance(cmd, list) or not cmd or
-      not all(isinstance(c, str) and c.strip() for c in cmd)):
+        '`command` (or `rest`) and `key`')
+  has_cmd = 'command' in spec and spec.get('command') is not None
+  has_rest = 'rest' in spec and spec.get('rest') is not None
+  if has_cmd and has_rest:
+    raise SystemExit(
+        f'manifest type {asset_type!r}: `enumerate` may not declare both '
+        '`command` and `rest`')
+  if not has_cmd and not has_rest:
     raise SystemExit(
         f'manifest type {asset_type!r}: `enumerate.command` must be a '
-        "non-empty list of gcloud arguments, e.g. [logging, sinks, list]")
-  if cmd[0] == 'gcloud':
-    raise SystemExit(
-        f'manifest type {asset_type!r}: drop the leading `gcloud` from '
-        '`enumerate.command`; the tool supplies it (and nothing else is '
-        'executable from a manifest)')
-  verbs = [c for c in cmd if not c.startswith('-')]
-  if not verbs or verbs[-1] not in _NATIVE_READ_VERBS:
-    raise SystemExit(
-        f'manifest type {asset_type!r}: `enumerate.command` must end in a '
-        f'read-only verb {sorted(_NATIVE_READ_VERBS)}; refusing to run '
-        f'{verbs[-1] if verbs else cmd[-1]!r} against live infrastructure')
-  for c in cmd:
-    for bad in _NATIVE_FORBIDDEN_FLAGS:
-      if c == bad or c.startswith(bad + '='):
+        "non-empty list of gcloud arguments, e.g. [logging, sinks, list] "
+        '(or declare `enumerate.rest`)')
+  if has_rest:
+    if spec.get('container_arg') is not None:
+      raise SystemExit(
+          f'manifest type {asset_type!r}: `enumerate.container_arg` is only '
+          'valid with `enumerate.command`, not `enumerate.rest`')
+    _validate_rest_spec(asset_type, spec['rest'])
+  else:
+    cmd = spec.get('command')
+    if (not isinstance(cmd, list) or not cmd or
+        not all(isinstance(c, str) and c.strip() for c in cmd)):
+      raise SystemExit(
+          f'manifest type {asset_type!r}: `enumerate.command` must be a '
+          "non-empty list of gcloud arguments, e.g. [logging, sinks, list]")
+    if cmd[0] == 'gcloud':
+      raise SystemExit(
+          f'manifest type {asset_type!r}: drop the leading `gcloud` from '
+          '`enumerate.command`; the tool supplies it (and nothing else is '
+          'executable from a manifest)')
+    for c in cmd:
+      for bad in _NATIVE_FORBIDDEN_FLAGS:
+        if c == bad or c.startswith(bad + '='):
+          raise SystemExit(
+              f'manifest type {asset_type!r}: `enumerate.command` may not '
+              f'carry {bad}. Output shape is the tool\'s; narrowing belongs '
+              'in the manifest scope, not in a flag that would shrink the '
+              'denominator invisibly')
+      if c == '--impersonate-service-account' or c.startswith(
+          '--impersonate-service-account='):
         raise SystemExit(
             f'manifest type {asset_type!r}: `enumerate.command` may not '
-            f'carry {bad}. Output shape is the tool\'s; narrowing belongs '
-            'in the manifest scope, not in a flag that would shrink the '
-            'denominator invisibly')
-    if c.startswith('--impersonate-service-account'):
+            'choose an identity; set CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT '
+            'for the whole run instead')
+    # Extract positional command tokens while skipping space-separated flag
+    # values that appear after a read verb (e.g. `list --kind denypolicies`),
+    # without letting a boolean flag or `--` swallow another flag or mutating
+    # verb, and reject mutating verbs anywhere in the command path so a trailing
+    # positional named `list` cannot mask `delete`.
+    verbs = []
+    i = 0
+    while i < len(cmd):
+      c = cmd[i]
+      if c == '--':
+        verbs.extend(cmd[i + 1:])
+        break
+      if c.startswith('-'):
+        if ('=' not in c and verbs and verbs[-1] in _NATIVE_READ_VERBS and
+            i + 1 < len(cmd) and not cmd[i + 1].startswith('-') and
+            cmd[i + 1] not in _NATIVE_FORBIDDEN_VERBS):
+          i += 2
+          continue
+        i += 1
+        continue
+      verbs.append(c)
+      i += 1
+    for tok in verbs:
+      if tok in _NATIVE_FORBIDDEN_VERBS:
+        raise SystemExit(
+            f'manifest type {asset_type!r}: `enumerate.command` must use a '
+            f'read-only verb {sorted(_NATIVE_READ_VERBS)}; refusing mutating '
+            f'verb {tok!r} against live infrastructure')
+    if not verbs or verbs[-1] not in _NATIVE_READ_VERBS:
       raise SystemExit(
-          f'manifest type {asset_type!r}: `enumerate.command` may not '
-          'choose an identity; set CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT '
-          'for the whole run instead')
-  carg = spec.get('container_arg')
-  if carg is not None:
-    if not isinstance(carg, str) or not carg.startswith('--'):
-      raise SystemExit(
-          f'manifest type {asset_type!r}: `enumerate.container_arg` must be '
-          "a flag template, e.g. "
-          "'--attachment-point=cloudresourcemanager.googleapis.com/"
-          "{container}'")
-    tokens = _KEY_TOKEN.findall(carg)
-    if not tokens or any(
-        t not in ('container', 'container_id') for t in tokens):
-      raise SystemExit(
-          f'manifest type {asset_type!r}: `enumerate.container_arg` must '
-          'reference {container} or {container_id} and nothing else — a '
-          'container argument that does not vary per container would sweep '
-          'the same place repeatedly and leave the rest unenumerated')
+          f'manifest type {asset_type!r}: `enumerate.command` must end in a '
+          f'read-only verb {sorted(_NATIVE_READ_VERBS)}; refusing to run '
+          f'{verbs[-1] if verbs else cmd[-1]!r} against live infrastructure')
+    carg = spec.get('container_arg')
+    if carg is not None:
+      if not isinstance(carg, str) or not carg.startswith('--'):
+        raise SystemExit(
+            f'manifest type {asset_type!r}: `enumerate.container_arg` must be '
+            "a flag template, e.g. "
+            "'--attachment-point=cloudresourcemanager.googleapis.com/"
+            "{container}'")
+      carg_flag = carg.split('=', 1)[0]
+      if carg_flag in _NATIVE_FORBIDDEN_FLAGS:
+        raise SystemExit(
+            f'manifest type {asset_type!r}: `enumerate.container_arg` may not '
+            f'carry {carg_flag}')
+      if carg_flag == '--impersonate-service-account':
+        raise SystemExit(
+            f'manifest type {asset_type!r}: `enumerate.container_arg` may not '
+            'choose an identity')
+      tokens = _KEY_TOKEN.findall(carg)
+      if not tokens or any(
+          t not in ('container', 'container_id') for t in tokens):
+        raise SystemExit(
+            f'manifest type {asset_type!r}: `enumerate.container_arg` must '
+            'reference {container} or {container_id} and nothing else — a '
+            'container argument that does not vary per container would sweep '
+            'the same place repeatedly and leave the rest unenumerated')
   key = spec.get('key')
   if not isinstance(key, str) or '{' not in key:
     raise SystemExit(
@@ -1137,6 +1566,8 @@ def _render_native_key(template, container, item):
       return container
     if token == 'container_id':
       return container.split('/', 1)[1] if '/' in container else container
+    if token == 'container_url':
+      return urllib.parse.quote(container, safe='')
     value = item
     for part in token.split('.')[1:]:
       if not isinstance(value, dict) or part not in value:
@@ -1149,7 +1580,8 @@ def _render_native_key(template, container, item):
   return _KEY_TOKEN.sub(resolve, template)
 
 
-def _normalize_native(items, asset_type, container, key_template):
+def _normalize_native(items, asset_type, container, key_template,
+                      payloads=None):
   """Normalizes one native sweep's JSON into inventory entries.
 
   `describe` commands emit an object, `list` commands an array; both are
@@ -1158,13 +1590,14 @@ def _normalize_native(items, asset_type, container, key_template):
   one entry is a shrunken denominator with a green gate.
   """
   if isinstance(items, dict):
-    items = [items]
+    items = [items] if items else []
   if not isinstance(items, list):
     SWEEP_FAILURES.append(
         f'native enumeration for {asset_type} on {container}: expected a '
         'JSON object or array')
     return []
   out = []
+  staged_payloads = []
   for item in items:
     if not isinstance(item, dict):
       continue
@@ -1176,6 +1609,7 @@ def _normalize_native(items, asset_type, container, key_template):
           f'template {key_template!r} references {e.args[0]!r}, absent from '
           'the returned item')
       return []
+    staged_payloads.append((key, item))
     out.append({
         'key': key,
         'asset_type': asset_type,
@@ -1190,13 +1624,32 @@ def _normalize_native(items, asset_type, container, key_template):
         f'{len(out)} item(s); a non-unique key hides assets from the '
         'denominator')
     return []
+  for key, item in staged_payloads:
+    _record_payload(payloads, key, item, priority=2)
   return out
 
 
-def sweep_native(asset_type, spec, containers, source='manifest'):
+def sweep_native(asset_type, spec, containers, source='manifest',
+                 payloads=None):
   """Runs one type's native enumerator over every in-scope container."""
   entries = []
   for container, sweep_id in containers:
+    if 'rest' in spec:
+      rest_spec = spec['rest']
+      url = _render_native_key(rest_spec['url'], container, {})
+      payload = rest_get_json(url, items_field=rest_spec.get('items_field'),
+                              ignore_errors=True, allow_disabled_service=True)
+      got = _normalize_native(payload, asset_type, container, spec['key'],
+                              payloads=payloads)
+      NATIVE_SWEEPS.append({
+          'asset_type': asset_type,
+          'source': source,
+          'command': f'GET {url}',
+          'container': container,
+          'yield_count': len(got),
+      })
+      entries += got
+      continue
     if spec.get('container_arg'):
       container_arg = _render_native_key(spec['container_arg'], container, {})
     else:
@@ -1207,7 +1660,8 @@ def sweep_native(asset_type, spec, containers, source='manifest'):
     cmd = (['gcloud', '--quiet'] + list(spec['command']) +
            [container_arg, '--format=json'])
     payload = run_json(cmd, ignore_errors=True, allow_disabled_service=True)
-    got = _normalize_native(payload, asset_type, container, spec['key'])
+    got = _normalize_native(payload, asset_type, container, spec['key'],
+                            payloads=payloads)
     NATIVE_SWEEPS.append({
         'asset_type': asset_type,
         'source': source,
@@ -1430,29 +1884,36 @@ def parse_and_validate_scopes(manifest, registry=None):
 
 
 def api_call_summary():
-  """One line of cost accounting: how many commands ran, how long they
-  took, and which family they belonged to.
+  """One line of cost accounting: how many calls ran, how long they took,
+  and which family they belonged to.
 
-  A gcloud invocation is one or more HTTP requests — it pages until the
-  results run out — so this counts commands, not requests. With
-  `--page-size` at the API maximum, the two are equal for any scope
-  under 1000 assets of a type and diverge slowly above it.
+  A gcloud or paginated REST invocation may span several pages, so this
+  counts logical calls, not individual page fetches.
   """
   by_family = {}
+  has_rest = False
   for call in API_CALLS:
-    parts = call['command'].split()
-    family = ' '.join(p for p in parts[1:4] if not p.startswith('-'))
+    cmd = call['command']
+    if cmd.startswith('GET '):
+      has_rest = True
+      parsed = urllib.parse.urlparse(cmd[4:].strip())
+      ver = next((p for p in parsed.path.split('/') if p), '')
+      family = f'GET {parsed.hostname}/{ver}' if ver else f'GET {parsed.hostname}'
+    else:
+      parts = cmd.split()
+      family = ' '.join(p for p in parts[1:4] if not p.startswith('-'))
     by_family[family] = by_family.get(family, 0) + 1
   seconds = sum(c.get('seconds', 0) for c in API_CALLS)
   failed = sum(1 for c in API_CALLS if c['outcome'] not in ('ok', 'unknown'))
   families = ', '.join(f'{k} x{v}' for k, v in sorted(by_family.items()))
-  return (f'{len(API_CALLS)} gcloud call(s) in {seconds:.1f}s'
+  noun = 'API call(s)' if has_rest else 'gcloud call(s)'
+  return (f'{len(API_CALLS)} {noun} in {seconds:.1f}s'
           f'{f", {failed} not ok" if failed else ""}: {families}')
 
 
 def collect(manifest, include_deleted=False, include_auto_generated=None,
             include_logging_defaults=False, include_pam_grants=False,
-            verify_search_parity=False):
+            verify_search_parity=False, snapshot_out=None):
   # Module-level accumulators: reset so a second collect() in the same
   # process cannot inherit the first run's failures (or hide behind
   # them).
@@ -1470,6 +1931,7 @@ def collect(manifest, include_deleted=False, include_auto_generated=None,
       include_pam_grants=include_pam_grants)
   registry = ProjectRegistry()
   scopes = parse_and_validate_scopes(manifest, registry)
+  raw_payloads = {} if snapshot_out is not None else None
 
   # Every scope carries its own `types:` list, so every type-derived
   # structure (levels, leaf-IAM opt-ins, native enumerators) is resolved
@@ -1483,15 +1945,14 @@ def collect(manifest, include_deleted=False, include_auto_generated=None,
       not t.get('enumerate')
   })
   for t in builtin_native:
+    transport = 'REST' if 'rest' in NATIVE_ENUMERATORS[t] else 'gcloud'
     print(
         f'NOTICE: {t} is not modelled by Cloud Asset Inventory; using '
-        'the built-in gcloud\nenumerator. It stays in the denominator '
+        f'the built-in {transport}\nenumerator. It stays in the denominator '
         'and must be mapped or waived like any other asset.', file=sys.stderr)
 
   all_entries = []
   scope_summaries = []
-  excluded_defaults_count = 0
-  excluded_pam_grants_count = 0
 
   for s in scopes:
     root = s['root']
@@ -1582,7 +2043,9 @@ def collect(manifest, include_deleted=False, include_auto_generated=None,
         ])
         registry.ingest_assets(cont_assets)
         for a in cont_assets:
-          if not include_deleted and _is_deleted_container(a):
+          if not include_deleted and (_is_deleted_container(a) or
+                                      _has_deleted_ancestor(
+                                          a, registry.deleted_containers)):
             continue
           if in_subtree(a, _include, _exclude, registry):
             c_path = a['name'].removeprefix(
@@ -1657,9 +2120,9 @@ def collect(manifest, include_deleted=False, include_auto_generated=None,
                              search_scope)
       filtered_res = []
       for a in assets:
-        if not include_deleted and (_is_deleted_container(a) or
-                                    _has_deleted_ancestor(
-                                        a, registry.deleted_containers)):
+        if not include_deleted and (
+            _is_deleted_container(a) or _is_deleted_role(a) or
+            _has_deleted_ancestor(a, registry.deleted_containers)):
           continue
         matched_filter = None
         for family, predicate, reason in AUTO_GENERATED_FILTERS:
@@ -1679,11 +2142,12 @@ def collect(manifest, include_deleted=False, include_auto_generated=None,
           continue
         if in_subtree(a, include, exclude, registry):
           filtered_res.append(a)
-      scope_entries += _normalize_resources(filtered_res)
+      scope_entries += _normalize_resources(filtered_res, payloads=raw_payloads)
 
     if ('iam' in effective_levels_by_type and
         effective_levels_by_type['iam']) or iam_types:
       raw_iam_assets = run_gcloud_json([scope_arg, '--content-type=iam-policy'])
+      registry.ingest_assets(raw_iam_assets)
       assets = []
       for a in raw_iam_assets:
         if not include_deleted and _has_deleted_ancestor(
@@ -1707,7 +2171,6 @@ def collect(manifest, include_deleted=False, include_auto_generated=None,
           continue
         if in_subtree(a, include, exclude, registry):
           assets.append(a)
-      registry.ingest_assets(assets)
       # Active PAM grants are ALWAYS enumerated alongside IAM (one CAI
       # call per scope, covered by the same cloudasset.viewer grant) so
       # their machine-managed temporary bindings can be deterministically
@@ -1722,39 +2185,46 @@ def collect(manifest, include_deleted=False, include_auto_generated=None,
       if pam_records:
         _strip_pam_grant_bindings(assets, pam_records)
       if 'iam' in effective_levels_by_type and effective_levels_by_type['iam']:
-        scope_entries += _normalize_iam(assets)
+        scope_entries += _normalize_iam(assets, payloads=raw_payloads)
       if iam_types:
-        scope_entries += _normalize_leaf_iam(assets, iam_types)
+        scope_entries += _normalize_leaf_iam(assets, iam_types,
+                                             payloads=raw_payloads)
 
     if 'org-policy' in effective_levels_by_type and effective_levels_by_type[
         'org-policy']:
+      # Resolve in-scope containers first so registry.deleted_containers is
+      # populated before filtering the CAI org-policy streams.
+      org_pol_containers = containers_for(
+          effective_levels_by_type['org-policy'])
       assets = run_gcloud_json([scope_arg, '--content-type=org-policy'])
       scope_entries += _normalize_org_policies(
-          a for a in assets
-          if (include_deleted or
-              not _has_deleted_ancestor(a, registry.deleted_containers)) and
-          in_subtree(a, include, exclude, registry))
+          (a for a in assets
+           if (include_deleted or
+               not _has_deleted_ancestor(a, registry.deleted_containers)) and
+           in_subtree(a, include, exclude, registry)), payloads=raw_payloads)
       pol_assets = run_gcloud_json([
           scope_arg, '--content-type=resource',
           '--asset-types=orgpolicy.googleapis.com/Policy'
       ])
       scope_entries += _normalize_org_policies_from_resources(
-          a for a in pol_assets
-          if (include_deleted or
-              not _has_deleted_ancestor(a, registry.deleted_containers)) and
-          in_subtree(a, include, exclude, registry))
+          (a for a in pol_assets
+           if (include_deleted or
+               not _has_deleted_ancestor(a, registry.deleted_containers)) and
+           in_subtree(a, include, exclude, registry)), payloads=raw_payloads)
 
-      for container, sweep_id in containers_for(
-          effective_levels_by_type['org-policy']):
-        flag = _container_flag(container)
-        if not flag:
+      for container, _sweep_id in org_pol_containers:
+        if not _container_flag(container):
           continue
         scope_entries += _normalize_org_policies_from_service(
-            run_json([
-                'gcloud', '--quiet', 'org-policies', 'list',
-                f'{flag}={sweep_id}', '--format=json'
-            ], ignore_errors=True, allow_disabled_service=True),
-            container=container)
+            rest_get_json(
+                f'https://orgpolicy.googleapis.com/v2/{container}/policies',
+                items_field='policies',
+                ignore_errors=True,
+                allow_disabled_service=True,
+            ),
+            container=container,
+            payloads=raw_payloads,
+        )
 
     # Natively enumerated types: everything CAI does not model. Same
     # denominator, different source.
@@ -1763,7 +2233,8 @@ def collect(manifest, include_deleted=False, include_auto_generated=None,
       if not levels:
         continue
       scope_entries += sweep_native(atype, spec, containers_for(levels),
-                                    source=native_sources.get(atype))
+                                    source=native_sources.get(atype),
+                                    payloads=raw_payloads)
 
     # Filter this scope's entries by its effective levels
     scope_entries = apply_level_filter(scope_entries, effective_levels_by_type,
@@ -1808,12 +2279,26 @@ def collect(manifest, include_deleted=False, include_auto_generated=None,
     e['scopes'] = sorted(e.get('scopes', []))
   entries.sort(key=lambda e: e['key'])
 
+  if snapshot_out is not None and raw_payloads is not None:
+    snapshot_out.clear()
+    for e in entries:
+      rec = raw_payloads.get(e['key'])
+      if rec is not None:
+        snapshot_out[e['key']] = rec[1]
+
   print(f'\n{api_call_summary()}', file=sys.stderr)
 
   if registry.deleted_containers and not include_deleted:
     print(
         f'\nNOTICE: excluded {len(registry.deleted_containers)} soft-deleted / pending-deletion container(s) and their child resources.',
         file=sys.stderr)
+    print('Use --include-deleted to retain them in the denominator.',
+          file=sys.stderr)
+
+  if registry.deleted_roles and not include_deleted:
+    print(
+        f'\nNOTICE: excluded {len(registry.deleted_roles)} soft-deleted IAM '
+        'custom role(s).', file=sys.stderr)
     print('Use --include-deleted to retain them in the denominator.',
           file=sys.stderr)
 
@@ -2003,7 +2488,8 @@ def survey(scope_root, include_deleted=False, include_auto_generated=None,
       include_pam_grants=include_pam_grants)
   if not include_deleted:
     assets = [
-        a for a in assets if not _is_deleted_container(a) and
+        a for a in assets
+        if not _is_deleted_container(a) and not _is_deleted_role(a) and
         not _has_deleted_ancestor(a, registry.deleted_containers)
     ]
   filtered = []
@@ -2013,6 +2499,26 @@ def survey(scope_root, include_deleted=False, include_auto_generated=None,
       continue
     filtered.append(a)
   return _normalize_resources(filtered)
+
+
+def _default_snapshot_path(out_path, explicit_snapshot_out=None):
+  """Derives the sidecar snapshot path for `collect`.
+
+  Always persists raw attributes alongside file outputs so downstream
+  mapping reads live attributes locally first and only calls service APIs
+  when CAI omits a required field.
+  """
+  if explicit_snapshot_out is not None:
+    return explicit_snapshot_out or None
+  if out_path in ('-', os.devnull):
+    return None
+  dirname, basename = os.path.split(out_path)
+  if basename == 'inventory.json':
+    name = 'snapshot.json'
+  else:
+    stem, ext = os.path.splitext(basename)
+    name = f'{stem}-snapshot{ext or ".json"}'
+  return os.path.join(dirname, name) if dirname else name
 
 
 def main():
@@ -2058,6 +2564,11 @@ def main():
   pc.add_argument('--manifest', required=True)
   pc.add_argument('--out', default='-')
   pc.add_argument(
+      '--snapshot-out', default=None,
+      help='path for the persisted raw CAI/API attribute snapshot sidecar '
+      '(default: sibling snapshot.json when --out is inventory.json, or '
+      '<stem>-snapshot.json for other file outputs)')
+  pc.add_argument(
       '--verify-search-parity', action='store_true',
       help="check the frozen split-type table against Cloud Asset Inventory's "
       'search surface (one extra call per scope). Fails the run if search '
@@ -2079,9 +2590,23 @@ def main():
     entries = survey(args.scope, **kwargs)
     payload = json.dumps(entries, indent=2)
   else:
-    with open(args.manifest, 'rb') as f:
-      manifest_raw = f.read()
-    manifest = yaml.safe_load(manifest_raw)
+    try:
+      with open(args.manifest, 'rb') as f:
+        manifest_raw = f.read()
+    except OSError as e:
+      print(f'ERROR: could not read manifest {args.manifest}: {e}',
+            file=sys.stderr)
+      sys.exit(1)
+    try:
+      manifest = yaml.safe_load(manifest_raw)
+    except yaml.YAMLError as e:
+      print(f'ERROR: invalid YAML in manifest {args.manifest}: {e}',
+            file=sys.stderr)
+      sys.exit(1)
+    if not isinstance(manifest, dict):
+      print(f'ERROR: manifest {args.manifest} must be a YAML mapping',
+            file=sys.stderr)
+      sys.exit(1)
     kwargs = {}
     if args.include_deleted:
       kwargs['include_deleted'] = True
@@ -2093,6 +2618,10 @@ def main():
       kwargs['include_pam_grants'] = True
     if args.verify_search_parity:
       kwargs['verify_search_parity'] = True
+    snapshot_path = _default_snapshot_path(args.out, args.snapshot_out)
+    snapshot = {} if snapshot_path else None
+    if snapshot is not None:
+      kwargs['snapshot_out'] = snapshot
     entries, registry, scope_summaries = collect(manifest, **kwargs)
 
     # Per-declared-type yield table: aggregate across scopes, then per
@@ -2128,6 +2657,20 @@ def main():
         for d in hidden:
           print(f'  - {d}', file=sys.stderr)
 
+    snapshot_meta = {}
+    if snapshot_path and snapshot is not None:
+      snap_payload = json.dumps(snapshot, indent=2) + '\n'
+      with open(snapshot_path, 'w', encoding='utf-8') as f:
+        f.write(snap_payload)
+      snapshot_meta = {
+          'snapshot':
+              integrity.display_path(snapshot_path),
+          'snapshot_sha256':
+              hashlib.sha256(snap_payload.encode('utf-8')).hexdigest(),
+      }
+      print(f'wrote {len(snapshot)} snapshot payload(s) to {snapshot_path}',
+            file=sys.stderr)
+
     # Provenance metadata
     payload = json.dumps(
         {
@@ -2136,6 +2679,7 @@ def main():
                     integrity.display_path(args.manifest),
                 'manifest_sha256':
                     hashlib.sha256(manifest_raw).hexdigest(),
+                **snapshot_meta,
                 'generated':
                     datetime.datetime.now(datetime.timezone.utc
                                          ).isoformat(timespec='seconds'),
@@ -2189,6 +2733,8 @@ def main():
                     registry.id_to_num,
                 'excluded_deleted_containers':
                     sorted(list(registry.deleted_containers)),
+                'excluded_deleted_roles':
+                    sorted(list(registry.deleted_roles)),
             },
             'assets': entries,
         },

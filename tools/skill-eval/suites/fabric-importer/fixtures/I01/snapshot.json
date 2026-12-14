@@ -1,0 +1,631 @@
+{
+  "//cloudresourcemanager.googleapis.com/folders/100000000003": {
+    "ancestors": [
+      "folders/100000000003",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "cloudresourcemanager.googleapis.com/Folder",
+    "name": "//cloudresourcemanager.googleapis.com/folders/100000000003",
+    "resource": {
+      "data": {
+        "createTime": "2025-11-09T07:34:53.84Z",
+        "displayName": "Autokey Test",
+        "lifecycleState": "ACTIVE",
+        "name": "folders/100000000003",
+        "parent": "folders/100000000002"
+      },
+      "discoveryDocumentUri": "https://cloudresourcemanager.googleapis.com/$discovery/rest?version=v2",
+      "discoveryName": "Folder",
+      "parent": "//cloudresourcemanager.googleapis.com/folders/100000000002",
+      "version": "v2"
+    },
+    "updateTime": "2025-11-09T07:34:53.840Z"
+  },
+  "//cloudresourcemanager.googleapis.com/folders/100000000003#iam": {
+    "ancestors": [
+      "folders/100000000003",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "cloudresourcemanager.googleapis.com/Folder",
+    "iamPolicy": {
+      "bindings": [
+        {
+          "members": [
+            "serviceAccount:iac-pf-rw@acme-prod-iac-org-0.iam.gserviceaccount.com"
+          ],
+          "role": "roles/resourcemanager.folderAdmin"
+        },
+        {
+          "members": [
+            "serviceAccount:iac-pf-rw@acme-prod-iac-org-0.iam.gserviceaccount.com"
+          ],
+          "role": "roles/resourcemanager.folderEditor"
+        }
+      ]
+    },
+    "name": "//cloudresourcemanager.googleapis.com/folders/100000000003",
+    "updateTime": "2025-11-09T07:34:53.800342Z"
+  },
+  "//cloudresourcemanager.googleapis.com/folders/100000000002": {
+    "ancestors": [
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "cloudresourcemanager.googleapis.com/Folder",
+    "name": "//cloudresourcemanager.googleapis.com/folders/100000000002",
+    "resource": {
+      "data": {
+        "createTime": "2023-05-30T13:21:50.614Z",
+        "displayName": "Playground",
+        "lifecycleState": "ACTIVE",
+        "name": "folders/100000000002",
+        "parent": "organizations/123456789012"
+      },
+      "discoveryDocumentUri": "https://cloudresourcemanager.googleapis.com/$discovery/rest?version=v2",
+      "discoveryName": "Folder",
+      "parent": "//cloudresourcemanager.googleapis.com/organizations/123456789012",
+      "version": "v2"
+    },
+    "updateTime": "2025-09-06T13:06:24.256Z"
+  },
+  "//cloudresourcemanager.googleapis.com/folders/100000000002#iam": {
+    "ancestors": [
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "cloudresourcemanager.googleapis.com/Folder",
+    "iamPolicy": {
+      "bindings": [
+        {
+          "members": [
+            "serviceAccount:iac-pf-rw@acme-prod-iac-org-0.iam.gserviceaccount.com"
+          ],
+          "role": "organizations/123456789012/roles/serviceProjectNetworkAdmin"
+        },
+        {
+          "members": [
+            "serviceAccount:test-sa-0@acme-app-simple.iam.gserviceaccount.com"
+          ],
+          "role": "roles/browser"
+        }
+      ]
+    },
+    "name": "//cloudresourcemanager.googleapis.com/folders/100000000002",
+    "updateTime": "2026-04-11T06:11:12.007100Z"
+  },
+  "//cloudresourcemanager.googleapis.com/folders/100000000001": {
+    "ancestors": [
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "cloudresourcemanager.googleapis.com/Folder",
+    "name": "//cloudresourcemanager.googleapis.com/folders/100000000001",
+    "resource": {
+      "data": {
+        "createTime": "2023-01-27T15:52:52.143Z",
+        "displayName": "Networking",
+        "lifecycleState": "ACTIVE",
+        "name": "folders/100000000001",
+        "parent": "organizations/123456789012"
+      },
+      "discoveryDocumentUri": "https://cloudresourcemanager.googleapis.com/$discovery/rest?version=v2",
+      "discoveryName": "Folder",
+      "parent": "//cloudresourcemanager.googleapis.com/organizations/123456789012",
+      "version": "v2"
+    },
+    "updateTime": "2023-01-27T15:52:52.400292Z"
+  },
+  "//cloudresourcemanager.googleapis.com/folders/100000000001#iam": {
+    "ancestors": [
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "cloudresourcemanager.googleapis.com/Folder",
+    "iamPolicy": {
+      "bindings": [
+        {
+          "members": [
+            "serviceAccount:iac-pf-ro@acme-prod-iac-org-0.iam.gserviceaccount.com"
+          ],
+          "role": "organizations/123456789012/roles/projectIamViewer"
+        },
+        {
+          "members": [
+            "serviceAccount:iac-pf-rw@acme-prod-iac-org-0.iam.gserviceaccount.com"
+          ],
+          "role": "organizations/123456789012/roles/serviceProjectNetworkAdmin"
+        },
+        {
+          "condition": {
+            "expression": "api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly([\n  'organizations/123456789012/roles/serviceProjectNetworkAdmin'\n])\n",
+            "title": "Data platform delegated IAM grant."
+          },
+          "members": [
+            "serviceAccount:iac-pf-rw@acme-prod-iac-org-0.iam.gserviceaccount.com"
+          ],
+          "role": "roles/resourcemanager.projectIamAdmin"
+        }
+      ]
+    },
+    "name": "//cloudresourcemanager.googleapis.com/folders/100000000001",
+    "updateTime": "2026-09-08T12:27:33.631741Z"
+  },
+  "//cloudresourcemanager.googleapis.com/organizations/123456789012#iam": {
+    "ancestors": [
+      "organizations/123456789012"
+    ],
+    "assetType": "cloudresourcemanager.googleapis.com/Organization",
+    "iamPolicy": {
+      "auditConfigs": [
+        {
+          "auditLogConfigs": [
+            {
+              "logType": "ADMIN_READ"
+            }
+          ],
+          "service": "storage.googleapis.com"
+        },
+        {
+          "auditLogConfigs": [
+            {
+              "logType": "ADMIN_READ"
+            }
+          ],
+          "service": "iam.googleapis.com"
+        }
+      ],
+      "bindings": [
+        {
+          "members": [
+            "serviceAccount:iac-org-ro@acme-prod-iac-org-0.iam.gserviceaccount.com"
+          ],
+          "role": "organizations/123456789012/roles/organizationAdminViewer"
+        },
+        {
+          "members": [
+            "serviceAccount:iac-org-ro@acme-prod-iac-org-0.iam.gserviceaccount.com"
+          ],
+          "role": "roles/logging.viewer"
+        },
+        {
+          "members": [
+            "serviceAccount:iac-org-ro@acme-prod-iac-org-0.iam.gserviceaccount.com"
+          ],
+          "role": "roles/resourcemanager.folderViewer"
+        },
+        {
+          "condition": {
+            "expression": "api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly([])\n",
+            "title": "test"
+          },
+          "members": [
+            "serviceAccount:test-da@acme-app-simple.iam.gserviceaccount.com"
+          ],
+          "role": "organizations/123456789012/roles/organizationIamAdmin"
+        },
+        {
+          "condition": {
+            "expression": "resource.matchTag('123456789012/context', 'project-factory')",
+            "title": "Project factory org policy admin"
+          },
+          "members": [
+            "serviceAccount:iac-pf-rw@acme-prod-iac-org-0.iam.gserviceaccount.com"
+          ],
+          "role": "roles/orgpolicy.policyAdmin"
+        }
+      ]
+    },
+    "name": "//cloudresourcemanager.googleapis.com/organizations/123456789012",
+    "updateTime": "2026-12-03T01:06:04.675956Z"
+  },
+  "//cloudresourcemanager.googleapis.com/organizations/123456789012#org-policy/compute.disableSerialPortAccess": {
+    "ancestors": [
+      "organizations/123456789012"
+    ],
+    "assetType": "orgpolicy.googleapis.com/Policy",
+    "name": "//orgpolicy.googleapis.com/organizations/123456789012/policies/compute.disableSerialPortAccess",
+    "resource": {
+      "data": {
+        "name": "organizations/123456789012/policies/compute.disableSerialPortAccess",
+        "spec": {
+          "rules": [
+            {
+              "enforce": true
+            }
+          ],
+          "updateTime": "2024-02-10T10:41:24.466494Z"
+        }
+      },
+      "discoveryDocumentUri": "https://orgpolicy.googleapis.com/$discovery/rest?version=v2",
+      "discoveryName": "Policy",
+      "parent": "//cloudresourcemanager.googleapis.com/organizations/123456789012",
+      "version": "v2"
+    },
+    "updateTime": "2026-12-05T04:00:01Z"
+  },
+  "//cloudresourcemanager.googleapis.com/organizations/123456789012#org-policy/compute.trustedImageProjects": {
+    "ancestors": [
+      "organizations/123456789012"
+    ],
+    "assetType": "orgpolicy.googleapis.com/Policy",
+    "name": "//orgpolicy.googleapis.com/organizations/123456789012/policies/compute.trustedImageProjects",
+    "resource": {
+      "data": {
+        "name": "organizations/123456789012/policies/compute.trustedImageProjects",
+        "spec": {
+          "rules": [
+            {
+              "values": {
+                "allowedValues": [
+                  "is:projects/centos-cloud",
+                  "is:projects/cos-cloud",
+                  "is:projects/debian-cloud",
+                  "is:projects/fedora-cloud",
+                  "is:projects/fedora-coreos-cloud",
+                  "is:projects/opensuse-cloud",
+                  "is:projects/rhel-cloud",
+                  "is:projects/rhel-sap-cloud",
+                  "is:projects/rocky-linux-cloud",
+                  "is:projects/suse-cloud",
+                  "is:projects/suse-sap-cloud",
+                  "is:projects/ubuntu-os-cloud",
+                  "is:projects/ubuntu-os-pro-cloud",
+                  "is:projects/windows-cloud",
+                  "is:projects/windows-sql-cloud",
+                  "is:projects/confidential-vm-images",
+                  "is:projects/confidential-space-images",
+                  "is:projects/backupdr-images",
+                  "is:projects/deeplearning-platform-release",
+                  "is:projects/serverless-vpc-access-images",
+                  "is:projects/gke-node-images",
+                  "is:projects/gke-windows-node-images",
+                  "is:projects/ubuntu-os-gke-cloud"
+                ]
+              }
+            }
+          ],
+          "updateTime": "2025-09-06T16:25:14.081617Z"
+        }
+      },
+      "discoveryDocumentUri": "https://orgpolicy.googleapis.com/$discovery/rest?version=v2",
+      "discoveryName": "Policy",
+      "parent": "//cloudresourcemanager.googleapis.com/organizations/123456789012",
+      "version": "v2"
+    },
+    "updateTime": "2026-12-05T16:00:01Z"
+  },
+  "//cloudresourcemanager.googleapis.com/organizations/123456789012#org-policy/custom.vertexDenyPublisherModelAdvancedAi": {
+    "ancestors": [
+      "organizations/123456789012"
+    ],
+    "assetType": "orgpolicy.googleapis.com/Policy",
+    "name": "//orgpolicy.googleapis.com/organizations/123456789012/policies/custom.vertexDenyPublisherModelAdvancedAi",
+    "resource": {
+      "data": {
+        "name": "organizations/123456789012/policies/custom.vertexDenyPublisherModelAdvancedAi",
+        "spec": {
+          "rules": [
+            {
+              "enforce": true
+            }
+          ],
+          "updateTime": "2026-10-21T00:43:24.36572Z"
+        }
+      },
+      "discoveryDocumentUri": "https://orgpolicy.googleapis.com/$discovery/rest?version=v2",
+      "discoveryName": "Policy",
+      "parent": "//cloudresourcemanager.googleapis.com/organizations/123456789012",
+      "version": "v2"
+    },
+    "updateTime": "2026-12-05T04:00:01Z"
+  },
+  "//cloudresourcemanager.googleapis.com/organizations/123456789012#org-policy/iam.allowedPolicyMemberDomains": {
+    "ancestors": [
+      "organizations/123456789012"
+    ],
+    "assetType": "orgpolicy.googleapis.com/Policy",
+    "name": "//orgpolicy.googleapis.com/organizations/123456789012/policies/iam.allowedPolicyMemberDomains",
+    "resource": {
+      "data": {
+        "name": "organizations/123456789012/policies/iam.allowedPolicyMemberDomains",
+        "spec": {
+          "rules": [
+            {
+              "condition": {
+                "expression": "!resource.matchTag('123456789012/org-policies', 'allowed-policy-member-domains-all')\n",
+                "title": "Restrict member domains"
+              },
+              "values": {
+                "allowedValues": [
+                  "is:C00000000",
+                  "is:C00000003",
+                  "is:C00000002",
+                  "is:C00000005",
+                  "is:C00000004",
+                  "is:C00000001"
+                ]
+              }
+            },
+            {
+              "allowAll": true,
+              "condition": {
+                "expression": "resource.matchTag('123456789012/org-policies', 'allowed-policy-member-domains-all')\n",
+                "title": "Allow any member domain"
+              }
+            }
+          ],
+          "updateTime": "2025-10-22T17:22:51.67907Z"
+        }
+      },
+      "discoveryDocumentUri": "https://orgpolicy.googleapis.com/$discovery/rest?version=v2",
+      "discoveryName": "Policy",
+      "parent": "//cloudresourcemanager.googleapis.com/organizations/123456789012",
+      "version": "v2"
+    },
+    "updateTime": "2026-12-05T04:00:01Z"
+  },
+  "//cloudresourcemanager.googleapis.com/tagKeys/281480000000001": {
+    "ancestors": [
+      "organizations/123456789012"
+    ],
+    "assetType": "cloudresourcemanager.googleapis.com/TagKey",
+    "name": "//cloudresourcemanager.googleapis.com/tagKeys/281480000000001",
+    "resource": {
+      "data": {
+        "createTime": "2025-09-06T14:23:16.941352Z",
+        "description": "Organization policy condition tags.",
+        "name": "tagKeys/281480000000001",
+        "namespacedName": "123456789012/org-policies",
+        "parent": "organizations/123456789012",
+        "shortName": "org-policies",
+        "updateTime": "2025-09-06T14:23:16.941352Z"
+      },
+      "discoveryDocumentUri": "https://cloudresourcemanager.googleapis.com/$discovery/rest?version=v3",
+      "discoveryName": "TagKey",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/organizations/123456789012",
+      "version": "v3"
+    },
+    "updateTime": "2025-09-06T19:26:59.056Z"
+  },
+  "//cloudresourcemanager.googleapis.com/tagKeys/281480000000002": {
+    "ancestors": [
+      "organizations/123456789012"
+    ],
+    "assetType": "cloudresourcemanager.googleapis.com/TagKey",
+    "name": "//cloudresourcemanager.googleapis.com/tagKeys/281480000000002",
+    "resource": {
+      "data": {
+        "createTime": "2025-09-06T14:23:18.418817Z",
+        "description": "Organization-level environments.",
+        "name": "tagKeys/281480000000002",
+        "namespacedName": "123456789012/environment",
+        "parent": "organizations/123456789012",
+        "shortName": "environment",
+        "updateTime": "2025-09-06T14:23:18.418817Z"
+      },
+      "discoveryDocumentUri": "https://cloudresourcemanager.googleapis.com/$discovery/rest?version=v3",
+      "discoveryName": "TagKey",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/organizations/123456789012",
+      "version": "v3"
+    },
+    "updateTime": "2025-09-06T19:26:59.056Z"
+  },
+  "//cloudresourcemanager.googleapis.com/tagValues/281470000000002": {
+    "ancestors": [
+      "organizations/123456789012"
+    ],
+    "assetType": "cloudresourcemanager.googleapis.com/TagValue",
+    "name": "//cloudresourcemanager.googleapis.com/tagValues/281470000000002",
+    "resource": {
+      "data": {
+        "createTime": "2025-09-06T14:23:33.166864Z",
+        "description": "Development.",
+        "name": "tagValues/281470000000002",
+        "namespacedName": "123456789012/environment/development",
+        "parent": "tagKeys/281480000000002",
+        "shortName": "development",
+        "updateTime": "2025-09-06T14:23:33.166864Z"
+      },
+      "discoveryDocumentUri": "https://cloudresourcemanager.googleapis.com/$discovery/rest?version=v3",
+      "discoveryName": "TagValue",
+      "location": "global",
+      "version": "v3"
+    },
+    "updateTime": "2025-09-06T19:03:14.054Z"
+  },
+  "//cloudresourcemanager.googleapis.com/tagValues/281470000000001": {
+    "ancestors": [
+      "organizations/123456789012"
+    ],
+    "assetType": "cloudresourcemanager.googleapis.com/TagValue",
+    "name": "//cloudresourcemanager.googleapis.com/tagValues/281470000000001",
+    "resource": {
+      "data": {
+        "createTime": "2025-09-06T14:23:42.553479Z",
+        "description": "Allow all domains in DRS org policy.",
+        "name": "tagValues/281470000000001",
+        "namespacedName": "123456789012/org-policies/allowed-policy-member-domains-all",
+        "parent": "tagKeys/281480000000001",
+        "shortName": "allowed-policy-member-domains-all",
+        "updateTime": "2025-09-06T14:23:42.553479Z"
+      },
+      "discoveryDocumentUri": "https://cloudresourcemanager.googleapis.com/$discovery/rest?version=v3",
+      "discoveryName": "TagValue",
+      "location": "global",
+      "version": "v3"
+    },
+    "updateTime": "2025-09-06T19:03:14.054Z"
+  },
+  "//cloudresourcemanager.googleapis.com/tagValues/281470000000003": {
+    "ancestors": [
+      "organizations/123456789012"
+    ],
+    "assetType": "cloudresourcemanager.googleapis.com/TagValue",
+    "name": "//cloudresourcemanager.googleapis.com/tagValues/281470000000003",
+    "resource": {
+      "data": {
+        "createTime": "2025-09-06T14:23:31.11849Z",
+        "description": "Production.",
+        "name": "tagValues/281470000000003",
+        "namespacedName": "123456789012/environment/production",
+        "parent": "tagKeys/281480000000002",
+        "shortName": "production",
+        "updateTime": "2025-09-06T14:23:31.11849Z"
+      },
+      "discoveryDocumentUri": "https://cloudresourcemanager.googleapis.com/$discovery/rest?version=v3",
+      "discoveryName": "TagValue",
+      "location": "global",
+      "version": "v3"
+    },
+    "updateTime": "2025-09-06T19:03:14.054Z"
+  },
+  "//iam.googleapis.com/organizations/123456789012/roles/billingViewer": {
+    "ancestors": [
+      "organizations/123456789012"
+    ],
+    "assetType": "iam.googleapis.com/Role",
+    "name": "//iam.googleapis.com/organizations/123456789012/roles/billingViewer",
+    "resource": {
+      "data": {
+        "description": "Terraform-managed.",
+        "groupName": "custom",
+        "groupTitle": "Custom",
+        "includedPermissions": [
+          "billing.accounts.get",
+          "billing.accounts.getIamPolicy",
+          "billing.accounts.getSpendingInformation",
+          "billing.accounts.getUsageExportSpec",
+          "billing.accounts.list",
+          "billing.budgets.get",
+          "billing.budgets.list",
+          "billing.budgets.update",
+          "billing.credits.list",
+          "billing.resourceAssociations.list",
+          "recommender.costInsights.get",
+          "recommender.costInsights.list"
+        ],
+        "name": "organizations/123456789012/roles/billingViewer",
+        "stage": "GA",
+        "title": "Custom role billingViewer"
+      },
+      "discoveryDocumentUri": "https://iam.googleapis.com/$discovery/rest",
+      "discoveryName": "Role",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/organizations/123456789012",
+      "version": "v1"
+    },
+    "updateTime": "2026-08-05T16:00:00Z"
+  },
+  "//iam.googleapis.com/organizations/123456789012/roles/dnsZoneBinder": {
+    "ancestors": [
+      "organizations/123456789012"
+    ],
+    "assetType": "iam.googleapis.com/Role",
+    "name": "//iam.googleapis.com/organizations/123456789012/roles/dnsZoneBinder",
+    "resource": {
+      "data": {
+        "description": "Terraform-managed.",
+        "groupName": "custom",
+        "groupTitle": "Custom",
+        "includedPermissions": [
+          "dns.networks.bindPrivateDNSZone"
+        ],
+        "name": "organizations/123456789012/roles/dnsZoneBinder",
+        "stage": "GA",
+        "title": "Custom role dnsZoneBinder"
+      },
+      "discoveryDocumentUri": "https://iam.googleapis.com/$discovery/rest",
+      "discoveryName": "Role",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/organizations/123456789012",
+      "version": "v1"
+    },
+    "updateTime": "2026-08-05T16:00:00Z"
+  },
+  "//logging.googleapis.com/organizations/123456789012/sinks/audit-logs": {
+    "ancestors": [
+      "organizations/123456789012"
+    ],
+    "assetType": "logging.googleapis.com/LogSink",
+    "name": "//logging.googleapis.com/organizations/123456789012/sinks/audit-logs",
+    "resource": {
+      "data": {
+        "createTime": "2025-09-06T16:25:14.948006448Z",
+        "description": "audit-logs (Terraform-managed).",
+        "destination": "logging.googleapis.com/projects/acme-prod-audit-org-0/locations/global/buckets/audit-logs",
+        "filter": "log_id(\"cloudaudit.googleapis.com/activity\") OR\nlog_id(\"cloudaudit.googleapis.com/system_event\") OR\nlog_id(\"cloudaudit.googleapis.com/policy\") OR\nlog_id(\"cloudaudit.googleapis.com/access_transparency\")",
+        "includeChildren": true,
+        "name": "audit-logs",
+        "resourceName": "organizations/123456789012/sinks/audit-logs",
+        "updateTime": "2025-09-06T16:25:14.948006448Z",
+        "writerIdentity": "serviceAccount:service-org-123456789012@gcp-sa-logging.iam.gserviceaccount.com"
+      },
+      "discoveryDocumentUri": "https://logging.googleapis.com/$discovery/rest?version=v2",
+      "discoveryName": "LogSink",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/organizations/123456789012",
+      "version": "v2"
+    },
+    "updateTime": "2026-06-21T02:07:38.677510372Z"
+  },
+  "//logging.googleapis.com/organizations/123456789012/sinks/iam": {
+    "ancestors": [
+      "organizations/123456789012"
+    ],
+    "assetType": "logging.googleapis.com/LogSink",
+    "name": "//logging.googleapis.com/organizations/123456789012/sinks/iam",
+    "resource": {
+      "data": {
+        "createTime": "2025-09-06T16:25:14.943567324Z",
+        "description": "iam (Terraform-managed).",
+        "destination": "logging.googleapis.com/projects/acme-prod-audit-org-0/locations/global/buckets/iam",
+        "filter": "protoPayload.serviceName=\"iamcredentials.googleapis.com\" OR\nprotoPayload.serviceName=\"iam.googleapis.com\" OR\nprotoPayload.serviceName=\"sts.googleapis.com\"",
+        "includeChildren": true,
+        "name": "iam",
+        "resourceName": "organizations/123456789012/sinks/iam",
+        "updateTime": "2025-09-06T16:25:14.943567324Z",
+        "writerIdentity": "serviceAccount:service-org-123456789012@gcp-sa-logging.iam.gserviceaccount.com"
+      },
+      "discoveryDocumentUri": "https://logging.googleapis.com/$discovery/rest?version=v2",
+      "discoveryName": "LogSink",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/organizations/123456789012",
+      "version": "v2"
+    },
+    "updateTime": "2026-06-20T00:34:32.894090879Z"
+  },
+  "//orgpolicy.googleapis.com/organizations/123456789012/customConstraints/custom.vertexDenyPublisherModelAdvancedAi": {
+    "ancestors": [
+      "organizations/123456789012"
+    ],
+    "assetType": "orgpolicy.googleapis.com/CustomConstraint",
+    "name": "//orgpolicy.googleapis.com/organizations/123456789012/customConstraints/custom.vertexDenyPublisherModelAdvancedAi",
+    "resource": {
+      "data": {
+        "actionType": "DENY",
+        "condition": "resource.publisherModelConfig.claudeFeatureConfig.advancedAiEnabled == true",
+        "description": "Prevent SetPublisherModelConfig from enabling Anthropic advanced AI features on a Vertex publisher model. advancedAiEnabled is a data retention opt-in, so enabling it extends how long prediction data is retained by the provider. Setting the field to false, or leaving it unset, is unaffected.",
+        "displayName": "Deny Anthropic advanced AI features on Vertex publisher models",
+        "methodTypes": [
+          "CREATE",
+          "UPDATE"
+        ],
+        "name": "organizations/123456789012/customConstraints/custom.vertexDenyPublisherModelAdvancedAi",
+        "resourceTypes": [
+          "aiplatform.googleapis.com/Endpoint"
+        ],
+        "updateTime": "2026-10-20T23:36:36.849712Z"
+      },
+      "discoveryDocumentUri": "https://orgpolicy.googleapis.com/$discovery/rest",
+      "discoveryName": "CustomConstraint",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/organizations/123456789012",
+      "version": "v2"
+    },
+    "updateTime": "2026-11-16T16:00:01Z"
+  }
+}

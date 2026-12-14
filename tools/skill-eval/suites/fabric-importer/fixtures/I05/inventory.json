@@ -1,0 +1,69 @@
+{
+  "_meta": {
+    "collected_at": "2026-12-14T00:00:00Z",
+    "declared_types": {
+      "compute.googleapis.com/Network": 1,
+      "compute.googleapis.com/Subnetwork": 1,
+      "networkconnectivity.googleapis.com/Hub": 1,
+      "networkconnectivity.googleapis.com/Spoke": 1
+    },
+    "manifest": "import-manifest.yaml",
+    "manifest_sha256": "09e7b1f6dac29fcf21d4494417ffdf7e976311b03b801e1103a91329c1d72f65",
+    "scopes": [
+      {
+        "declared_types": {
+          "compute.googleapis.com/Network": 1,
+          "compute.googleapis.com/Subnetwork": 1,
+          "networkconnectivity.googleapis.com/Hub": 1,
+          "networkconnectivity.googleapis.com/Spoke": 1
+        },
+        "levels": [
+          "project"
+        ],
+        "name": "ncc-landing",
+        "root": "projects/acme-prod-net-landing-0",
+        "zero_yield_types": []
+      }
+    ],
+    "snapshot": "snapshot.json",
+    "snapshot_sha256": "009faaccddd5369f42bf758a94023261ba9eddc1235d0145492763bf5b09f3c6"
+  },
+  "assets": [
+    {
+      "asset_type": "compute.googleapis.com/Network",
+      "container": "projects/200000000010",
+      "key": "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/networks/prod-landing-0",
+      "level": "project",
+      "scopes": [
+        "ncc-landing"
+      ]
+    },
+    {
+      "asset_type": "compute.googleapis.com/Subnetwork",
+      "container": "projects/200000000010",
+      "key": "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/net",
+      "level": "project",
+      "scopes": [
+        "ncc-landing"
+      ]
+    },
+    {
+      "asset_type": "networkconnectivity.googleapis.com/Hub",
+      "container": "projects/200000000010",
+      "key": "//networkconnectivity.googleapis.com/projects/acme-prod-net-landing-0/locations/global/hubs/core-hub",
+      "level": "project",
+      "scopes": [
+        "ncc-landing"
+      ]
+    },
+    {
+      "asset_type": "networkconnectivity.googleapis.com/Spoke",
+      "container": "projects/200000000010",
+      "key": "//networkconnectivity.googleapis.com/projects/acme-prod-net-landing-0/locations/global/spokes/spoke-landing-0",
+      "level": "project",
+      "scopes": [
+        "ncc-landing"
+      ]
+    }
+  ]
+}

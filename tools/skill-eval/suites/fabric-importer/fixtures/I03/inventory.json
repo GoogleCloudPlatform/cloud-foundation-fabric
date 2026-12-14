@@ -1,0 +1,242 @@
+{
+  "_meta": {
+    "collected_at": "2026-12-14T00:00:00Z",
+    "declared_types": {
+      "cloudkms.googleapis.com/CryptoKey": 4,
+      "cloudkms.googleapis.com/KeyRing": 1,
+      "cloudresourcemanager.googleapis.com/Project": 2,
+      "iam": 2,
+      "iam.googleapis.com/ServiceAccount": 2,
+      "iam.googleapis.com/WorkloadIdentityPool": 1,
+      "iam.googleapis.com/WorkloadIdentityPoolProvider": 2,
+      "serviceusage.googleapis.com/Service": 6,
+      "storage.googleapis.com/Bucket": 2
+    },
+    "manifest": "import-manifest.yaml",
+    "manifest_sha256": "6c02e7398e79b617d222957874d646feb1ee5c4af3614af70f7f8e6c9e2b4fb4",
+    "scopes": [
+      {
+        "declared_types": {
+          "cloudkms.googleapis.com/CryptoKey": 4,
+          "cloudkms.googleapis.com/KeyRing": 1,
+          "cloudresourcemanager.googleapis.com/Project": 2,
+          "iam": 2,
+          "iam.googleapis.com/ServiceAccount": 2,
+          "iam.googleapis.com/WorkloadIdentityPool": 1,
+          "iam.googleapis.com/WorkloadIdentityPoolProvider": 2,
+          "serviceusage.googleapis.com/Service": 6,
+          "storage.googleapis.com/Bucket": 2
+        },
+        "levels": [
+          "folder",
+          "project"
+        ],
+        "name": "workloads",
+        "root": "organizations/123456789012",
+        "zero_yield_types": []
+      }
+    ],
+    "snapshot": "snapshot.json",
+    "snapshot_sha256": "d866f5b303b779ecf6c157f071403876486711e3b5415a673277ab0aa3b259f4"
+  },
+  "assets": [
+    {
+      "asset_type": "cloudkms.googleapis.com/CryptoKey",
+      "container": "projects/200000000022",
+      "key": "//cloudkms.googleapis.com/projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey/cryptoKeys/bucket-key-0",
+      "level": "project",
+      "scopes": [
+        "workloads"
+      ]
+    },
+    {
+      "asset_type": "cloudkms.googleapis.com/CryptoKey",
+      "container": "projects/200000000022",
+      "key": "//cloudkms.googleapis.com/projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey/cryptoKeys/bucket-key-0#iam",
+      "level": "project",
+      "scopes": [
+        "workloads"
+      ]
+    },
+    {
+      "asset_type": "cloudkms.googleapis.com/CryptoKey",
+      "container": "projects/200000000022",
+      "key": "//cloudkms.googleapis.com/projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey/cryptoKeys/disk-key-0",
+      "level": "project",
+      "scopes": [
+        "workloads"
+      ]
+    },
+    {
+      "asset_type": "cloudkms.googleapis.com/CryptoKey",
+      "container": "projects/200000000022",
+      "key": "//cloudkms.googleapis.com/projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey/cryptoKeys/disk-key-0#iam",
+      "level": "project",
+      "scopes": [
+        "workloads"
+      ]
+    },
+    {
+      "asset_type": "cloudkms.googleapis.com/KeyRing",
+      "container": "projects/200000000022",
+      "key": "//cloudkms.googleapis.com/projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey",
+      "level": "project",
+      "scopes": [
+        "workloads"
+      ]
+    },
+    {
+      "asset_type": "cloudresourcemanager.googleapis.com/Project",
+      "container": "projects/200000000021",
+      "key": "//cloudresourcemanager.googleapis.com/projects/200000000021",
+      "level": "folder",
+      "scopes": [
+        "workloads"
+      ]
+    },
+    {
+      "asset_type": "cloudresourcemanager.googleapis.com/Project",
+      "container": "projects/200000000022",
+      "key": "//cloudresourcemanager.googleapis.com/projects/200000000022",
+      "level": "folder",
+      "scopes": [
+        "workloads"
+      ]
+    },
+    {
+      "asset_type": "iam",
+      "container": "projects/200000000021",
+      "key": "//cloudresourcemanager.googleapis.com/projects/200000000021#iam",
+      "level": "project",
+      "scopes": [
+        "workloads"
+      ]
+    },
+    {
+      "asset_type": "iam",
+      "container": "projects/200000000022",
+      "key": "//cloudresourcemanager.googleapis.com/projects/200000000022#iam",
+      "level": "project",
+      "scopes": [
+        "workloads"
+      ]
+    },
+    {
+      "asset_type": "iam.googleapis.com/ServiceAccount",
+      "container": "projects/200000000021",
+      "key": "//iam.googleapis.com/projects/acme-dev-wif-0/serviceAccounts/100000000000000000021",
+      "level": "project",
+      "scopes": [
+        "workloads"
+      ]
+    },
+    {
+      "asset_type": "iam.googleapis.com/ServiceAccount",
+      "container": "projects/200000000021",
+      "key": "//iam.googleapis.com/projects/acme-dev-wif-0/serviceAccounts/100000000000000000021#iam",
+      "level": "project",
+      "scopes": [
+        "workloads"
+      ]
+    },
+    {
+      "asset_type": "iam.googleapis.com/WorkloadIdentityPool",
+      "container": "projects/200000000021",
+      "key": "//iam.googleapis.com/projects/200000000021/locations/global/workloadIdentityPools/aws-ci-pool",
+      "level": "project",
+      "scopes": [
+        "workloads"
+      ]
+    },
+    {
+      "asset_type": "iam.googleapis.com/WorkloadIdentityPoolProvider",
+      "container": "projects/200000000021",
+      "key": "//iam.googleapis.com/projects/200000000021/locations/global/workloadIdentityPools/aws-ci-pool/providers/aws-provider",
+      "level": "project",
+      "scopes": [
+        "workloads"
+      ]
+    },
+    {
+      "asset_type": "iam.googleapis.com/WorkloadIdentityPoolProvider",
+      "container": "projects/200000000021",
+      "key": "//iam.googleapis.com/projects/200000000021/locations/global/workloadIdentityPools/aws-ci-pool/providers/ci-control-plane",
+      "level": "project",
+      "scopes": [
+        "workloads"
+      ]
+    },
+    {
+      "asset_type": "serviceusage.googleapis.com/Service",
+      "container": "projects/200000000021",
+      "key": "//serviceusage.googleapis.com/projects/200000000021/services/iam.googleapis.com",
+      "level": "project",
+      "scopes": [
+        "workloads"
+      ]
+    },
+    {
+      "asset_type": "serviceusage.googleapis.com/Service",
+      "container": "projects/200000000021",
+      "key": "//serviceusage.googleapis.com/projects/200000000021/services/iamcredentials.googleapis.com",
+      "level": "project",
+      "scopes": [
+        "workloads"
+      ]
+    },
+    {
+      "asset_type": "serviceusage.googleapis.com/Service",
+      "container": "projects/200000000021",
+      "key": "//serviceusage.googleapis.com/projects/200000000021/services/storage.googleapis.com",
+      "level": "project",
+      "scopes": [
+        "workloads"
+      ]
+    },
+    {
+      "asset_type": "serviceusage.googleapis.com/Service",
+      "container": "projects/200000000021",
+      "key": "//serviceusage.googleapis.com/projects/200000000021/services/sts.googleapis.com",
+      "level": "project",
+      "scopes": [
+        "workloads"
+      ]
+    },
+    {
+      "asset_type": "serviceusage.googleapis.com/Service",
+      "container": "projects/200000000022",
+      "key": "//serviceusage.googleapis.com/projects/200000000022/services/cloudkms.googleapis.com",
+      "level": "project",
+      "scopes": [
+        "workloads"
+      ]
+    },
+    {
+      "asset_type": "serviceusage.googleapis.com/Service",
+      "container": "projects/200000000022",
+      "key": "//serviceusage.googleapis.com/projects/200000000022/services/logging.googleapis.com",
+      "level": "project",
+      "scopes": [
+        "workloads"
+      ]
+    },
+    {
+      "asset_type": "storage.googleapis.com/Bucket",
+      "container": "projects/200000000021",
+      "key": "//storage.googleapis.com/acme-dev-wif-test-0",
+      "level": "project",
+      "scopes": [
+        "workloads"
+      ]
+    },
+    {
+      "asset_type": "storage.googleapis.com/Bucket",
+      "container": "projects/200000000021",
+      "key": "//storage.googleapis.com/acme-dev-wif-test-0#iam",
+      "level": "project",
+      "scopes": [
+        "workloads"
+      ]
+    }
+  ]
+}

@@ -41,6 +41,21 @@ variable "project_id" {
   type        = string
 }
 
+variable "random_secret_byte_length" {
+  description = "Byte length of the generated random shared secret."
+  type        = number
+  default     = 16
+  nullable    = false
+  validation {
+    condition = (
+      var.random_secret_byte_length >= 1 &&
+      var.random_secret_byte_length <= 96 &&
+      floor(var.random_secret_byte_length) == var.random_secret_byte_length
+    )
+    error_message = "Byte length must be an integer between 1 and 96."
+  }
+}
+
 variable "region" {
   description = "Region used for resources."
   type        = string

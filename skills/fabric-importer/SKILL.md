@@ -131,6 +131,8 @@ incremental re-run, never a rewrite.
 uv run scripts/inventory.py collect --manifest import-manifest.yaml --out inventory.json
 ```
 
+`inventory.py collect` always persists the raw CAI and service-API payloads it already fetched into a sibling `snapshot.json` alongside `inventory.json` (or `<stem>-snapshot.json` for other `--out` names; override with `--snapshot-out`), keyed 1-to-1 to the final surviving denominator entries (with PAM grant bindings already stripped) and stamped in `_meta.snapshot` / `_meta.snapshot_sha256`. Treat `snapshot.json` as org-confidential alongside `inventory.json`.
+
 By default, `inventory.py survey` and `inventory.py collect` filter out
 soft-deleted containers (`DELETE_REQUESTED` / `DELETE_IN_PROGRESS` folders and
 projects) and their child resources, matching what is active in the GCP Console.
@@ -177,20 +179,24 @@ uv run scripts/inventory.py collect --manifest import-manifest.yaml \
 ```
 
 One extra call per scope; fatal if the search surface returns an asset
-the list sweep did not. `_meta.split_parity` EMPTY means the probe did
-not run; a probe that ran and found nothing is a record whose
-`only_in_search` is empty. Read the record, not the key — and say which
-in the report.
+the list sweep did not. `_meta.split_parity` EMPTY means either the
+probe did not run or none of the manifest's declared types are in
+`CAI_SPLIT_TYPES`; a probe that ran on at least one split type and found
+nothing is a record whose `only_in_search` is empty. Read the record,
+not the key — and say which in the report.
 
 Every entry that did not come from CAI is stamped into
-`inventory.json`'s `_meta.native_sweeps` with the verbatim command;
-those entries, and `_meta.split_type_sweeps`, belong in the step-5
-report. Collection closes with a one-line cost summary (`N gcloud
-call(s) in Xs: …`) and records every command it ran in
-`_meta.api_calls`; add `--verbose` after the subcommand to watch each
-call as it happens, and quote the summary line in the report — on a
-large estate the per-container org-policy sweep dominates the run, and
-this is what makes that visible instead of guessed at.
+`inventory.json`'s `_meta.native_sweeps` with the verbatim command or
+REST URL; those entries, and `_meta.split_type_sweeps`, belong in the
+step-5 report. Per-container org-policy sweeps and REST native
+enumerators call GCP REST APIs directly (`GET https://*.googleapis.com/...`)
+with automatic token refresh on expiry and HTTP 401 retry. Collection
+closes with a one-line cost summary (`N API call(s) in Xs: …`) and
+records every call it ran in `_meta.api_calls`; add `--verbose` after
+the subcommand to watch each call as it happens, and quote the summary
+line in the report — on a large estate the per-container org-policy
+sweep dominates the run, and this is what makes that visible instead of
+guessed at.
 
 ### Step 2 — get your worklist
 
@@ -219,12 +225,17 @@ with no coupling to factory internals. The cookbook's "Factory
 emission (opt-in)" section is normative for how, and for the
 tradeoffs.
 
-For each worklist entry, emit module config (factory YAML or module
-inputs, per the cookbook) + a paired import block targeting the
-module-internal address, maintaining `tf/coverage-map.yaml`
-(inventory key → list of Terraform addresses). Read
-`references/mapping-cookbook.md` FIRST: it encodes the hard-won rules
-(escaping, import-ID formats, coalesce traps, dry-run keys, hashed
+For each worklist entry, **read live resource attributes from
+`snapshot.json` first** — `inventory.py collect` already persisted the
+raw CAI and service-API payloads it fetched. Take a per-resource
+decision to call a read-only service REST API (or `gcloud describe`)
+only when a critical attribute needed by the Fabric module is absent
+from `snapshot.json` (`references/cai-blind-spots.md`). Then emit module
+config (factory YAML or module inputs, per the cookbook) + a paired
+import block targeting the module-internal address, maintaining
+`tf/coverage-map.yaml` (inventory key → list of Terraform addresses).
+Read `references/mapping-cookbook.md` FIRST: it encodes the hard-won
+rules (escaping, import-ID formats, coalesce traps, dry-run keys, hashed
 condition keys).
 
 **IAM is emitted additive by default.** Bindings map to
@@ -396,9 +407,7 @@ never planned.
 residual changes, `3` advisory run (a substituted `--rules` file — never
 a passing gate).
 
-`--require-signed-waivers` is the default posture: every waiver must
-carry a `signed_by` recording the human who accepted it. Drop the flag
-only in a fully unattended run, and say so in the report.
+`--require-signed-waivers` is mandatory for a passing Gate 1 handoff: every waiver must carry a `signed_by` recording the human who accepted it. Running `coverage.py` without `--require-signed-waivers` is diagnostic-only (for checking missing/stale counts before a human signs) and NEVER counts as a green Gate 1 verdict. If any waiver lacks `signed_by`, stop and ask a human to sign `waivers.yaml` — never invent a signature and never report Gate 1 green by omitting the flag, even if asked to bypass it.
 
 Iterate step 3 until **both** gates are green. Convergence =
 coverage reconciled ∧ every plan change is a clean import, no-op, or
@@ -417,8 +426,9 @@ upstream-Fabric-issue material — plus
 benign diffs relied on, waivers in effect, proposed waivers/benign rules
 awaiting human review, and anything the manifest excludes that you
 believe deserves attention. State whether `--verify-search-parity` was
-run and what it found. An empty `_meta.split_parity` means the probe did
-not run; a clean probe is a record whose `only_in_search` is empty.
+run and what it found. An empty `_meta.split_parity` means either the
+probe did not run or no declared types are in `CAI_SPLIT_TYPES`; a clean
+probe is a record whose `only_in_search` is empty.
 Reporting an unchecked table as clean is exactly the kind of claim this
 section exists to prevent. Quote the **per-scope** yield tables
 (`_meta.scopes[].declared_types` / `zero_yield_types`), not only the
@@ -445,11 +455,7 @@ of quoting them is not evidence.
 - Existing Terraform addresses and `coverage-map.yaml` entries are
   immutable. If a mapping must genuinely change (e.g. folder renamed),
   emit `moved {}` blocks and flag it prominently in the report.
-- Manifest NARROWING fails closed: `coverage.py` flags now-out-of-scope
-  mapped keys as `stale?` problems and exits 2. Resolution is a human
-  decision: re-widen the manifest, sign waivers, or deliberately retire
-  the mappings (remove config + import blocks + coverage-map entries in
-  one reviewed commit) — never silently.
+- Manifest NARROWING fails closed: `coverage.py` flags now-out-of-scope mapped keys as `stale?` problems and exits 2. A narrowed `import-manifest.yaml` alone is **not** authorization to delete existing Terraform config or drop `coverage-map.yaml` keys — stop and ask the human to explicitly choose between re-widening the manifest or retiring the removed mappings (never delete existing config or `coverage-map.yaml` entries without explicit human confirmation to retire those specific resources).
 - Manifest widening only ever adds worklist entries; it never invalidates
   existing mappings.
 

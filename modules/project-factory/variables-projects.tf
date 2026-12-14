@@ -34,6 +34,7 @@ variable "projects" {
         location    = optional(string)
       }))
     })), {})
+    auto_create_network = optional(bool)
     automation = optional(object({
       project = string
       prefix  = optional(string)
