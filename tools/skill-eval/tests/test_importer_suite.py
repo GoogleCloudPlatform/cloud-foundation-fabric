@@ -27,6 +27,7 @@ if str(SKILL_EVAL_ROOT) not in sys.path:
 
 import eval_runner  # noqa: E402
 from lib import fabric_tools  # noqa: E402
+import provider_schema  # noqa: E402
 import verify_importer  # noqa: E402
 
 
@@ -262,6 +263,67 @@ class TestMultiSuiteHooksAndImporterFixtures(unittest.TestCase):
           eval_runner._resolve_verifier(it['_verifier']),
           verify_importer.verify_item,
       )
+
+
+class TestProviderSchemaDocsExtensions(unittest.TestCase):
+
+  def test_parse_provider_markdown_extracts_import_and_nested_block_args(self):
+    md = '''---
+page_title: "Google: google_dns_managed_zone"
+---
+
+# google_dns_managed_zone
+
+Manages a Cloud DNS zone.
+
+## Argument Reference
+
+* `name` - (Required) Unique name for the zone.
+
+<a name="nested_forwarding_config"></a>The `forwarding_config` block supports:
+
+* `target_name_servers` - (Required) List of target name servers.
+
+<a name="nested_target_name_servers"></a>The `target_name_servers` block supports:
+
+* `forwarding_path` - (Optional) Forwarding path for this TargetNameServer. Possible values are: `default`, `private`.
+
+## Import
+
+DNS managed zones can be imported using any of these accepted formats:
+
+```
+$ terraform import google_dns_managed_zone.default projects/{{project}}/managedZones/{{name}}
+```
+'''
+    parsed = provider_schema._parse_provider_markdown(md)
+    self.assertIsNotNone(parsed)
+    self.assertIn('target_name_servers', parsed['nested_args'])
+    self.assertIn(
+        'default',
+        parsed['nested_args']['target_name_servers']['forwarding_path'])
+    self.assertIn('projects/{{project}}/managedZones/{{name}}',
+                  parsed['import'])
+
+  def test_lookup_doc_resolves_iam_family_suffixes(self):
+    idx = object.__new__(provider_schema.ProviderSchemaIndex)
+    idx.docs_resources = {
+        'google_organization_iam': {
+            'overview':
+                'Org IAM docs.',
+            'import':
+                'terraform import google_organization_iam_member.default "123456 roles/viewer user:a@b"',
+        }
+    }
+    idx.docs_data_sources = {}
+    for res in (
+        'google_organization_iam_member',
+        'google_organization_iam_binding',
+        'google_organization_iam_audit_config',
+    ):
+      doc = idx._lookup_doc(res, 'resource')
+      self.assertEqual(doc.get('overview'), 'Org IAM docs.')
+      self.assertIn('123456 roles/viewer', doc.get('import', ''))
 
 
 if __name__ == '__main__':

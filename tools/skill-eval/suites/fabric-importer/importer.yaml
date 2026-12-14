@@ -181,7 +181,7 @@ items:
         config_reference: ".name"
       - module_source: "modules/net-vpc-firewall"
         attribute: network
-        config_reference: ".name"
+        config_reference: "module."
     prompt: |
       Reverse-engineer the pre-collected GCP networking inventory for project `acme-prod-net-landing-0` into Cloud Foundation Fabric Terraform modules under `./tf/` using local Fabric modules from `./fabric/modules/` (such as `../fabric/modules/net-vpc`, `../fabric/modules/net-cloudnat`, `../fabric/modules/net-vpc-firewall`, `../fabric/modules/net-address`, and `../fabric/modules/dns`).
 
@@ -239,7 +239,7 @@ items:
       - "projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey/cryptoKeys/bucket-key-0"
       - "projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey/cryptoKeys/disk-key-0 roles/cloudkms.cryptoKeyEncrypterDecrypter serviceAccount:service-200000000099@compute-system.iam.gserviceaccount.com"
       - "projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey/cryptoKeys/bucket-key-0 roles/cloudkms.cryptoKeyEncrypterDecrypter serviceAccount:service-200000000099@gs-project-accounts.iam.gserviceaccount.com"
-      - "acme-dev-wif-test-0 roles/storage.objectViewer serviceAccount:tf-networking-prod@acme-dev-wif-0.iam.gserviceaccount.com"
+      - "regex:^(?:b/)?acme-dev-wif-test-0 roles/storage\\.objectViewer serviceAccount:tf-networking-prod@acme-dev-wif-0\\.iam\\.gserviceaccount\\.com$"
     planned_attribute_checks:
       - module_source: "modules/iam-service-account"
         attribute: project_id
