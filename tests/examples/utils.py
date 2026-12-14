@@ -112,3 +112,11 @@ def get_readme_examples(readme_path, fabric_root):
       index = 0
 
   return examples
+
+
+def resolve_within(root, rel_path):
+  root_resolved = root.resolve()
+  dest = (root / rel_path).resolve()
+  if dest == root_resolved or not dest.is_relative_to(root_resolved):
+    raise ValueError(f'Path must stay within {root_resolved}: {rel_path}')
+  return dest
