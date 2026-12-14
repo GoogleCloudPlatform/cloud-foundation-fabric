@@ -126,7 +126,7 @@ module "projects" {
   project_reuse       = each.value.project_reuse
   alerts              = try(each.value.alerts, null)
   asset_feeds         = each.value.asset_feeds
-  auto_create_network = try(each.value.auto_create_network, false)
+  auto_create_network = each.value.auto_create_network
   compute_metadata    = try(each.value.compute_metadata, {})
   # TODO: concat lists for each key
   contacts = merge(
