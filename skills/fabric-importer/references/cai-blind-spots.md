@@ -30,16 +30,17 @@ absent; it is a reason to enumerate it differently.
 The ladder, in order of preference:
 
 1. **CAI** (`gcloud asset list`, `asset search-all-resources`) — default,
-   because one sweep covers a whole hierarchy and returns ancestry.
-2. **`gcloud <service> list|describe`** — the preferred alternative.
-   Read-only, already installed, already authenticated as the run's
-   read-only identity, and machine-readable with `--format=json`.
-   Declare it in the manifest as a native enumerator (below) so the
-   entries land in `inventory.json` like any others.
-3. **The service REST API** (`curl` with `gcloud auth print-access-token`)
-   — only where gcloud has no surface at all. Enumerate out of band,
-   record the exact call in the run report, and treat any assets found
-   as in scope for mapping.
+   because one sweep covers a whole hierarchy and returns ancestry (and
+   `inventory.py collect` persists the raw payloads into `snapshot.json`
+   so Step 3 does not re-fetch attributes CAI already returned).
+2. **Read-only service REST API (`enumerate.rest`)** — preferred for
+   container-scoped non-CAI types and per-container sweeps: direct HTTP
+   `GET` to `https://*.googleapis.com/...` with cached ADC/gcloud bearer
+   tokens (proactively refreshed and retried once on HTTP 401), avoiding
+   per-container `gcloud` subprocess overhead.
+3. **`gcloud <service> list|describe` (`enumerate.command`)** — fallback
+   when a CLI command is simpler or handles non-standard paging/shapes,
+   validated to allow read-only verbs only.
 4. **A signed waiver plus a run-report entry** — the last resort, and a
    deliberate, attributed decision. "Not enumerable" is a fact to
    publish, never a silence.
@@ -206,7 +207,7 @@ denominator for a human to waive, never drop it silently.
 
 | Asset type | How it is enumerated | Status |
 |---|---|---|
-| `iam.googleapis.com/DenyPolicy` | `gcloud iam policies list --kind=denypolicies --attachment-point=cloudresourcemanager.googleapis.com/<container>` | Command shape verified against gcloud 576; payload shape not yet exercised live |
+| `iam.googleapis.com/DenyPolicy` | `GET https://iam.googleapis.com/v2/policies/cloudresourcemanager.googleapis.com%2F{container_url}/denypolicies` (`items_field: policies`) | REST endpoint verified live (HTTP 200); non-empty payload shape not yet exercised live |
 
 The table is short on purpose. To qualify, an enumerator has to be
 hierarchy-container-scoped, read-only, JSON-emitting, and produce a key
@@ -223,33 +224,33 @@ to the table, so the next run starts with it.
 
 ## Declaring a native enumerator
 
-A manifest type entry may carry an `enumerate:` block. The type is then
-never sent to CAI; the declared gcloud command runs once per in-scope
-container at the type's `levels`, and its JSON becomes inventory
-entries:
+A manifest type entry may carry an `enumerate:` block declaring either a
+read-only REST `GET` endpoint (`rest:`) or a read-only `gcloud` command
+(`command:`). The type is then never sent to CAI; the enumerator runs
+once per in-scope container at the type's `levels`, and its JSON becomes
+both inventory entries and `snapshot.json` payloads:
 
 ```yaml
     types:   # a scope's own list — the only position types are declared in
-      # IAM deny policies: managed by modules/organization,
-      # modules/folder and modules/project, and absent from the CAI
-      # catalogue entirely.
+      # Preferred: direct read-only REST GET (avoids per-container gcloud startup).
       - type: iam.googleapis.com/DenyPolicy
         levels: [organization, folder]
         enumerate:
-          # `gcloud` is implicit and is the only executable a manifest
-          # can name. The tool appends --format=json and one container
-          # argument.
-          command: [iam, policies, list, --kind=denypolicies]
-          # Optional: the shape of that container argument, when the
-          # command does not take --organization/--folder/--project=<id>.
-          # Fields: {container} (e.g. organizations/1) and
-          # {container_id} (1).
-          container_arg: '--attachment-point=cloudresourcemanager.googleapis.com/{container}'
-          # Key template. Fields: {container}, {container_id} and
-          # {item.<dotted.path>} into each returned JSON object. Where
-          # the type has a CAI name format, mirror it, so entries from
-          # the two sources dedupe instead of double-counting.
-          key: '//iam.googleapis.com/{container}/denypolicies/{item.name}'
+          rest:
+            # Must use https://*.googleapis.com and include {container},
+            # {container_id}, or {container_url} (URL-encoded container path).
+            url: 'https://iam.googleapis.com/v2/policies/cloudresourcemanager.googleapis.com%2F{container_url}/denypolicies'
+            # Optional: JSON array field for paginated list responses.
+            items_field: policies
+          key: '//iam.googleapis.com/{item.name}'
+
+      # Alternative: read-only gcloud command (`gcloud` is implicit).
+      - type: example.googleapis.com/Widget
+        levels: [project]
+        enumerate:
+          command: [widgets, list]
+          container_arg: '--parent={container}'
+          key: '//example.googleapis.com/{container}/widgets/{item.name}'
 ```
 
 Declared in one scope's list, the command runs only for that scope's

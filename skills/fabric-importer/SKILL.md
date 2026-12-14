@@ -131,6 +131,8 @@ incremental re-run, never a rewrite.
 uv run scripts/inventory.py collect --manifest import-manifest.yaml --out inventory.json
 ```
 
+`inventory.py collect` always persists the raw CAI and service-API payloads it already fetched into a sibling `snapshot.json` alongside `inventory.json` (or `<stem>-snapshot.json` for other `--out` names; override with `--snapshot-out`), keyed 1-to-1 to the final surviving denominator entries (with PAM grant bindings already stripped) and stamped in `_meta.snapshot` / `_meta.snapshot_sha256`. Treat `snapshot.json` as org-confidential alongside `inventory.json`.
+
 By default, `inventory.py survey` and `inventory.py collect` filter out
 soft-deleted containers (`DELETE_REQUESTED` / `DELETE_IN_PROGRESS` folders and
 projects) and their child resources, matching what is active in the GCP Console.
@@ -184,14 +186,17 @@ nothing is a record whose `only_in_search` is empty. Read the record,
 not the key — and say which in the report.
 
 Every entry that did not come from CAI is stamped into
-`inventory.json`'s `_meta.native_sweeps` with the verbatim command;
-those entries, and `_meta.split_type_sweeps`, belong in the step-5
-report. Collection closes with a one-line cost summary (`N gcloud
-call(s) in Xs: …`) and records every command it ran in
-`_meta.api_calls`; add `--verbose` after the subcommand to watch each
-call as it happens, and quote the summary line in the report — on a
-large estate the per-container org-policy sweep dominates the run, and
-this is what makes that visible instead of guessed at.
+`inventory.json`'s `_meta.native_sweeps` with the verbatim command or
+REST URL; those entries, and `_meta.split_type_sweeps`, belong in the
+step-5 report. Per-container org-policy sweeps and REST native
+enumerators call GCP REST APIs directly (`GET https://*.googleapis.com/...`)
+with automatic token refresh on expiry and HTTP 401 retry. Collection
+closes with a one-line cost summary (`N API call(s) in Xs: …`) and
+records every call it ran in `_meta.api_calls`; add `--verbose` after
+the subcommand to watch each call as it happens, and quote the summary
+line in the report — on a large estate the per-container org-policy
+sweep dominates the run, and this is what makes that visible instead of
+guessed at.
 
 ### Step 2 — get your worklist
 
@@ -220,12 +225,17 @@ with no coupling to factory internals. The cookbook's "Factory
 emission (opt-in)" section is normative for how, and for the
 tradeoffs.
 
-For each worklist entry, emit module config (factory YAML or module
-inputs, per the cookbook) + a paired import block targeting the
-module-internal address, maintaining `tf/coverage-map.yaml`
-(inventory key → list of Terraform addresses). Read
-`references/mapping-cookbook.md` FIRST: it encodes the hard-won rules
-(escaping, import-ID formats, coalesce traps, dry-run keys, hashed
+For each worklist entry, **read live resource attributes from
+`snapshot.json` first** — `inventory.py collect` already persisted the
+raw CAI and service-API payloads it fetched. Take a per-resource
+decision to call a read-only service REST API (or `gcloud describe`)
+only when a critical attribute needed by the Fabric module is absent
+from `snapshot.json` (`references/cai-blind-spots.md`). Then emit module
+config (factory YAML or module inputs, per the cookbook) + a paired
+import block targeting the module-internal address, maintaining
+`tf/coverage-map.yaml` (inventory key → list of Terraform addresses).
+Read `references/mapping-cookbook.md` FIRST: it encodes the hard-won
+rules (escaping, import-ID formats, coalesce traps, dry-run keys, hashed
 condition keys).
 
 **IAM is emitted additive by default.** Bindings map to
