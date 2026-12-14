@@ -387,11 +387,14 @@ discipline as `_meta.split_parity`: read the record, not the key.
   shape 1 applies means shipping a benign entry that a one-line config
   change would have removed. Never an unguarded attribute rule in
   either case.
+- **API-to-provider casing and enum mismatches:** CAI and REST API JSON payloads frequently use uppercase enum strings or API-shaped values (for example `"DEFAULT"` / `"PRIVATE"`) where the Terraform provider schema or Fabric module expects lowercase or differently named values. `terraform validate` skips many provider-level enum checks that `terraform plan` rejects — always check the provider schema/docs and module `variables.tf` before copying API enum values verbatim.
+- **Module default-created sub-resources:** Many Fabric modules enable convenience sub-resources by default (`default = true` or non-empty default maps/lists/objects — e.g. default routes, default firewall rules, automatic service agents, default sub-configs). Before emitting a module call, scan its `variables.tf` and `*.tf` for defaults that instantiate resources absent from `inventory.json`, and explicitly disable or empty them so `terraform plan` does not plan unintended creations.
+- **Factory `fileset()` path resolution:** Across every Fabric module that accepts `factories_config` directory paths, Terraform evaluates `fileset()` relative to the **root module working directory** (`tf/`), never relative to the child module directory (`../fabric/modules/...`). Always pass root-relative paths such as `"data/..."` (or `"${path.root}/data/..."`), never `"../../../tf/data/..."`; because modules wrap `fileset()` in `try(..., [])`, a wrong relative path silently produces zero resources while still passing `terraform validate`.
 - ForceNew inputs: for every module, check which inputs are ForceNew on
   the underlying resource and mirror live values exactly BEFORE the
   first plan. A destroy/create pair on an imported resource is always a
   mapping error. Known cases: network/subnet `description` (r9), log
-  bucket `parent` format (r10).
+  bucket `parent` format (r10). **Optional + Computed ForceNew attributes:** when a cloud-assigned ForceNew attribute (such as a GCP-allocated static external IP address) is `Optional + Computed` in the provider schema and omitted by a Fabric module, leaving it unset in HCL preserves the imported state value with zero diff — that is **not** a capability gap. Only fall back to a raw resource when the module actively conflicts with or cannot express a user-configured live attribute.
 - **Silently dropped module inputs.** Terraform's object type conversion
   DISCARDS attributes a module's variable type does not declare — with
   no error and no warning. `terraform validate` returns Success. So a
@@ -610,7 +613,7 @@ let plan tell you: it errors loudly and safely on a wrong ID.
 - `parameters` must be a JSON string (the module feeds it to
   `templatestring()`), serialized deterministically
   (`json.dumps(..., sort_keys=True)`) (verified r3).
-- Factory `fileset()` is non-recursive: filenames are `<constraint>.yaml`, never subdirectories. **Path resolution trap:** Terraform evaluates `fileset()` relative to the **root module working directory** (`tf/`), NOT relative to the child module directory (`../fabric/modules/organization`). Pass root-relative paths such as `"data/org-policies"` (or `"${path.root}/data/org-policies"`), never `"../../../tf/data/..."`. Because `modules/organization` wraps `fileset()` in `try(..., [])`, a wrong relative path silently produces zero resources and still passes `terraform validate`. Inline `org_policies` and `org_policy_custom_constraints` HCL maps are also valid when a scope has only a handful of constraints.
+- Factory `fileset()` is non-recursive: filenames are `<constraint>.yaml`, never subdirectories (and see the universal `fileset()` root-CWD path rule above). Inline `org_policies` and `org_policy_custom_constraints` HCL maps are also valid for small sets.
 - Value lists are ordered attributes: preserve live order (verified r3).
 - **Verbatim condition expressions**: Condition expressions in org policy
   rules returned by the API can carry a trailing newline (`\n`). In factory
@@ -619,7 +622,7 @@ let plan tell you: it errors loudly and safely on a wrong ID.
 
 ### Organization: custom roles
 
-- Factory configuration: `factories_config = { custom_roles = "<path>" }` (where `<path>` resolves relative to the Terraform root directory `tf/`, e.g. `"data/custom-roles"`, never relative to the module directory; inline `custom_roles` HCL maps are also valid for small sets).
+- Factory configuration: `factories_config = { custom_roles = "<path>" }` (root-relative path per the universal `fileset()` rule above; inline `custom_roles` HCL maps are also valid for small sets).
 - Factory YAML schema: `includedPermissions: [...]` (matching the IAM
   API attribute), `title`, `description`, `stage` (verified r5).
 - Title/description/stage need a Fabric ref containing PR #4102
@@ -681,9 +684,9 @@ let plan tell you: it errors loudly and safely on a wrong ID.
   `organization` / `folder` / `project`.
 - Audit configs map to `logging_data_access` on `modules/organization`
   (verified r3).
-- Conditional IAM import IDs require a non-empty condition title, and the token count depends on the resource type:
-  - **Additive (`google_*_iam_member`, default)**: 4 space-separated tokens — `<container> <role> <member> <condition_title>` (never omit `<member>`).
-  - **Authoritative (`google_*_iam_binding`, opt-in)**: 3 space-separated tokens — `<container> <role> <condition_title>`.
+- Conditional IAM import IDs require a non-empty condition title, and both the container prefix and token count depend on the resource type (always verify against the provider's import format: bare numeric `<org_id>` for organization IAM/audit configs, `folders/<folder_id>` for folders, bare `<project_id>` for projects):
+  - **Additive (`google_*_iam_member`, default)**: 4 space-separated tokens — `<org_id | folders/<id> | project_id> <role> <member> <condition_title>` (never omit `<member>`).
+  - **Authoritative (`google_*_iam_binding`, opt-in)**: 3 space-separated tokens — `<org_id | folders/<id> | project_id> <role> <condition_title>`.
 - **Multi-module state consolidation**: When inferring from Terraform
   state where IAM for the same scope/role is split across multiple module
   instances (e.g. `module.organization`, `module.organization-iam`, or
@@ -847,7 +850,6 @@ let plan tell you: it errors loudly and safely on a wrong ID.
   other tooling may carry anything at all. Mirror the live value
   explicitly; an unset `description` silently plans the module default
   over whatever is there.
-- **Forwarding path casing trap (CAI vs Terraform):** CAI `forwardingConfig.targetNameServers[].forwardingPath` returns uppercase `"DEFAULT"` or `"PRIVATE"`, whereas `google_dns_managed_zone` (and `modules/dns` `zone_config.forwarding.forwarders`) requires lowercase `"default"` or `"private"`. Passing uppercase `"DEFAULT"` passes `terraform validate` and fails `terraform plan`; always lowercase `forwardingPath`.
 - Lives in `project-<key>.tf`.
 
 ### Cloud Routers and NAT (`modules/net-cloudnat`) — verified r12
@@ -1041,7 +1043,6 @@ let plan tell you: it errors loudly and safely on a wrong ID.
 ### VPC networks (`modules/net-vpc`) — verified r3/r9
 
 - Module inputs to addresses: `subnets` → `subnetwork["<region>/<name>"]`; `subnets_proxy_only` → `proxy_only[...]`; `subnets_private_nat` → `private_nat[...]`; `routes = {<key> = {...}}` → `gateway["<key>"]` with route name `<net>-<key>`; `create_googleapis_routes` → `gateway["<name>-googleapis"]`.
-- **Default `create_googleapis_routes` trap:** `modules/net-vpc` defaults `create_googleapis_routes` to `{ private = true, restricted = true, directpath = true }`, which automatically plans 3 `google_compute_route.gateway["*-googleapis"]` resources. When importing a VPC whose Google APIs routes are absent or outside scope, explicitly set `create_googleapis_routes = null` (or disable the absent ones) so `terraform plan` does not attempt unintended route creations.
 - ForceNew description alignment: `description` is ForceNew on network
   and subnet resources, and the module supplies defaults that override
   live strings, planning delete/create. Set descriptions to the exact

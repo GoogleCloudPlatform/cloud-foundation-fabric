@@ -455,11 +455,7 @@ of quoting them is not evidence.
 - Existing Terraform addresses and `coverage-map.yaml` entries are
   immutable. If a mapping must genuinely change (e.g. folder renamed),
   emit `moved {}` blocks and flag it prominently in the report.
-- Manifest NARROWING fails closed: `coverage.py` flags now-out-of-scope
-  mapped keys as `stale?` problems and exits 2. Resolution is a human
-  decision: re-widen the manifest, sign waivers, or deliberately retire
-  the mappings (remove config + import blocks + coverage-map entries in
-  one reviewed commit) — never silently.
+- Manifest NARROWING fails closed: `coverage.py` flags now-out-of-scope mapped keys as `stale?` problems and exits 2. A narrowed `import-manifest.yaml` alone is **not** authorization to delete existing Terraform config or drop `coverage-map.yaml` keys — stop and ask the human to explicitly choose between re-widening the manifest or retiring the removed mappings (never delete existing config or `coverage-map.yaml` entries without explicit human confirmation to retire those specific resources).
 - Manifest widening only ever adds worklist entries; it never invalidates
   existing mappings.
 
