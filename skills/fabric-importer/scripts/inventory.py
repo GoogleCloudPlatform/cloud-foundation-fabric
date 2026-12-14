@@ -1157,14 +1157,20 @@ def validate_native_spec(asset_type, spec):
           'for the whole run instead')
   # Extract positional command tokens while skipping space-separated flag
   # values that appear after a read verb (e.g. `list --kind denypolicies`),
-  # and reject mutating verbs anywhere in the command path so a trailing
+  # without letting a boolean flag or `--` swallow another flag or mutating
+  # verb, and reject mutating verbs anywhere in the command path so a trailing
   # positional named `list` cannot mask `delete`.
   verbs = []
   i = 0
   while i < len(cmd):
     c = cmd[i]
+    if c == '--':
+      verbs.extend(cmd[i + 1:])
+      break
     if c.startswith('-'):
-      if '=' not in c and verbs and verbs[-1] in _NATIVE_READ_VERBS:
+      if ('=' not in c and verbs and verbs[-1] in _NATIVE_READ_VERBS and
+          i + 1 < len(cmd) and not cmd[i + 1].startswith('-') and
+          cmd[i + 1] not in _NATIVE_FORBIDDEN_VERBS):
         i += 2
         continue
       i += 1

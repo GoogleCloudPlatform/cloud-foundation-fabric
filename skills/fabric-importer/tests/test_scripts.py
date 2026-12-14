@@ -4973,6 +4973,26 @@ class TestHardeningRegressions(unittest.TestCase):
             'command': ['iam', 'policies', 'list', '--kind', 'denypolicies'],
             'key': '{item.name}',
         })
+    # Boolean flag before a space-separated value flag must pass.
+    inventory.validate_native_spec(
+        'x/Y', {
+            'command': [
+                'iam', 'policies', 'list', '--show-deleted', '--kind',
+                'denypolicies'
+            ],
+            'key': '{item.name}',
+        })
+    # Boolean flag or `--` cannot mask a trailing mutating verb or positional.
+    for bad_cmd in (
+        ['iam', 'policies', 'list', '--show-deleted', 'delete'],
+        ['iam', 'policies', 'list', '--', 'delete'],
+        ['iam', 'policies', 'list', '--', 'extra'],
+    ):
+      with self.assertRaises(SystemExit):
+        inventory.validate_native_spec('x/Y', {
+            'command': bad_cmd,
+            'key': '{item.name}',
+        })
     # Newly forbidden flags in command must fail.
     for flag in ('--flags-file=/tmp/f.yaml', '--account=a@example.com',
                  '--configuration=alt'):

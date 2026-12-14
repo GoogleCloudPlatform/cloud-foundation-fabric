@@ -136,13 +136,13 @@ rules:
       labels: {}
       terraform_labels: {}
     # Guard: when importing a resource that already carries live user labels,
-    # Google provider v7 reports labels and terraform_labels as {} -> {...}
+    # Google provider v7/v8 reports labels and terraform_labels as {} -> {...}
     # while effective_labels already matches the live labels on the API.
     # If effective_labels moves too, this is a real label write and stays
     # residual.
     when_unchanged: [effective_labels]
     reason: >-
-      Google provider v7 emits `labels` and `terraform_labels` as {} -> {...}
+      Google provider v7/v8 emits `labels` and `terraform_labels` as {} -> {...}
       during import preview on resources with existing live user labels while
       effective_labels is unchanged and matches live state with zero
       underlying mutation.
