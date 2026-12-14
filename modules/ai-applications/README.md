@@ -177,7 +177,76 @@ module "ai-applications" {
 # tftest modules=1 resources=4
 ```
 
-With the `security_settings_config` you can control every security aspect of the agent, including the creation of the DLP inspect and deidentify templates.
+With `chat_agent_security_configs` you can control the security settings of the agent, including audio export and the creation of Cloud DLP inspect and deidentify templates.
+
+```hcl
+module "ai-applications" {
+  source     = "./fabric/modules/ai-applications"
+  name       = "my-chat-app"
+  project_id = var.project_id
+  data_stores_configs = {
+    data-store-1 = {
+      solution_types = ["SOLUTION_TYPE_CHAT"]
+    }
+  }
+  engines_configs = {
+    data_store_ids = ["data-store-1"]
+    chat_engine_config = {
+      company_name          = "Google"
+      default_language_code = "en"
+      time_zone             = "America/Los_Angeles"
+      agent_config = {
+        security_settings_config = {
+          create = true
+        }
+      }
+    }
+  }
+  chat_agent_security_configs = {
+    redaction_strategy = "REDACT_WITH_SERVICE"
+    redaction_scope    = "REDACT_DISK_STORAGE"
+    audio_export_settings = {
+      audio_export_pattern   = "export"
+      audio_format           = "OGG"
+      enable_audio_redaction = true
+      gcs_bucket_config = {
+        location = "EU"
+        name     = "audio-export"
+        prefix   = "my-chat"
+      }
+    }
+    dlp_inspect_template = {
+      info_types = {
+        EMAIL_ADDRESS = {}
+      }
+      custom_info_types = {
+        INTERNAL_ID = {
+          regex = {
+            pattern = "ID-[0-9]{6}"
+          }
+        }
+      }
+    }
+    dlp_deidentify_template = {
+      info_type_transformations = {
+        transformations = [
+          {
+            info_types = [{ name = "EMAIL_ADDRESS" }]
+            primitive_transformation = {
+              replace_config = {
+                new_value = {
+                  string_value = "[REDACTED]"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
+# tftest modules=2 resources=7 inventory=security-settings.yaml
+```
 
 You can also reference an existing security profile by passing its id.
 
@@ -372,14 +441,14 @@ module "ai-applications" {
 
 | name | description | type | required | default |
 |---|---|:---:|:---:|:---:|
-| [name](variables.tf#L506) | The name of the resources. | <code>string</code> | ✓ |  |
-| [project_id](variables.tf#L512) | The ID of the project where the data stores and the agents will be created. | <code>string</code> | ✓ |  |
+| [name](variables.tf#L591) | The name of the resources. | <code>string</code> | ✓ |  |
+| [project_id](variables.tf#L597) | The ID of the project where the data stores and the agents will be created. | <code>string</code> | ✓ |  |
 | [chat_agent_security_configs](variables.tf#L17) | The DLP security configurations for (Dialogflow CX) chat agents. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [context](variables.tf#L305) | Context-specific interpolations. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [data_stores_configs](variables.tf#L316) | The ai-applications datastore configurations. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [encryption_configs](variables.tf#L422) | CMEK configurations registered for the project, keyed by location (e.g. us, eu). Data stores and engines are created after keys are registered. KMS key format: 'projects/[PROJECT]/locations/[LOCATION]/keyRings/[RING]/cryptoKeys/[KEY_NAME]'. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [engines_configs](variables.tf#L433) | The AI applications engines configurations. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [location](variables.tf#L500) | Location where the data stores and agents will be created. | <code>string</code> |  | <code>&#34;global&#34;</code> |
+| [context](variables.tf#L390) | Context-specific interpolations. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [data_stores_configs](variables.tf#L401) | The ai-applications datastore configurations. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [encryption_configs](variables.tf#L507) | CMEK configurations registered for the project, keyed by location (e.g. us, eu). Data stores and engines are created after keys are registered. KMS key format: 'projects/[PROJECT]/locations/[LOCATION]/keyRings/[RING]/cryptoKeys/[KEY_NAME]'. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [engines_configs](variables.tf#L518) | The AI applications engines configurations. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [location](variables.tf#L585) | Location where the data stores and agents will be created. | <code>string</code> |  | <code>&#34;global&#34;</code> |
 
 ## Outputs
 

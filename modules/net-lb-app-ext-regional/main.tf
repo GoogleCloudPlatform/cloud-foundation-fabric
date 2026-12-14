@@ -34,6 +34,11 @@ locals {
     coalesce(var.ssl_certificates.certificate_ids, []),
     [for k, v in google_compute_region_ssl_certificate.default : v.id],
   )
+  proxy_ssl_policy = (
+    length(google_compute_region_ssl_policy.default) == 0
+    ? var.https_proxy_config.ssl_policy
+    : google_compute_region_ssl_policy.default[0].id
+  )
   region = lookup(local.ctx.locations, var.region, var.region)
 }
 
@@ -79,6 +84,22 @@ resource "google_compute_region_target_http_proxy" "default" {
   url_map                     = google_compute_region_url_map.default.id
 }
 
+resource "google_compute_region_ssl_policy" "default" {
+  count = (
+    var.protocol == "HTTPS" && var.https_proxy_config.ssl_policy_config != null
+    ? 1
+    : 0
+  )
+  project                   = local.project_id
+  region                    = local.region
+  name                      = coalesce(var.https_proxy_config.ssl_policy_config.name, var.name)
+  description               = var.https_proxy_config.ssl_policy_config.description
+  custom_features           = var.https_proxy_config.ssl_policy_config.custom_features
+  min_tls_version           = var.https_proxy_config.ssl_policy_config.min_tls_version
+  post_quantum_key_exchange = var.https_proxy_config.ssl_policy_config.post_quantum_key_exchange
+  profile                   = var.https_proxy_config.ssl_policy_config.profile
+}
+
 resource "google_compute_region_target_https_proxy" "default" {
   count                            = var.protocol == "HTTPS" ? 1 : 0
   project                          = local.project_id
@@ -89,7 +110,7 @@ resource "google_compute_region_target_https_proxy" "default" {
   http_keep_alive_timeout_sec      = var.https_proxy_config.http_keepalive_timeout
   server_tls_policy                = var.https_proxy_config.server_tls_policy
   ssl_certificates                 = length(local.proxy_ssl_certificates) == 0 ? null : local.proxy_ssl_certificates
-  ssl_policy                       = var.https_proxy_config.ssl_policy
+  ssl_policy                       = local.proxy_ssl_policy
   url_map                          = google_compute_region_url_map.default.id
 }
 

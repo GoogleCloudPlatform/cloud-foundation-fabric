@@ -221,6 +221,7 @@
   - ⁺**display_name**: *string*
   - ⁺**location**: *string*
   - ⁺**organization**: *string*
+  - **billing_account**: *string*
   - **enable_sovereign_controls**: *boolean*
   - **labels**: *reference([labels](#refs-labels))*
   - **partner**: *string*

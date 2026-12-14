@@ -65,6 +65,7 @@ variable "assured_workload_config" {
     display_name              = string
     location                  = string
     organization              = string
+    billing_account           = optional(string)
     enable_sovereign_controls = optional(bool)
     labels                    = optional(map(string), {})
     partner                   = optional(string)

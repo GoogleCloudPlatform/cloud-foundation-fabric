@@ -81,15 +81,22 @@ TF_TYPE_MAP = {
     # IAM
     'google_organization_iam_binding': ('iam', 'organization', {}),
     'google_organization_iam_member': ('iam', 'organization', {}),
+    'google_organization_iam_policy': ('iam', 'organization', {}),
     'google_folder_iam_binding': ('iam', 'folder', {}),
     'google_folder_iam_member': ('iam', 'folder', {}),
+    'google_folder_iam_policy': ('iam', 'folder', {}),
     'google_project_iam_binding': ('iam', 'project', {}),
     'google_project_iam_member': ('iam', 'project', {}),
+    'google_project_iam_policy': ('iam', 'project', {}),
     'google_service_account_iam_binding':
         ('iam.googleapis.com/ServiceAccount', 'project', {
             'iam': True
         }),
     'google_service_account_iam_member':
+        ('iam.googleapis.com/ServiceAccount', 'project', {
+            'iam': True
+        }),
+    'google_service_account_iam_policy':
         ('iam.googleapis.com/ServiceAccount', 'project', {
             'iam': True
         }),
@@ -106,11 +113,19 @@ TF_TYPE_MAP = {
         ('storage.googleapis.com/Bucket', 'project', {
             'iam': True
         }),
+    'google_storage_bucket_iam_policy':
+        ('storage.googleapis.com/Bucket', 'project', {
+            'iam': True
+        }),
     'google_tags_tag_value_iam_binding':
         ('cloudresourcemanager.googleapis.com/TagValue', 'organization', {
             'iam': True
         }),
     'google_tags_tag_value_iam_member':
+        ('cloudresourcemanager.googleapis.com/TagValue', 'organization', {
+            'iam': True
+        }),
+    'google_tags_tag_value_iam_policy':
         ('cloudresourcemanager.googleapis.com/TagValue', 'organization', {
             'iam': True
         }),
@@ -196,6 +211,7 @@ TF_TYPE_MAP = {
     'google_compute_network': ('compute.googleapis.com/Network', 'project', {}),
     'google_compute_subnetwork':
         ('compute.googleapis.com/Subnetwork', 'project', {}),
+    'google_compute_address': ('compute.googleapis.com/Address', 'project', {}),
     'google_compute_global_address':
         ('compute.googleapis.com/Address', 'project', {}),
     'google_compute_router': ('compute.googleapis.com/Router', 'project', {}),
@@ -224,17 +240,10 @@ TF_TYPE_MAP = {
     'google_network_connectivity_spoke':
         ('networkconnectivity.googleapis.com/Spoke', 'project', {}),
 
-    # Storage
-    'google_storage_managed_folder':
-        ('storage.googleapis.com/ManagedFolder', 'project', {}),
-    'google_storage_managed_folder_iam_binding':
-        ('storage.googleapis.com/ManagedFolder', 'project', {
-            'iam': True
-        }),
-    'google_storage_managed_folder_iam_member':
-        ('storage.googleapis.com/ManagedFolder', 'project', {
-            'iam': True
-        }),
+    # Storage: ManagedFolder is NOT supported by Cloud Asset Inventory
+    # (declaring storage.googleapis.com/ManagedFolder causes collect to exit 3),
+    # so it stays out of TF_TYPE_MAP deliberately and surfaces in the unmapped
+    # warning for manual triage.
 
     # KMS & Security
     'google_kms_key_ring': ('cloudkms.googleapis.com/KeyRing', 'project', {}),

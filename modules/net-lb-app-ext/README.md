@@ -29,6 +29,7 @@ Due to the complexity of the underlying resources, changes to the configuration 
     - [Cross Project Backend Services](#cross-project-backend-services)
   - [URL Map](#url-map)
   - [SSL Certificates](#ssl-certificates)
+  - [SSL Policy](#ssl-policy)
   - [Backend Authenticated TLS](#backend-authenticated-tls)
   - [Context](#context)
   - [Complex example](#complex-example)
@@ -873,6 +874,42 @@ module "glb-0" {
 # tftest modules=3 resources=12 fixtures=fixtures/compute-vm-group-bc.tf inventory=ssl-certificates.yaml e2e
 ```
 
+### SSL Policy
+
+An existing SSL policy can be attached to the HTTPS proxy via its id in `https_proxy_config.ssl_policy`, which is the preferred approach when a policy is shared by multiple load balancers. Alternatively, the module can create and attach a dedicated policy via `https_proxy_config.ssl_policy_config`; the policy name defaults to the load balancer name.
+
+```hcl
+module "glb-0" {
+  source     = "./fabric/modules/net-lb-app-ext"
+  project_id = var.project_id
+  name       = "glb-test-0"
+  backend_service_configs = {
+    default = {
+      backends = [
+        { group = module.compute-vm-group-b.group.id },
+        { group = module.compute-vm-group-c.group.id },
+      ]
+      protocol = "HTTP"
+    }
+  }
+  https_proxy_config = {
+    ssl_policy_config = {
+      min_tls_version = "TLS_1_2"
+      profile         = "MODERN"
+    }
+  }
+  protocol = "HTTPS"
+  ssl_certificates = {
+    managed_configs = {
+      default = {
+        domains = ["glb-test-0.example.org"]
+      }
+    }
+  }
+}
+# tftest modules=3 resources=11 fixtures=fixtures/compute-vm-group-bc.tf inventory=ssl-policy.yaml e2e
+```
+
 ### Backend Authenticated TLS
 
 This example shows how to configure Backend Authenticated TLS using the `tls_settings` block.
@@ -1331,7 +1368,7 @@ After provisioning this change, and verifying that the new certificate is provis
 | [backends.tf](./backends.tf) | Backend groups and backend buckets resources. | <code>google_compute_backend_bucket</code> |
 | [groups.tf](./groups.tf) | None | <code>google_compute_instance_group</code> |
 | [health-check.tf](./health-check.tf) | Health check resource. | <code>google_compute_health_check</code> |
-| [main.tf](./main.tf) | Module-level locals and resources. | <code>google_compute_global_forwarding_rule</code> · <code>google_compute_managed_ssl_certificate</code> · <code>google_compute_ssl_certificate</code> · <code>google_compute_target_http_proxy</code> · <code>google_compute_target_https_proxy</code> |
+| [main.tf](./main.tf) | Module-level locals and resources. | <code>google_compute_global_forwarding_rule</code> · <code>google_compute_managed_ssl_certificate</code> · <code>google_compute_ssl_certificate</code> · <code>google_compute_ssl_policy</code> · <code>google_compute_target_http_proxy</code> · <code>google_compute_target_https_proxy</code> |
 | [negs.tf](./negs.tf) | NEG resources. | <code>google_compute_global_network_endpoint</code> · <code>google_compute_global_network_endpoint_group</code> · <code>google_compute_network_endpoint</code> · <code>google_compute_network_endpoint_group</code> · <code>google_compute_region_network_endpoint_group</code> |
 | [outputs.tf](./outputs.tf) | Module outputs. |  |
 | [urlmap.tf](./urlmap.tf) | URL map resources. | <code>google_compute_url_map</code> |
@@ -1345,8 +1382,8 @@ After provisioning this change, and verifying that the new certificate is provis
 
 | name | description | type | required | default |
 |---|---|:---:|:---:|:---:|
-| [name](variables.tf#L140) | Load balancer name. | <code>string</code> | ✓ |  |
-| [project_id](variables.tf#L255) | Project id. | <code>string</code> | ✓ |  |
+| [name](variables.tf#L197) | Load balancer name. | <code>string</code> | ✓ |  |
+| [project_id](variables.tf#L312) | Project id. | <code>string</code> | ✓ |  |
 | [backend_buckets_config](variables.tf#L17) | Backend buckets configuration. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [backend_service_configs](variables-backend-service.tf#L19) | Backend service level configuration. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [context](variables.tf#L52) | Context-specific interpolations. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
@@ -1356,12 +1393,12 @@ After provisioning this change, and verifying that the new certificate is provis
 | [health_check_configs](variables-health-check.tf#L19) | Optional auto-created health check configurations, use the output self-link to set it in the auto healing policy. Refer to examples for usage. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#8230;&#125;</code> |
 | [http_proxy_config](variables.tf#L107) | HTTP proxy configuration. Only used for non-classic load balancers. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [https_proxy_config](variables.tf#L118) | HTTPS proxy connfiguration. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [labels](variables.tf#L134) | Labels set on resources. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
-| [neg_configs](variables.tf#L145) | Optional network endpoint groups to create. Can be referenced in backends via key or outputs. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [protocol](variables.tf#L260) | Protocol supported by this load balancer. | <code>string</code> |  | <code>&#34;HTTP&#34;</code> |
-| [ssl_certificates](variables.tf#L273) | SSL target proxy certificates (only if protocol is HTTPS) for existing, custom, and managed certificates. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [labels](variables.tf#L191) | Labels set on resources. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
+| [neg_configs](variables.tf#L202) | Optional network endpoint groups to create. Can be referenced in backends via key or outputs. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [protocol](variables.tf#L317) | Protocol supported by this load balancer. | <code>string</code> |  | <code>&#34;HTTP&#34;</code> |
+| [ssl_certificates](variables.tf#L330) | SSL target proxy certificates (only if protocol is HTTPS) for existing, custom, and managed certificates. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [urlmap_config](variables-urlmap.tf#L19) | The URL map configuration. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#8230;&#125;</code> |
-| [use_classic_version](variables.tf#L291) | Use classic Global Load Balancer. | <code>bool</code> |  | <code>true</code> |
+| [use_classic_version](variables.tf#L348) | Use classic Global Load Balancer. | <code>bool</code> |  | <code>true</code> |
 
 ## Outputs
 
@@ -1379,7 +1416,8 @@ After provisioning this change, and verifying that the new certificate is provis
 | [neg_ids](outputs.tf#L79) | Autogenerated network endpoint group ids. |  |
 | [psc_neg_ids](outputs.tf#L86) | Autogenerated PSC network endpoint group ids. |  |
 | [serverless_neg_ids](outputs.tf#L93) | Autogenerated serverless network endpoint group ids. |  |
-| [url_map_id](outputs.tf#L100) | Fully qualified URL map ID (resource path) for use in IAM conditions and API calls. |  |
+| [ssl_policy_id](outputs.tf#L100) | Id of the SSL policy created by the module, if any. |  |
+| [url_map_id](outputs.tf#L105) | Fully qualified URL map ID (resource path) for use in IAM conditions and API calls. |  |
 
 ## Fixtures
 

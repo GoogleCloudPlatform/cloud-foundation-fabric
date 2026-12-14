@@ -744,6 +744,9 @@
         "organization": {
           "type": "string"
         },
+        "billing_account": {
+          "type": "string"
+        },
         "enable_sovereign_controls": {
           "type": "boolean"
         },

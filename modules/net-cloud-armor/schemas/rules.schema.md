@@ -46,6 +46,7 @@
       - items: *string*
     - **user_defined_fields**: *object*
       <br>*additional properties: array*
+      - items: *string*
   - **header_action**: *object*
     <br>*additional properties: string*
   - **preconfigured_waf_config**: *object*

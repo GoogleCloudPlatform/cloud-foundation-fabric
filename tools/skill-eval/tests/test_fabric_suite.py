@@ -905,3 +905,18 @@ def test_snapshot_skill_isolation_for_none_and_skill_src(tmp_path):
     assert 'GEMINI.md' not in out_ls
   finally:
     sb.close()
+
+
+def test_validate_out_dir_rejects_in_repo_paths(tmp_path):
+  import eval_runner  # noqa: PLC0415
+
+  repo = tmp_path / 'repo'
+  repo.mkdir()
+  external = tmp_path / 'external' / 'arm-a'
+
+  assert eval_runner._validate_out_dir(external, repo) == external.resolve()
+  with pytest.raises(ValueError, match='outside the repository'):
+    eval_runner._validate_out_dir(repo / 'tools' / 'skill-eval' / 'runs' / 'a',
+                                  repo)
+  with pytest.raises(ValueError, match='outside the repository'):
+    eval_runner._validate_out_dir(repo, repo)

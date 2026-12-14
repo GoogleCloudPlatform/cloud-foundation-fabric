@@ -14,6 +14,27 @@
  * limitations under the License.
  */
 
+locals {
+  _create_security_settings = (
+    try(
+      var.engines_configs.chat_engine_config.agent_config.security_settings_config.id,
+      null
+    ) == null
+    && try(
+      var.engines_configs.chat_engine_config.agent_config.security_settings_config.create,
+      false
+    )
+  )
+  _security_settings_location = coalesce(
+    try(lookup(
+      local.ctx.locations,
+      var.chat_agent_security_configs.location,
+      var.chat_agent_security_configs.location
+    ), null),
+    local.location
+  )
+}
+
 resource "google_dialogflow_cx_agent" "default" {
   count = (
     var.engines_configs.chat_engine_config != null
@@ -46,25 +67,14 @@ resource "google_dialogflow_cx_agent" "default" {
 }
 
 resource "google_dialogflow_cx_security_settings" "default" {
-  count = (
-    try(var.engines_configs.chat_engine_config.agent_config.security_settings_config.id == null)
-    && try(var.engines_configs.chat_engine_config.agent_config.security_settings_config.create, false)
-    ? 1 : 0
-  )
-  display_name = var.name
-  project      = local.project_id
-  location = coalesce(
-    try(lookup(
-      local.ctx.locations,
-      var.chat_agent_security_configs.location,
-      var.chat_agent_security_configs.location
-    ), null),
-    local.location
-  )
+  count                 = local._create_security_settings ? 1 : 0
+  display_name          = var.name
+  project               = local.project_id
+  location              = local._security_settings_location
   redaction_strategy    = var.chat_agent_security_configs.redaction_strategy
   redaction_scope       = var.chat_agent_security_configs.redaction_scope
-  inspect_template      = try(google_data_loss_prevention_inspect_template.default[0].id, null)
-  deidentify_template   = try(google_data_loss_prevention_deidentify_template.default[0].id, null)
+  inspect_template      = one(google_data_loss_prevention_inspect_template.default[*].id)
+  deidentify_template   = one(google_data_loss_prevention_deidentify_template.default[*].id)
   purge_data_types      = var.chat_agent_security_configs.purge_data_types
   retention_window_days = var.chat_agent_security_configs.retention_window_days
 
@@ -76,7 +86,9 @@ resource "google_dialogflow_cx_security_settings" "default" {
 
     content {
       gcs_bucket = (
-        google_storage_bucket.bucket.id
+        var.chat_agent_security_configs.audio_export_settings.gcs_bucket_config.id != null
+        ? var.chat_agent_security_configs.audio_export_settings.gcs_bucket_config.id
+        : module.audio-export-settings-bucket[0].id
       )
       audio_export_pattern   = var.chat_agent_security_configs.audio_export_settings.audio_export_pattern
       enable_audio_redaction = var.chat_agent_security_configs.audio_export_settings.enable_audio_redaction
@@ -104,14 +116,19 @@ moved {
 
 module "audio-export-settings-bucket" {
   count = (
-    var.chat_agent_security_configs.audio_export_settings == null
-    || try(var.chat_agent_security_configs.audio_export_settings.id, null) != null
-  ) ? 0 : 1
+    local._create_security_settings
+    && var.chat_agent_security_configs.audio_export_settings != null
+    && try(
+      var.chat_agent_security_configs.audio_export_settings.gcs_bucket_config.id,
+      null
+    ) == null
+    ? 1 : 0
+  )
   source     = "../gcs"
   project_id = local.project_id
   prefix     = var.chat_agent_security_configs.audio_export_settings.gcs_bucket_config.prefix
-  name = try(
-    var.chat_agent_security_configs.audio_export_settings.gcs_bucket_config.prefix,
+  name = coalesce(
+    var.chat_agent_security_configs.audio_export_settings.gcs_bucket_config.name,
     var.name
   )
   location = coalesce(
@@ -127,15 +144,19 @@ module "audio-export-settings-bucket" {
 
 resource "google_data_loss_prevention_inspect_template" "default" {
   count = (
-    try(var.engines_configs.chat_engine_config.agent_config.security_settings_config.dlp_inspect_template, null) == null
-    ? 0 : 1
+    local._create_security_settings
+    && var.chat_agent_security_configs.dlp_inspect_template != null
+    ? 1 : 0
   )
-  template_id  = var.chat_agent_security_configs.dlp_inspect_template.template_id
-  display_name = var.name
-  description  = var.chat_agent_security_configs.dlp_inspect_template.description
+  template_id = var.chat_agent_security_configs.dlp_inspect_template.template_id
+  display_name = coalesce(
+    var.chat_agent_security_configs.dlp_inspect_template.name,
+    var.name
+  )
+  description = var.chat_agent_security_configs.dlp_inspect_template.description
   parent = coalesce(
     var.chat_agent_security_configs.dlp_inspect_template.parent,
-    "projects/${local.project_id}"
+    "projects/${local.project_id}/locations/${local._security_settings_location}"
   )
 
   inspect_config {
@@ -145,7 +166,10 @@ resource "google_data_loss_prevention_inspect_template" "default" {
     content_options    = var.chat_agent_security_configs.dlp_inspect_template.content_options
 
     dynamic "info_types" {
-      for_each = try(var.chat_agent_security_configs.dlp_inspect_template.custom_info_types, {})
+      for_each = coalesce(
+        var.chat_agent_security_configs.dlp_inspect_template.info_types,
+        {}
+      )
 
       content {
         name    = info_types.key
@@ -162,9 +186,9 @@ resource "google_data_loss_prevention_inspect_template" "default" {
     }
 
     dynamic "custom_info_types" {
-      for_each = (
-        try(var.chat_agent_security_configs.dlp_inspect_template.info_types,
-        {})
+      for_each = coalesce(
+        var.chat_agent_security_configs.dlp_inspect_template.custom_info_types,
+        {}
       )
       iterator = info_types
 
@@ -237,11 +261,11 @@ resource "google_data_loss_prevention_inspect_template" "default" {
 
             dynamic "word_list" {
               for_each = (
-                info_types.value.dictionary.word_list == null ? {} : { 1 = 1 }
+                info_types.value.dictionary.words_list == null ? {} : { 1 = 1 }
               )
 
               content {
-                words = info_types.value.dictionary.word_list
+                words = info_types.value.dictionary.words_list
               }
             }
           }
@@ -260,7 +284,7 @@ resource "google_data_loss_prevention_inspect_template" "default" {
         max_findings_per_request = limits.value.max_findings_per_request
 
         dynamic "max_findings_per_info_type" {
-          for_each = limits.value.max_findings_per_info_type
+          for_each = coalesce(limits.value.max_findings_per_info_type, {})
 
           content {
             max_findings = max_findings_per_info_type.value.max_findings
@@ -286,8 +310,9 @@ resource "google_data_loss_prevention_inspect_template" "default" {
     }
 
     dynamic "rule_set" {
-      for_each = (
-        var.chat_agent_security_configs.dlp_inspect_template.rule_sets
+      for_each = coalesce(
+        var.chat_agent_security_configs.dlp_inspect_template.rule_sets,
+        {}
       )
 
       content {
@@ -399,7 +424,7 @@ resource "google_data_loss_prevention_inspect_template" "default" {
               dynamic "likelihood_adjustment" {
                 for_each = (
                   rule_set.value.rules.hotword_rule.likelihood_adjustment == null
-                  ? [{ fixed_likelihood = "VERY_LIKELY" }]
+                  ? [{ fixed_likelihood = "VERY_LIKELY", relative_likelihood = null }]
                   : [rule_set.value.rules.hotword_rule.likelihood_adjustment]
                 )
 
@@ -418,16 +443,20 @@ resource "google_data_loss_prevention_inspect_template" "default" {
 
 resource "google_data_loss_prevention_deidentify_template" "default" {
   count = (
-    try(var.engines_configs.chat_engine_config.agent_config.security_settings_config.dlp_deidentify_template, null) == null
-    ? 0 : 1
+    local._create_security_settings
+    && var.chat_agent_security_configs.dlp_deidentify_template != null
+    ? 1 : 0
   )
   parent = coalesce(
     var.chat_agent_security_configs.dlp_deidentify_template.parent,
-    "projects/${local.project_id}"
+    "projects/${local.project_id}/locations/${local._security_settings_location}"
   )
-  display_name = var.name
-  description  = var.chat_agent_security_configs.dlp_deidentify_template.description
-  template_id  = var.chat_agent_security_configs.dlp_deidentify_template.template_id
+  display_name = coalesce(
+    var.chat_agent_security_configs.dlp_deidentify_template.display_name,
+    var.name
+  )
+  description = var.chat_agent_security_configs.dlp_deidentify_template.description
+  template_id = var.chat_agent_security_configs.dlp_deidentify_template.template_id
 
   dynamic "deidentify_config" {
     for_each = (
@@ -545,6 +574,17 @@ resource "google_data_loss_prevention_deidentify_template" "default" {
                 for_each = [transformations.value.primitive_transformation]
 
                 content {
+                  replace_with_info_type_config = primitive_transformation.value.replace_with_info_type_config
+
+                  dynamic "redact_config" {
+                    for_each = (
+                      primitive_transformation.value.redact_config == true
+                      ? [""] : []
+                    )
+
+                    content {}
+                  }
+
                   dynamic "replace_config" {
                     for_each = (
                       primitive_transformation.value.replace_config == null

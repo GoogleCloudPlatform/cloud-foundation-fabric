@@ -19,6 +19,7 @@ Due to the complexity of the underlying resources, changes to the configuration 
     - [Private Service Connect NEG creation](#private-service-connect-neg-creation)
   - [URL Map](#url-map)
   - [PSC service attachment](#psc-service-attachment)
+  - [SSL Policy](#ssl-policy)
   - [mTLS with Server TLS Policy](#mtls-with-server-tls-policy)
   - [Complex example](#complex-example)
 - [Deploying changes to load balancer configurations](#deploying-changes-to-load-balancer-configurations)
@@ -636,6 +637,45 @@ module "ilb-l7" {
 ```
 
 
+### SSL Policy
+
+An existing SSL policy can be attached to the HTTPS proxy via its id in `https_proxy_config.ssl_policy`, which is the preferred approach when a policy is shared by multiple load balancers. Alternatively, the module can create and attach a dedicated policy via `https_proxy_config.ssl_policy_config`; the policy name defaults to the load balancer name.
+
+```hcl
+module "ilb-l7" {
+  source     = "./fabric/modules/net-lb-app-int-cross-region"
+  name       = "ilb-test"
+  project_id = var.project_id
+  backend_service_configs = {
+    default = {
+      backends = [{
+        group = "projects/myprj/zones/europe-west1-a/instanceGroups/my-ig-ew1"
+        }, {
+        group = "projects/myprj/zones/europe-west4-a/instanceGroups/my-ig-ew4"
+      }]
+    }
+  }
+  protocol = "HTTPS"
+  https_proxy_config = {
+    certificate_manager_certificates = [
+      "projects/myprj/locations/global/certificates/certificate"
+    ]
+    ssl_policy_config = {
+      min_tls_version = "TLS_1_2"
+      profile         = "MODERN"
+    }
+  }
+  vpc_config = {
+    network = var.vpc.self_link
+    subnetworks = {
+      europe-west1 = var.subnet1.self_link
+      europe-west4 = var.subnet2.self_link
+    }
+  }
+}
+# tftest modules=1 resources=7 inventory=ssl-policy.yaml
+```
+
 ### mTLS with Server TLS Policy
 
 To enable mutual TLS (mTLS) on a cross-region internal Application Load Balancer,
@@ -857,7 +897,7 @@ When deploying changes to load balancer configuration please refer to [net-lb-ap
 | [backend-service.tf](./backend-service.tf) | Backend service resources. | <code>google_compute_backend_service</code> |
 | [groups.tf](./groups.tf) | None | <code>google_compute_instance_group</code> |
 | [health-check.tf](./health-check.tf) | Health check resource. | <code>google_compute_health_check</code> |
-| [main.tf](./main.tf) | Module-level locals and resources. | <code>google_compute_global_forwarding_rule</code> · <code>google_compute_network_endpoint</code> · <code>google_compute_network_endpoint_group</code> · <code>google_compute_region_network_endpoint_group</code> · <code>google_compute_service_attachment</code> · <code>google_compute_target_http_proxy</code> · <code>google_compute_target_https_proxy</code> |
+| [main.tf](./main.tf) | Module-level locals and resources. | <code>google_compute_global_forwarding_rule</code> · <code>google_compute_network_endpoint</code> · <code>google_compute_network_endpoint_group</code> · <code>google_compute_region_network_endpoint_group</code> · <code>google_compute_service_attachment</code> · <code>google_compute_ssl_policy</code> · <code>google_compute_target_http_proxy</code> · <code>google_compute_target_https_proxy</code> |
 | [outputs.tf](./outputs.tf) | Module outputs. |  |
 | [urlmap.tf](./urlmap.tf) | URL map resources. | <code>google_compute_url_map</code> |
 | [variables-backend-service.tf](./variables-backend-service.tf) | Backend services variables. |  |
@@ -870,9 +910,9 @@ When deploying changes to load balancer configuration please refer to [net-lb-ap
 
 | name | description | type | required | default |
 |---|---|:---:|:---:|:---:|
-| [name](variables.tf#L89) | Load balancer name. | <code>string</code> | ✓ |  |
-| [project_id](variables.tf#L170) | Project id. | <code>string</code> | ✓ |  |
-| [vpc_config](variables.tf#L212) | VPC-level configuration. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
+| [name](variables.tf#L146) | Load balancer name. | <code>string</code> | ✓ |  |
+| [project_id](variables.tf#L227) | Project id. | <code>string</code> | ✓ |  |
+| [vpc_config](variables.tf#L269) | VPC-level configuration. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
 | [addresses](variables.tf#L17) | Optional IP address used for the forwarding rule. | <code>map&#40;string&#41;</code> |  | <code>null</code> |
 | [backend_service_configs](variables-backend-service.tf#L19) | Backend service level configuration. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [context](variables.tf#L23) | Context-specific interpolations. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
@@ -881,12 +921,12 @@ When deploying changes to load balancer configuration please refer to [net-lb-ap
 | [health_check_configs](variables-health-check.tf#L19) | Optional auto-created health check configurations, use the output self-link to set it in the auto healing policy. Refer to examples for usage. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#8230;&#125;</code> |
 | [http_proxy_config](variables.tf#L57) | HTTP proxy configuration. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [https_proxy_config](variables.tf#L68) | HTTPS proxy configuration. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [labels](variables.tf#L83) | Labels set on resources. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
-| [neg_configs](variables.tf#L94) | Optional network endpoint groups to create. Can be referenced in backends via key or outputs. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [ports](variables.tf#L160) | Optional ports for HTTP load balancer. | <code>list&#40;string&#41;</code> |  | <code>null</code> |
-| [protocol](variables.tf#L175) | Protocol supported by this load balancer. | <code>string</code> |  | <code>&#34;HTTP&#34;</code> |
-| [service_attachment](variables.tf#L188) | PSC service attachments. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
-| [service_directory_registration](variables.tf#L203) | Service directory namespace and service used to register this load balancer. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
+| [labels](variables.tf#L140) | Labels set on resources. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
+| [neg_configs](variables.tf#L151) | Optional network endpoint groups to create. Can be referenced in backends via key or outputs. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [ports](variables.tf#L217) | Optional ports for HTTP load balancer. | <code>list&#40;string&#41;</code> |  | <code>null</code> |
+| [protocol](variables.tf#L232) | Protocol supported by this load balancer. | <code>string</code> |  | <code>&#34;HTTP&#34;</code> |
+| [service_attachment](variables.tf#L245) | PSC service attachments. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
+| [service_directory_registration](variables.tf#L260) | Service directory namespace and service used to register this load balancer. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
 | [urlmap_config](variables-urlmap.tf#L19) | The URL map configuration. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#8230;&#125;</code> |
 
 ## Outputs
@@ -904,7 +944,8 @@ When deploying changes to load balancer configuration please refer to [net-lb-ap
 | [neg_ids](outputs.tf#L68) | Autogenerated network endpoint group ids. |  |
 | [psc_neg_ids](outputs.tf#L75) | Autogenerated PSC network endpoint group ids. |  |
 | [regional_neg_ids](outputs.tf#L82) | Autogenerated regional network endpoint group ids. |  |
-| [url_map_id](outputs.tf#L89) | Fully qualified URL map ID (resource path) for use in IAM conditions and API calls. |  |
+| [ssl_policy_id](outputs.tf#L89) | Id of the SSL policy created by the module, if any. |  |
+| [url_map_id](outputs.tf#L94) | Fully qualified URL map ID (resource path) for use in IAM conditions and API calls. |  |
 
 ## Fixtures
 
