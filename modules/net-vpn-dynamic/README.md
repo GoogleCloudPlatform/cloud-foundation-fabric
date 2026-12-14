@@ -258,6 +258,8 @@ Strip the trailing newline (`tr -d '\n'`) when writing secret files referenced v
 ### Upgrading existing tunnels safely
 
 Both `shared_secret` and `shared_secret_wo_version` on `google_compute_vpn_tunnel` are immutable (`ForceNew`). When upgrading an existing deployment from a string secret (`shared_secret = "..."`), migrate to `shared_secret = { value = "..." }` (or `{ path = "..." }`) and leave `wo_version` unset to converge with zero tunnel downtime. Adding or changing `wo_version` on an already-deployed tunnel destroys and recreates the live IPsec tunnel; use `wo_version` on new tunnels or during a planned maintenance window.
+
+Deployments created before `v59.2.0` that omitted `shared_secret` relied on an 8-byte generated secret (`random_id`). When upgrading to `v59.2.0` or later (which defaults to 16 bytes), set `random_secret_byte_length = 8` to keep the existing generated secret and avoid replacing live tunnels.
 <!-- BEGIN TFDOC -->
 ## Variables
 
@@ -266,11 +268,12 @@ Both `shared_secret` and `shared_secret_wo_version` on `google_compute_vpn_tunne
 | [name](variables.tf#L29) | VPN gateway name, and prefix used for dependent resources. | <code>string</code> | ✓ |  |
 | [network](variables.tf#L34) | VPC used for the gateway and routes. | <code>string</code> | ✓ |  |
 | [project_id](variables.tf#L39) | Project where resources will be created. | <code>string</code> | ✓ |  |
-| [region](variables.tf#L44) | Region used for resources. | <code>string</code> | ✓ |  |
-| [router_config](variables.tf#L49) | Cloud Router configuration for the VPN. If you want to reuse an existing router, set create to false and use name to specify the desired router. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
+| [region](variables.tf#L59) | Region used for resources. | <code>string</code> | ✓ |  |
+| [router_config](variables.tf#L64) | Cloud Router configuration for the VPN. If you want to reuse an existing router, set create to false and use name to specify the desired router. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
 | [gateway_address](variables.tf#L17) | Optional address assigned to the VPN gateway. Ignored unless gateway_address_create is set to false. | <code>string</code> |  | <code>null</code> |
 | [gateway_address_create](variables.tf#L23) | Create external address assigned to the VPN gateway. Needs to be explicitly set to false to use address in gateway_address variable. | <code>bool</code> |  | <code>true</code> |
-| [tunnels](variables.tf#L108) | VPN tunnel configurations. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [random_secret_byte_length](variables.tf#L44) | Byte length of the generated random shared secret. | <code>number</code> |  | <code>16</code> |
+| [tunnels](variables.tf#L123) | VPN tunnel configurations. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 
 ## Outputs
 

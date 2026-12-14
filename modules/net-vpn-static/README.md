@@ -6,6 +6,7 @@ This module makes it easy to deploy a [Classic VPN](https://docs.cloud.google.co
 - [Examples](#examples)
   - [Classic VPN with single tunnel](#classic-vpn-with-single-tunnel)
   - [Classic VPN with single tunnel and custom ciphers](#classic-vpn-with-single-tunnel-and-custom-ciphers)
+  - [Classic VPN with generated secret](#classic-vpn-with-generated-secret)
 - [Secret values](#secret-values)
   - [Creating a pre-shared key](#creating-a-pre-shared-key)
   - [Upgrading existing tunnels safely](#upgrading-existing-tunnels-safely)
@@ -93,6 +94,27 @@ module "vpn" {
 # tftest modules=2 resources=8 inventory=vpn-single-tunnel-custom-ciphers.yaml
 ```
 
+### Classic VPN with generated secret
+
+```hcl
+module "vpn" {
+  source                    = "./fabric/modules/net-vpn-static"
+  project_id                = var.project_id
+  region                    = var.region
+  network                   = var.vpc.self_link
+  name                      = "remote"
+  random_secret_byte_length = 8
+  remote_ranges             = ["10.10.0.0/24"]
+  tunnels = {
+    remote-0 = {
+      peer_ip           = "1.1.1.1"
+      traffic_selectors = { local = ["0.0.0.0/0"], remote = ["0.0.0.0/0"] }
+    }
+  }
+}
+# tftest modules=1 resources=8 inventory=vpn-generated-secret.yaml
+```
+
 ## Secret values
 
 `tunnels.*.shared_secret` is an object that follows the [shape used for secrets across modules](../../adrs/modules/20261029-write-only-secrets.md):
@@ -122,6 +144,8 @@ Strip the trailing newline (`tr -d '\n'`) when writing secret files referenced v
 ### Upgrading existing tunnels safely
 
 Both `shared_secret` and `shared_secret_wo_version` on `google_compute_vpn_tunnel` are immutable (`ForceNew`). When upgrading an existing deployment from a string secret (`shared_secret = "..."`), migrate to `shared_secret = { value = "..." }` (or `{ path = "..." }`) and leave `wo_version` unset to converge with zero tunnel downtime. Adding or changing `wo_version` on an already-deployed tunnel destroys and recreates the live IPsec tunnel; use `wo_version` on new tunnels or during a planned maintenance window.
+
+Deployments created before `v59.2.0` that omitted `shared_secret` relied on an 8-byte generated secret (`random_id`). When upgrading to `v59.2.0` or later (which defaults to 16 bytes), set `random_secret_byte_length = 8` to keep the existing generated secret and avoid replacing live tunnels.
 <!-- BEGIN TFDOC -->
 ## Variables
 
@@ -130,12 +154,13 @@ Both `shared_secret` and `shared_secret_wo_version` on `google_compute_vpn_tunne
 | [name](variables.tf#L29) | VPN gateway name, and prefix used for dependent resources. | <code>string</code> | ✓ |  |
 | [network](variables.tf#L34) | VPC used for the gateway and routes. | <code>string</code> | ✓ |  |
 | [project_id](variables.tf#L39) | Project where resources will be created. | <code>string</code> | ✓ |  |
-| [region](variables.tf#L44) | Region used for resources. | <code>string</code> | ✓ |  |
+| [region](variables.tf#L59) | Region used for resources. | <code>string</code> | ✓ |  |
 | [gateway_address](variables.tf#L17) | Optional address assigned to the VPN gateway. Ignored unless gateway_address_create is set to false. | <code>string</code> |  | <code>null</code> |
 | [gateway_address_create](variables.tf#L23) | Create external address assigned to the VPN gateway. Needs to be explicitly set to false to use address in gateway_address variable. | <code>bool</code> |  | <code>true</code> |
-| [remote_ranges](variables.tf#L49) | Remote IP CIDR ranges. | <code>list&#40;string&#41;</code> |  | <code>&#91;&#93;</code> |
-| [route_priority](variables.tf#L56) | Route priority, defaults to 1000. | <code>number</code> |  | <code>1000</code> |
-| [tunnels](variables.tf#L62) | VPN tunnel configurations. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [random_secret_byte_length](variables.tf#L44) | Byte length of the generated random shared secret. | <code>number</code> |  | <code>16</code> |
+| [remote_ranges](variables.tf#L64) | Remote IP CIDR ranges. | <code>list&#40;string&#41;</code> |  | <code>&#91;&#93;</code> |
+| [route_priority](variables.tf#L71) | Route priority, defaults to 1000. | <code>number</code> |  | <code>1000</code> |
+| [tunnels](variables.tf#L77) | VPN tunnel configurations. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 
 ## Outputs
 

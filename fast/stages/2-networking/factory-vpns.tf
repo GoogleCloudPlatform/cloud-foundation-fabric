@@ -56,7 +56,10 @@ locals {
       vpc_name = v.vpc_name
       # TODO: discuss - this is pushing context at any cost, as project could be easily resolved
       # as module.vpcs[v.vpc_name].project_id
-      project_id    = local.vpcs[v.vpc_name].project_id
+      project_id = local.vpcs[v.vpc_name].project_id
+      random_secret_byte_length = coalesce(
+        try(v.random_secret_byte_length, null), 16
+      )
       router_config = try(v.router_config, {})
       region        = try(v.region, local.defaults.vpcs.region)
       peer_gateways = try(v.peer_gateways, {})
@@ -86,16 +89,17 @@ resource "google_compute_ha_vpn_gateway" "default" {
 }
 
 module "vpn-ha" {
-  source             = "../../../modules/net-vpn-ha"
-  for_each           = local.vpns
-  project_id         = each.value.project_id
-  name               = replace(each.key, "/", "-")
-  network            = each.value.vpc_name
-  region             = each.value.region
-  router_config      = each.value.router_config
-  tunnels            = each.value.tunnels
-  vpn_gateway        = google_compute_ha_vpn_gateway.default[each.key].id
-  vpn_gateway_create = null
+  source                    = "../../../modules/net-vpn-ha"
+  for_each                  = local.vpns
+  project_id                = each.value.project_id
+  name                      = replace(each.key, "/", "-")
+  network                   = each.value.vpc_name
+  random_secret_byte_length = each.value.random_secret_byte_length
+  region                    = each.value.region
+  router_config             = each.value.router_config
+  tunnels                   = each.value.tunnels
+  vpn_gateway               = google_compute_ha_vpn_gateway.default[each.key].id
+  vpn_gateway_create        = null
   peer_gateways = {
     for k, gw in each.value.peer_gateways : k => {
       for gw_type, value in gw : gw_type => (
