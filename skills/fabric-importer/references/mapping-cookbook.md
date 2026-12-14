@@ -387,11 +387,14 @@ discipline as `_meta.split_parity`: read the record, not the key.
   shape 1 applies means shipping a benign entry that a one-line config
   change would have removed. Never an unguarded attribute rule in
   either case.
+- **API-to-provider casing and enum mismatches:** CAI and REST API JSON payloads frequently use uppercase enum strings or API-shaped values (for example `"DEFAULT"` / `"PRIVATE"`) where the Terraform provider schema or Fabric module expects lowercase or differently named values. `terraform validate` skips many provider-level enum checks that `terraform plan` rejects — always check the provider schema/docs and module `variables.tf` before copying API enum values verbatim.
+- **Module default-created sub-resources:** Many Fabric modules enable convenience sub-resources by default (`default = true` or non-empty default maps/lists/objects — e.g. default routes, default firewall rules, automatic service agents, default sub-configs). Before emitting a module call, scan its `variables.tf` and `*.tf` for defaults that instantiate resources absent from `inventory.json`, and explicitly disable or empty them so `terraform plan` does not plan unintended creations.
+- **Factory `fileset()` path resolution:** Across every Fabric module that accepts `factories_config` directory paths, Terraform evaluates `fileset()` relative to the **root module working directory** (`tf/`), never relative to the child module directory (`../fabric/modules/...`). Always pass root-relative paths such as `"data/..."` (or `"${path.root}/data/..."`), never `"../../../tf/data/..."`; because modules wrap `fileset()` in `try(..., [])`, a wrong relative path silently produces zero resources while still passing `terraform validate`.
 - ForceNew inputs: for every module, check which inputs are ForceNew on
   the underlying resource and mirror live values exactly BEFORE the
   first plan. A destroy/create pair on an imported resource is always a
   mapping error. Known cases: network/subnet `description` (r9), log
-  bucket `parent` format (r10).
+  bucket `parent` format (r10). **Optional + Computed ForceNew attributes:** when a cloud-assigned ForceNew attribute (such as a GCP-allocated static external IP address) is `Optional + Computed` in the provider schema and omitted by a Fabric module, leaving it unset in HCL preserves the imported state value with zero diff — that is **not** a capability gap. Only fall back to a raw resource when the module actively conflicts with or cannot express a user-configured live attribute.
 - **Silently dropped module inputs.** Terraform's object type conversion
   DISCARDS attributes a module's variable type does not declare — with
   no error and no warning. `terraform validate` returns Success. So a
@@ -508,23 +511,24 @@ an honest gap, not an implied guarantee.
 | Folder | `modules/folder` | `module.folder-<key>.google_folder.folder[0]` | `folders/<id>` | r6 |
 | Folder IAM | `modules/folder` | `module.folder-<key>.google_folder_iam_binding.authoritative["<role>"]` | `folders/<id> <role>` | r6 |
 | Folder IAM (cond.) | `modules/folder` | `module.folder-<key>.google_folder_iam_binding.bindings["<key>"]` | `folders/<id> <role> <condition_title>` | r6 |
-| Folder IAM member (additive, default) | `modules/folder` | `module.folder-<key>.google_folder_iam_member.bindings["<key>"]` | `folders/<id> <role> <member>` | — |
+| Folder IAM member (additive, default) | `modules/folder` | `module.folder-<key>.google_folder_iam_member.bindings["<key>"]` | `folders/<id> <role> <member>[ <condition_title>]` | — |
 | Folder sink | `modules/folder` | `module.folder-<key>.google_logging_folder_sink.sink["<name>"]` | `folders/<id>/sinks/<name>` | r6 |
 | Folder org policy | `modules/folder` | `module.folder-<key>.google_org_policy_policy.default["<constraint>"]` | `folders/<id>/policies/<constraint>` | r6 |
 | GCS bucket | `modules/gcs` | `module.<instance>.google_storage_bucket.bucket[0]` | `<project_id>/<bucket_name>` | r12 |
 | Service account | `modules/iam-service-account` | `module.sa-<key>.google_service_account.service_account[0]` | `projects/<project_id>/serviceAccounts/<email>` | r8 |
 | SA IAM binding | `modules/iam-service-account` | `module.sa-<key>.google_service_account_iam_binding.authoritative["<role>"]` | `projects/<project_id>/serviceAccounts/<email> <role>` | r8 |
 | SA IAM binding (cond.) | `modules/iam-service-account` | `module.sa-<key>.google_service_account_iam_binding.bindings["<key>"]` | `projects/<project_id>/serviceAccounts/<email> <role> <condition_title>` | r8 |
-| SA IAM member (additive, default) | `modules/iam-service-account` | `module.sa-<key>.google_service_account_iam_member.bindings["<key>"]` | `projects/<project_id>/serviceAccounts/<email> <role> <member>` | — |
+| SA IAM member (additive, default) | `modules/iam-service-account` | `module.sa-<key>.google_service_account_iam_member.bindings["<key>"]` | `projects/<project_id>/serviceAccounts/<email> <role> <member>[ <condition_title>]` | — |
 | KMS CryptoKey | `modules/kms` | `module.<instance>.google_kms_crypto_key.default["<key>"]` | `projects/<project_id>/locations/<location>/keyRings/<name>/cryptoKeys/<key>` | r13 |
 | KMS CryptoKey IAM | `modules/kms` | `module.<instance>.google_kms_crypto_key_iam_binding.authoritative["<key>.<role>"]` | `projects/<project_id>/locations/<location>/keyRings/<name>/cryptoKeys/<key> <role>` | r13 |
-| KMS CryptoKey IAM member (additive, default) | `modules/kms` | `module.<instance>.google_kms_crypto_key_iam_member.members["<key>:<binding_key>"]` | `projects/<project_id>/locations/<location>/keyRings/<name>/cryptoKeys/<key> <role> <member>` | — |
+| KMS CryptoKey IAM member (additive, default) | `modules/kms` | `module.<instance>.google_kms_crypto_key_iam_member.members["<key>:<binding_key>"]` | `projects/<project_id>/locations/<location>/keyRings/<name>/cryptoKeys/<key> <role> <member>[ <condition_title>]` | — |
 | KMS KeyRing | `modules/kms` | `module.<instance>.google_kms_key_ring.default[0]` | `projects/<project_id>/locations/<location>/keyRings/<name>` | r13 |
 | Log bucket | `modules/logging-bucket` | `module.logging_bucket_<key>.google_logging_project_bucket_config.bucket[0]` | `projects/<project_id>/locations/<location>/buckets/<name>` | r10 |
 | NCC Hub (with router appliance spoke) | `modules/ncc-spoke-ra` | `module.<instance>.google_network_connectivity_hub.hub[0]` | `projects/<project_id>/locations/global/hubs/<hub_name>` | — |
 | NCC spoke (router appliance) | `modules/ncc-spoke-ra` | `module.<instance>.google_network_connectivity_spoke.spoke_ra` | `projects/<project_id>/locations/<location>/spokes/<spoke_name>` | — |
 | Compute address (global PSA) | `modules/net-address` | `module.<instance>.google_compute_global_address.psa["<key>"]` | `projects/<project_id>/global/addresses/<name>` | r19 |
 | Compute address (global PSC) | `modules/net-address` | `module.<instance>.google_compute_global_address.psc["<key>"]` | `projects/<project_id>/global/addresses/<name>` | r19 |
+| Compute address (regional external) | `modules/net-address` | `module.<instance>.google_compute_address.external["<key>"]` | `projects/<project_id>/regions/<region>/addresses/<name>` | — |
 | Compute address (regional internal) | `modules/net-address` | `module.<instance>.google_compute_address.internal["<key>"]` | `projects/<project_id>/regions/<region>/addresses/<name>` | r19 |
 | Cloud NAT | `modules/net-cloudnat` | `module.<nat_instance>.google_compute_router_nat.nat` | `projects/<project_id>/regions/<region>/routers/<router>/<nat>` | r12 |
 | Cloud Router | `modules/net-cloudnat` | `module.<nat_instance>.google_compute_router.router[0]` | `projects/<project_id>/regions/<region>/routers/<name>` | r12 |
@@ -562,7 +566,7 @@ an honest gap, not an implied guarantee.
 | Custom role | `modules/organization` | `module.organization.google_organization_iam_custom_role.roles["<id>"]` | `organizations/<org>/roles/<id>` | r3 |
 | Org IAM binding (authoritative opt-in) | `modules/organization` | `module.organization.google_organization_iam_binding.authoritative["<role>"]` | `<org> <role>` | r3 |
 | Org IAM binding (cond.) | `modules/organization` | `module.organization.google_organization_iam_binding.bindings["<key>"]` | `<org> <role> <condition_title>` | r3 |
-| Org IAM member (additive, default) | `modules/organization` | `module.organization.google_organization_iam_member.bindings["<key>"]` | `<org> <role> <member>` | — |
+| Org IAM member (additive, default) | `modules/organization` | `module.organization.google_organization_iam_member.bindings["<key>"]` | `<org> <role> <member>[ <condition_title>]` | — |
 | Org log sink | `modules/organization` | `module.organization.google_logging_organization_sink.sink["<name>"]` | `organizations/<org>/sinks/<name>` | r3 |
 | Org policy | `modules/organization` | `module.organization.google_org_policy_policy.default["<constraint>"]` | `organizations/<org>/policies/<constraint>` | r5 |
 | Org policy custom constraint | `modules/organization` | `module.organization.google_org_policy_custom_constraint.constraint["<custom_constraint>"]` | `organizations/<org>/customConstraints/<custom_constraint>` | — |
@@ -573,7 +577,7 @@ an honest gap, not an implied guarantee.
 | Project | `modules/project` | `module.project-<key>.google_project.project[0]` | `projects/<project_id>` | r4 |
 | Project IAM | `modules/project` | `module.project-<key>.google_project_iam_binding.authoritative["<role>"]` | `<project_id> <role>` | r4 |
 | Project IAM (cond.) | `modules/project` | `module.project-<key>.google_project_iam_binding.bindings["<key>"]` | `<project_id> <role> <condition_title>` | r4 |
-| Project IAM member (additive, default) | `modules/project` | `module.project-<key>.google_project_iam_member.bindings["<key>"]` | `<project_id> <role> <member>` | — |
+| Project IAM member (additive, default) | `modules/project` | `module.project-<key>.google_project_iam_member.bindings["<key>"]` | `<project_id> <role> <member>[ <condition_title>]` | — |
 | Project org policy | `modules/project` | `module.project-<key>.google_org_policy_policy.default["<constraint>"]` | `projects/<project_id>/policies/<constraint>` | — |
 | Project service | `modules/project` | `module.project-<key>.google_project_service.project_services["<api>"]` | `<project_id>/<api>` | r4 |
 | Project service (orgpolicy) | `modules/project` | `module.project-<key>.google_project_service.org_policy_service[0]` | `<project_id>/orgpolicy.googleapis.com` | r4 |
@@ -609,8 +613,7 @@ let plan tell you: it errors loudly and safely on a wrong ID.
 - `parameters` must be a JSON string (the module feeds it to
   `templatestring()`), serialized deterministically
   (`json.dumps(..., sort_keys=True)`) (verified r3).
-- Factory `fileset()` is non-recursive: filenames are
-  `<constraint>.yaml`, never subdirectories.
+- Factory `fileset()` is non-recursive: filenames are `<constraint>.yaml`, never subdirectories (and see the universal `fileset()` root-CWD path rule above). Inline `org_policies` and `org_policy_custom_constraints` HCL maps are also valid for small sets.
 - Value lists are ordered attributes: preserve live order (verified r3).
 - **Verbatim condition expressions**: Condition expressions in org policy
   rules returned by the API can carry a trailing newline (`\n`). In factory
@@ -619,8 +622,7 @@ let plan tell you: it errors loudly and safely on a wrong ID.
 
 ### Organization: custom roles
 
-- Factory configuration:
-  `factories_config = { custom_roles = "<path>" }`.
+- Factory configuration: `factories_config = { custom_roles = "<path>" }` (root-relative path per the universal `fileset()` rule above; inline `custom_roles` HCL maps are also valid for small sets).
 - Factory YAML schema: `includedPermissions: [...]` (matching the IAM
   API attribute), `title`, `description`, `stage` (verified r5).
 - Title/description/stage need a Fabric ref containing PR #4102
@@ -682,9 +684,9 @@ let plan tell you: it errors loudly and safely on a wrong ID.
   `organization` / `folder` / `project`.
 - Audit configs map to `logging_data_access` on `modules/organization`
   (verified r3).
-- Conditional binding import IDs need a non-empty condition title;
-  format is space-separated:
-  `<org_or_folder_or_project_id> <role> <condition_title>`.
+- Conditional IAM import IDs require a non-empty condition title, and both the container prefix and token count depend on the resource type (always verify against the provider's import format: bare numeric `<org_id>` for organization IAM/audit configs, `folders/<folder_id>` for folders, bare `<project_id>` for projects):
+  - **Additive (`google_*_iam_member`, default)**: 4 space-separated tokens — `<org_id | folders/<id> | project_id> <role> <member> <condition_title>` (never omit `<member>`).
+  - **Authoritative (`google_*_iam_binding`, opt-in)**: 3 space-separated tokens — `<org_id | folders/<id> | project_id> <role> <condition_title>`.
 - **Multi-module state consolidation**: When inferring from Terraform
   state where IAM for the same scope/role is split across multiple module
   instances (e.g. `module.organization`, `module.organization-iam`, or
@@ -1040,12 +1042,7 @@ let plan tell you: it errors loudly and safely on a wrong ID.
 
 ### VPC networks (`modules/net-vpc`) — verified r3/r9
 
-- Module inputs to addresses: `subnets` →
-  `subnetwork["<region>/<name>"]`; `subnets_proxy_only` →
-  `proxy_only[...]`; `subnets_private_nat` → `private_nat[...]`;
-  `routes = {<key> = {...}}` → `gateway["<key>"]` with route name
-  `<net>-<key>`; `create_googleapis_routes` →
-  `gateway["<name>-googleapis"]`.
+- Module inputs to addresses: `subnets` → `subnetwork["<region>/<name>"]`; `subnets_proxy_only` → `proxy_only[...]`; `subnets_private_nat` → `private_nat[...]`; `routes = {<key> = {...}}` → `gateway["<key>"]` with route name `<net>-<key>`; `create_googleapis_routes` → `gateway["<name>-googleapis"]`.
 - ForceNew description alignment: `description` is ForceNew on network
   and subnet resources, and the module supplies defaults that override
   live strings, planning delete/create. Set descriptions to the exact

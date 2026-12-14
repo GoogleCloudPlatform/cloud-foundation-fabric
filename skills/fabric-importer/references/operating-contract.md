@@ -68,18 +68,19 @@ denominator (`references/cai-blind-spots.md`). `inventory.py` ships a
 frozen table of these for types known to be absent from the catalogue
 and applies them automatically — that is tool-owned, reviewed code, and
 a model may no more edit it than any other frozen ruleset. A manifest
-block covers a type the table does not, or overrides one. That command
-widens what is checked rather than narrowing it, but it is still a
-hand-written piece of the denominator: `inventory.py` refuses non-read-only verbs, refuses
-`--filter`/`--limit` and friends, refuses a key template that is not
+block covers a type the table does not, or overrides one. That block widens what is checked rather than narrowing it, but it is
+still a hand-written piece of the denominator: `inventory.py` accepts
+either a read-only `rest:` GET endpoint (`https://*.googleapis.com/...`,
+rejecting narrowing query parameters like `filter`/`limit`/`maxResults`)
+or a read-only `gcloud` `command:` (refusing non-read-only verbs and
+`--filter`/`--limit` and friends), refuses a key template that is not
 unique, and stamps every sweep it ran into `inventory.json`'s
 `_meta.native_sweeps`. A model may draft the block; a human commits it.
+Raw payloads from CAI and native sweeps are persisted alongside
+`inventory.json` in `snapshot.json` (org-confidential like
+`inventory.json`) so Step 3 reads live attributes locally first.
 
-Waivers therefore carry an optional `signed_by` field. It is reported by
-default and enforced with `coverage.py --require-signed-waivers`.
-Enforcement is opt-in on purpose: demanding attribution where no human is
-present produces invented signatures, and a forged name defeats the audit
-it was meant to support.
+Waivers carry a `signed_by` field recording the human who accepted the exemption, enforced by `coverage.py --require-signed-waivers`. Gate 1 is only considered passed for handoff with `--require-signed-waivers` enabled: omitting the flag is diagnostic-only (to inspect missing/stale counts while waiting for sign-off) and never constitutes a passing Gate 1 verdict. An agent must never invent a `signed_by` value or bypass `--require-signed-waivers` to turn a run green — if an unsigned waiver is present, stop and request human sign-off.
 
 ## 2. Absolute invariants
 

@@ -1815,13 +1815,16 @@ class TestNonCaiEnumeration(unittest.TestCase):
       'type matches: logging.googleapis.com/OrganizationSettings. See '
       'https://cloud.google.com/asset-inventory/docs/supported-asset-types')
 
-  def _collect(self, manifest, handler):
+  def _collect(self, manifest, handler, rest_handler=None):
     real = inventory.run_json
+    real_rest = inventory.rest_get_json
     inventory.run_json = handler
+    inventory.rest_get_json = rest_handler or (lambda url, **kw: [])
     try:
       return inventory.collect(manifest)
     finally:
       inventory.run_json = real
+      inventory.rest_get_json = real_rest
 
   def test_unsupported_type_is_diagnosed_not_just_reported(self):
 
@@ -1973,11 +1976,17 @@ class TestNonCaiEnumeration(unittest.TestCase):
     and CAI should never be consulted for a type known to be absent from
     it."""
     calls = []
+    rest_calls = []
 
     def handler(cmd, **kwargs):
       del kwargs
       calls.append(' '.join(cmd))
-      if 'policies' in cmd:
+      return []
+
+    def rest_handler(url, **kwargs):
+      del kwargs
+      rest_calls.append(url)
+      if 'denypolicies' in url:
         return [{
             'name': 'policies/cloudresourcemanager.googleapis.com%2F'
                     'organizations%2F1/denypolicies/deny-external'
@@ -1996,11 +2005,12 @@ class TestNonCaiEnumeration(unittest.TestCase):
                       'levels': ['organization']
                   }]
               }]
-          }, handler)
+          }, handler, rest_handler=rest_handler)
     self.assertEqual(len(entries), 1)
     self.assertRegex(entries[0]['key'], r'^//iam\.googleapis\.com/')
     self.assertFalse([c for c in calls if 'asset' in c and 'DenyPolicy' in c])
-    self.assertIn('built-in gcloud', buf.getvalue())
+    self.assertTrue(any('denypolicies' in u for u in rest_calls))
+    self.assertIn('built-in REST', buf.getvalue())
     self.assertEqual(inventory.NATIVE_SWEEPS[0]['source'], 'builtin')
 
   def test_a_manifest_block_overrides_the_built_in(self):
@@ -5256,6 +5266,423 @@ class TestHardeningRegressions(unittest.TestCase):
             'iam': True
         }),
     )
+
+
+class TestSnapshotAndRestApi(unittest.TestCase):
+  """Tests always-persisted snapshot sidecar and direct GCP REST API helper."""
+
+  def setUp(self):
+    inventory.API_CALLS.clear()
+    inventory.SWEEP_FAILURES.clear()
+    inventory.SUPPRESSED_SWEEPS.clear()
+    inventory._REST_AUTH.reset()
+
+  def tearDown(self):
+    inventory.API_CALLS.clear()
+    inventory.SWEEP_FAILURES.clear()
+    inventory.SUPPRESSED_SWEEPS.clear()
+    inventory._REST_AUTH.reset()
+
+  def test_default_snapshot_path_derivation(self):
+    self.assertEqual(
+        inventory._default_snapshot_path('/tmp/run/inventory.json'),
+        '/tmp/run/snapshot.json',
+    )
+    self.assertEqual(
+        inventory._default_snapshot_path('inventory.json'),
+        'snapshot.json',
+    )
+    self.assertEqual(
+        inventory._default_snapshot_path('/tmp/run/i01.json'),
+        '/tmp/run/i01-snapshot.json',
+    )
+    self.assertIsNone(inventory._default_snapshot_path('-'))
+    self.assertIsNone(inventory._default_snapshot_path(os.devnull))
+    self.assertEqual(
+        inventory._default_snapshot_path('-', '/tmp/custom.json'),
+        '/tmp/custom.json',
+    )
+
+  def test_collect_persists_snapshot_with_richest_org_policy_and_pam_strip(
+      self):
+    folder = {
+        'assetType': 'cloudresourcemanager.googleapis.com/Folder',
+        'name': '//cloudresourcemanager.googleapis.com/folders/10',
+        'ancestors': ['folders/10', 'organizations/1'],
+        'resource': {
+            'data': {
+                'displayName': 'Team A',
+                'parent': 'organizations/1',
+            }
+        },
+    }
+    org_iam = {
+        'assetType': 'cloudresourcemanager.googleapis.com/Organization',
+        'name': '//cloudresourcemanager.googleapis.com/organizations/1',
+        'ancestors': ['organizations/1'],
+        'iamPolicy': {
+            'bindings': [
+                {
+                    'role': 'roles/viewer',
+                    'members': ['group:admins@example.com'],
+                },
+                {
+                    'role': 'roles/editor',
+                    'members': ['user:temp@example.com'],
+                    'condition': {
+                        'title':
+                            'PAM grant',
+                        'expression':
+                            'request.time < timestamp("2099-01-01T00:00:00Z")',
+                    },
+                },
+            ]
+        },
+    }
+    pam_grant = {
+        'assetType': 'privilegedaccessmanager.googleapis.com/Grant',
+        'name': '//privilegedaccessmanager.googleapis.com/organizations/1/'
+                'locations/global/entitlements/e1/grants/g1',
+        'resource': {
+            'data': {
+                'state': 'ACTIVE',
+                'requester': 'temp@example.com',
+                'privilegedAccess': {
+                    'gcpIamAccess': {
+                        'resource': '//cloudresourcemanager.googleapis.com/'
+                                    'organizations/1',
+                        'roleBindings': [{
+                            'role': 'roles/editor'
+                        }],
+                    }
+                },
+            }
+        },
+    }
+    cai_v1_pol = {
+        'assetType':
+            'cloudresourcemanager.googleapis.com/Organization',
+        'name':
+            '//cloudresourcemanager.googleapis.com/organizations/1',
+        'ancestors': ['organizations/1'],
+        'orgPolicy': [{
+            'constraint': 'constraints/compute.disableSerialPortAccess',
+            'booleanPolicy': {
+                'enforced': True
+            },
+        }],
+    }
+    cai_v2_pol = {
+        'assetType': 'orgpolicy.googleapis.com/Policy',
+        'name': '//orgpolicy.googleapis.com/organizations/1/policies/'
+                'compute.disableSerialPortAccess',
+        'ancestors': ['organizations/1'],
+        'resource': {
+            'data': {
+                'name': 'organizations/1/policies/'
+                        'compute.disableSerialPortAccess',
+                'spec': {
+                    'rules': [{
+                        'enforce': True
+                    }]
+                },
+            }
+        },
+    }
+    rest_v2_pols = [
+        {
+            'name': 'organizations/1/policies/compute.disableSerialPortAccess',
+            'spec': {
+                'rules': [{
+                    'enforce': True
+                }]
+            },
+            'dryRunSpec': {
+                'rules': [{
+                    'enforce': False
+                }]
+            },
+        },
+        {
+            'name':
+                'organizations/1/policies/iam.disableServiceAccountKeyCreation',
+            'dryRunSpec': {
+                'rules': [{
+                    'enforce': True
+                }]
+            },
+        },
+    ]
+
+    def fake_gcloud(args):
+      if '--content-type=iam-policy' in args:
+        return [org_iam]
+      if f'--asset-types={inventory.PAM_GRANT_TYPE}' in args:
+        return [pam_grant]
+      if '--content-type=org-policy' in args:
+        return [cai_v1_pol]
+      if '--asset-types=orgpolicy.googleapis.com/Policy' in args:
+        return [cai_v2_pol]
+      return [folder]
+
+    manifest = {
+        'scopes': [{
+            'name':
+                'org',
+            'root':
+                'organizations/1',
+            'levels': ['organization'],
+            'types': [
+                {
+                    'type': 'cloudresourcemanager.googleapis.com/Folder',
+                    'levels': ['organization']
+                },
+                {
+                    'type': 'iam',
+                    'levels': ['organization']
+                },
+                {
+                    'type': 'org-policy',
+                    'levels': ['organization']
+                },
+            ],
+        }]
+    }
+    snap = {}
+    with mock.patch.object(inventory, 'run_gcloud_json',
+                           side_effect=fake_gcloud), \
+         mock.patch.object(inventory, 'rest_get_json',
+                           return_value=rest_v2_pols):
+      with contextlib.redirect_stderr(io.StringIO()):
+        entries, _, _ = inventory.collect(manifest, snapshot_out=snap)
+
+    self.assertEqual(set(snap), {e['key'] for e in entries})
+    # Folder keeps its CAI payload.
+    f_key = '//cloudresourcemanager.googleapis.com/folders/10'
+    self.assertEqual(snap[f_key]['resource']['data']['displayName'], 'Team A')
+    # IAM snapshot has PAM grant binding stripped.
+    iam_key = '//cloudresourcemanager.googleapis.com/organizations/1#iam'
+    self.assertEqual(
+        [b['role'] for b in snap[iam_key]['iamPolicy']['bindings']],
+        ['roles/viewer'],
+    )
+    # Org policy merges dryRunSpec from REST v2 into CAI v2 envelope.
+    p1 = ('//cloudresourcemanager.googleapis.com/organizations/1'
+          '#org-policy/compute.disableSerialPortAccess')
+    self.assertEqual(snap[p1]['assetType'], 'orgpolicy.googleapis.com/Policy')
+    self.assertIn('dryRunSpec', snap[p1]['resource']['data'])
+    # Dry-run-only policy absent from CAI is persisted straight from REST v2.
+    p2 = ('//cloudresourcemanager.googleapis.com/organizations/1'
+          '#org-policy/iam.disableServiceAccountKeyCreation')
+    self.assertIn('dryRunSpec', snap[p2])
+
+  def test_cli_collect_writes_sibling_snapshot_by_default(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      mpath = os.path.join(tmp, 'import-manifest.yaml')
+      opath = os.path.join(tmp, 'inventory.json')
+      spath = os.path.join(tmp, 'snapshot.json')
+      with open(mpath, 'w', encoding='utf-8') as f:
+        yaml.safe_dump(
+            {
+                'scopes': [{
+                    'name':
+                        's',
+                    'root':
+                        'organizations/1',
+                    'types': [{
+                        'type': 'cloudresourcemanager.googleapis.com/Folder',
+                        'levels': ['organization'],
+                    }],
+                }]
+            }, f)
+      folder = {
+          'assetType': 'cloudresourcemanager.googleapis.com/Folder',
+          'name': '//cloudresourcemanager.googleapis.com/folders/10',
+          'ancestors': ['folders/10', 'organizations/1'],
+          'resource': {
+              'data': {
+                  'displayName': 'Team A'
+              }
+          },
+      }
+      with mock.patch.object(inventory, 'run_gcloud_json',
+                             return_value=[folder]), \
+           mock.patch('sys.argv', [
+               'inventory.py', 'collect', '--manifest', mpath, '--out', opath
+           ]):
+        with contextlib.redirect_stderr(io.StringIO()):
+          inventory.main()
+      self.assertTrue(os.path.isfile(opath))
+      self.assertTrue(os.path.isfile(spath))
+      inv = json.loads(open(opath, encoding='utf-8').read())
+      snap = json.loads(open(spath, encoding='utf-8').read())
+      self.assertIn('snapshot', inv['_meta'])
+      self.assertIn('snapshot_sha256', inv['_meta'])
+      self.assertEqual(
+          list(snap.keys()),
+          ['//cloudresourcemanager.googleapis.com/folders/10'],
+      )
+
+  def test_rest_auth_refreshes_expired_token_and_resolves_current_project(self):
+    auth = inventory._RestAuth()
+    calls = []
+
+    def fake_val(args):
+      calls.append(args)
+      if args == ['config', 'get-value', 'auth/impersonate_service_account']:
+        return '(unset)'
+      if args == ['auth', 'application-default', 'print-access-token']:
+        return f'tok-{len(calls)}'
+      if args == ['config', 'get-value', 'billing/quota_project']:
+        return 'CURRENT_PROJECT'
+      if args == ['config', 'get-value', 'core/project']:
+        return 'my-quota-proj'
+      return ''
+
+    with mock.patch.object(auth, '_gcloud_value', side_effect=fake_val), \
+         mock.patch.dict(os.environ, {}, clear=False):
+      os.environ.pop('CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT', None)
+      os.environ.pop('GOOGLE_CLOUD_QUOTA_PROJECT', None)
+      t1 = auth.get_token()
+      t2 = auth.get_token()
+      self.assertEqual(t1, t2)
+      # Simulate token aging past REST_TOKEN_MAX_AGE -> proactive refresh.
+      auth._token_fetched_at -= inventory.REST_TOKEN_MAX_AGE + 10
+      t3 = auth.get_token()
+      self.assertNotEqual(t1, t3)
+      self.assertEqual(auth.get_quota_project(), 'my-quota-proj')
+
+  def test_rest_get_json_paginates_and_retries_401_once(self):
+    import urllib.error
+
+    seen_tokens = []
+    page_calls = {'n': 0}
+
+    class _Resp:
+
+      def __init__(self, body):
+        self._body = json.dumps(body).encode('utf-8')
+
+      def read(self):
+        return self._body
+
+      def __enter__(self):
+        return self
+
+      def __exit__(self, *args):
+        return False
+
+    def fake_urlopen(req, timeout=60):
+      del timeout
+      seen_tokens.append(req.get_header('Authorization'))
+      page_calls['n'] += 1
+      if page_calls['n'] == 1:
+        raise urllib.error.HTTPError(req.full_url, 401, 'Unauthorized', {},
+                                     io.BytesIO(b'expired'))
+      if 'pageToken=p2' in req.full_url:
+        return _Resp({'policies': [{'name': 'organizations/1/policies/b'}]})
+      return _Resp({
+          'policies': [{
+              'name': 'organizations/1/policies/a'
+          }],
+          'nextPageToken': 'p2',
+      })
+
+    tokens = iter(['tok-expired', 'tok-fresh'])
+    with mock.patch.object(inventory._REST_AUTH, 'get_token',
+                           side_effect=lambda force_refresh=False: next(tokens)
+                           if force_refresh or not seen_tokens else 'tok-fresh'), \
+         mock.patch.object(inventory._REST_AUTH, 'get_quota_project',
+                           return_value='qp-1'), \
+         mock.patch('urllib.request.urlopen', side_effect=fake_urlopen):
+      items = inventory.rest_get_json(
+          'https://orgpolicy.googleapis.com/v2/organizations/1/policies',
+          items_field='policies',
+      )
+    self.assertEqual(len(items), 2)
+    self.assertEqual(seen_tokens[0], 'Bearer tok-expired')
+    self.assertEqual(seen_tokens[1], 'Bearer tok-fresh')
+    self.assertIn('GET orgpolicy.googleapis.com/v2 x1',
+                  inventory.api_call_summary())
+    self.assertIn('1 API call(s)', inventory.api_call_summary())
+
+  def test_rest_get_json_suppresses_disabled_service_403(self):
+    import urllib.error
+
+    def fake_urlopen(req, timeout=60):
+      del timeout
+      raise urllib.error.HTTPError(
+          req.full_url, 403, 'Forbidden', {},
+          io.BytesIO(b'{"error":{"message":"SERVICE_DISABLED"}}'))
+
+    with mock.patch.object(inventory._REST_AUTH, 'get_token',
+                           return_value='tok'), \
+         mock.patch.object(inventory._REST_AUTH, 'get_quota_project',
+                           return_value='qp-1'), \
+         mock.patch('urllib.request.urlopen', side_effect=fake_urlopen):
+      with contextlib.redirect_stderr(io.StringIO()):
+        items = inventory.rest_get_json(
+            'https://orgpolicy.googleapis.com/v2/organizations/1/policies',
+            items_field='policies',
+            ignore_errors=True,
+            allow_disabled_service=True,
+        )
+    self.assertEqual(items, [])
+    self.assertEqual(len(inventory.SUPPRESSED_SWEEPS), 1)
+    self.assertEqual(inventory.SWEEP_FAILURES, [])
+
+  def test_validate_native_spec_rest_rules(self):
+    # Valid REST enumerator passes.
+    inventory.validate_native_spec(
+        'iam.googleapis.com/DenyPolicy', {
+            'rest': {
+                'url': 'https://iam.googleapis.com/v2/policies/'
+                       'cloudresourcemanager.googleapis.com%2F{container_url}/'
+                       'denypolicies',
+                'items_field': 'policies',
+            },
+            'key': '//iam.googleapis.com/{item.name}',
+        })
+    # Non-HTTPS, non-googleapis host, forbidden query param, missing token,
+    # and declaring both command+rest must all fail closed.
+    bad_specs = [
+        {
+            'rest': {
+                'url': 'http://orgpolicy.googleapis.com/v2/{container}/policies'
+            },
+            'key': '{item.name}',
+        },
+        {
+            'rest': {
+                'url': 'https://evil.example.com/v2/{container}/policies'
+            },
+            'key': '{item.name}',
+        },
+        {
+            'rest': {
+                'url':
+                    'https://orgpolicy.googleapis.com/v2/{container}/policies?filter=a'
+            },
+            'key': '{item.name}',
+        },
+        {
+            'rest': {
+                'url':
+                    'https://orgpolicy.googleapis.com/v2/organizations/1/policies'
+            },
+            'key': '{item.name}',
+        },
+        {
+            'command': ['logging', 'sinks', 'list'],
+            'rest': {
+                'url': 'https://logging.googleapis.com/v2/{container}/sinks'
+            },
+            'key': '{item.name}',
+        },
+    ]
+    for spec in bad_specs:
+      with self.assertRaises(SystemExit):
+        inventory.validate_native_spec('x/Y', spec)
 
 
 if __name__ == '__main__':

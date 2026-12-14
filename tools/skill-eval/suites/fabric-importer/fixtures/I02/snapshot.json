@@ -1,0 +1,728 @@
+{
+  "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/firewalls/default-egress": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "compute.googleapis.com/Firewall",
+    "name": "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/firewalls/default-egress",
+    "resource": {
+      "data": {
+        "allowed": [
+          {
+            "IPProtocol": "all"
+          }
+        ],
+        "creationTimestamp": "2025-11-22T22:42:11.712-08:00",
+        "description": "",
+        "destinationRanges": [
+          "0.0.0.0/0"
+        ],
+        "direction": "EGRESS",
+        "disabled": false,
+        "id": "8100000000000000001",
+        "logConfig": {
+          "enable": false
+        },
+        "name": "default-egress",
+        "network": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/networks/prod-landing-0",
+        "priority": 65534,
+        "selfLink": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/firewalls/default-egress"
+      },
+      "discoveryDocumentUri": "https://www.googleapis.com/discovery/v1/apis/compute/v1/rest",
+      "discoveryName": "Firewall",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000010",
+      "version": "v1"
+    },
+    "updateTime": "2026-09-18T15:54:31.428942Z"
+  },
+  "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/firewalls/ingress-default-landing-deny": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "compute.googleapis.com/Firewall",
+    "name": "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/firewalls/ingress-default-landing-deny",
+    "resource": {
+      "data": {
+        "creationTimestamp": "2025-11-08T01:35:36.543-08:00",
+        "denied": [
+          {
+            "IPProtocol": "all"
+          }
+        ],
+        "description": "Deny and log any unmatched ingress traffic.",
+        "direction": "INGRESS",
+        "disabled": false,
+        "id": "8100000000000000002",
+        "logConfig": {
+          "enable": true,
+          "metadata": "EXCLUDE_ALL_METADATA"
+        },
+        "name": "ingress-default-landing-deny",
+        "network": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/networks/prod-landing-0",
+        "priority": 65535,
+        "selfLink": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/firewalls/ingress-default-landing-deny",
+        "sourceRanges": [
+          "0.0.0.0/0"
+        ]
+      },
+      "discoveryDocumentUri": "https://www.googleapis.com/discovery/v1/apis/compute/v1/rest",
+      "discoveryName": "Firewall",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000010",
+      "version": "v1"
+    },
+    "updateTime": "2026-09-18T15:54:31.428942Z"
+  },
+  "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/firewalls/ingress-dns": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "compute.googleapis.com/Firewall",
+    "name": "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/firewalls/ingress-dns",
+    "resource": {
+      "data": {
+        "allowed": [
+          {
+            "IPProtocol": "udp",
+            "ports": [
+              "53"
+            ]
+          },
+          {
+            "IPProtocol": "tcp",
+            "ports": [
+              "53"
+            ]
+          }
+        ],
+        "creationTimestamp": "2025-11-08T02:02:38.471-08:00",
+        "description": "Allow traffic to local DNS forwarders.",
+        "direction": "INGRESS",
+        "disabled": false,
+        "id": "8100000000000000003",
+        "logConfig": {
+          "enable": false
+        },
+        "name": "ingress-dns",
+        "network": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/networks/prod-landing-0",
+        "priority": 1000,
+        "selfLink": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/firewalls/ingress-dns",
+        "sourceRanges": [
+          "0.0.0.0/0"
+        ],
+        "targetTags": [
+          "dns"
+        ]
+      },
+      "discoveryDocumentUri": "https://www.googleapis.com/discovery/v1/apis/compute/v1/rest",
+      "discoveryName": "Firewall",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000010",
+      "version": "v1"
+    },
+    "updateTime": "2026-09-18T15:54:31.428942Z"
+  },
+  "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/firewalls/ingress-wg": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "compute.googleapis.com/Firewall",
+    "name": "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/firewalls/ingress-wg",
+    "resource": {
+      "data": {
+        "allowed": [
+          {
+            "IPProtocol": "udp",
+            "ports": [
+              "8050",
+              "8051"
+            ]
+          }
+        ],
+        "creationTimestamp": "2025-11-08T02:02:38.520-08:00",
+        "description": "Allow traffic to internal wg.",
+        "direction": "INGRESS",
+        "disabled": false,
+        "id": "8100000000000000004",
+        "logConfig": {
+          "enable": false
+        },
+        "name": "ingress-wg",
+        "network": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/networks/prod-landing-0",
+        "priority": 1000,
+        "selfLink": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/firewalls/ingress-wg",
+        "sourceRanges": [
+          "0.0.0.0/0"
+        ],
+        "targetTags": [
+          "wg"
+        ]
+      },
+      "discoveryDocumentUri": "https://www.googleapis.com/discovery/v1/apis/compute/v1/rest",
+      "discoveryName": "Firewall",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000010",
+      "version": "v1"
+    },
+    "updateTime": "2026-09-18T15:54:31.428942Z"
+  },
+  "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/networks/prod-landing-0": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "compute.googleapis.com/Network",
+    "name": "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/networks/prod-landing-0",
+    "resource": {
+      "data": {
+        "autoCreateSubnetworks": false,
+        "creationTimestamp": "2023-01-27T12:19:18.407-08:00",
+        "description": "Terraform-managed.",
+        "id": "8100000000000000005",
+        "mtu": 1500,
+        "name": "prod-landing-0",
+        "networkFirewallPolicyEnforcementOrder": "AFTER_CLASSIC_FIREWALL",
+        "routingConfig": {
+          "bgpBestPathSelectionMode": "LEGACY",
+          "routingMode": "GLOBAL"
+        },
+        "selfLink": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/networks/prod-landing-0",
+        "selfLinkWithId": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/networks/8100000000000000099",
+        "subnetworks": [
+          "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/proxy-ew8",
+          "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/pnat-ew8",
+          "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/net",
+          "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/gke"
+        ]
+      },
+      "discoveryDocumentUri": "https://www.googleapis.com/discovery/v1/apis/compute/v1/rest",
+      "discoveryName": "Network",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000010",
+      "version": "v1"
+    },
+    "updateTime": "2026-11-27T11:05:11.747436Z"
+  },
+  "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/routes/prod-landing-0-default": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "compute.googleapis.com/Route",
+    "name": "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/routes/prod-landing-0-default",
+    "resource": {
+      "data": {
+        "creationTimestamp": "2025-11-22T22:46:39.959-08:00",
+        "description": "Terraform-managed.",
+        "destRange": "0.0.0.0/0",
+        "id": "8100000000000000006",
+        "name": "prod-landing-0-default",
+        "network": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/networks/prod-landing-0",
+        "nextHopGateway": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/gateways/default-internet-gateway",
+        "priority": 1000,
+        "selfLink": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/routes/prod-landing-0-default"
+      },
+      "discoveryDocumentUri": "https://www.googleapis.com/discovery/v1/apis/compute/v1/rest",
+      "discoveryName": "Route",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000010",
+      "version": "v1"
+    },
+    "updateTime": "2026-10-28T15:31:25.740286Z"
+  },
+  "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/routes/prod-landing-0-directpath-googleapis": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "compute.googleapis.com/Route",
+    "name": "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/routes/prod-landing-0-directpath-googleapis",
+    "resource": {
+      "data": {
+        "creationTimestamp": "2025-11-08T01:21:11.609-08:00",
+        "description": "Terraform-managed.",
+        "destRange": "34.126.0.0/18",
+        "id": "8100000000000000007",
+        "name": "prod-landing-0-directpath-googleapis",
+        "network": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/networks/prod-landing-0",
+        "nextHopGateway": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/gateways/default-internet-gateway",
+        "priority": 1000,
+        "selfLink": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/routes/prod-landing-0-directpath-googleapis"
+      },
+      "discoveryDocumentUri": "https://www.googleapis.com/discovery/v1/apis/compute/v1/rest",
+      "discoveryName": "Route",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000010",
+      "version": "v1"
+    },
+    "updateTime": "2026-10-28T15:31:25.740286Z"
+  },
+  "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/routes/prod-landing-0-private-googleapis": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "compute.googleapis.com/Route",
+    "name": "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/routes/prod-landing-0-private-googleapis",
+    "resource": {
+      "data": {
+        "creationTimestamp": "2025-11-08T01:21:35.140-08:00",
+        "description": "Terraform-managed.",
+        "destRange": "199.36.153.8/30",
+        "id": "8100000000000000008",
+        "name": "prod-landing-0-private-googleapis",
+        "network": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/networks/prod-landing-0",
+        "nextHopGateway": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/gateways/default-internet-gateway",
+        "priority": 1000,
+        "selfLink": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/routes/prod-landing-0-private-googleapis"
+      },
+      "discoveryDocumentUri": "https://www.googleapis.com/discovery/v1/apis/compute/v1/rest",
+      "discoveryName": "Route",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000010",
+      "version": "v1"
+    },
+    "updateTime": "2026-10-28T15:31:26.121062Z"
+  },
+  "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/routes/prod-landing-0-restricted-googleapis": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "compute.googleapis.com/Route",
+    "name": "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/routes/prod-landing-0-restricted-googleapis",
+    "resource": {
+      "data": {
+        "creationTimestamp": "2025-11-08T01:21:23.319-08:00",
+        "description": "Terraform-managed.",
+        "destRange": "199.36.153.4/30",
+        "id": "8100000000000000009",
+        "name": "prod-landing-0-restricted-googleapis",
+        "network": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/networks/prod-landing-0",
+        "nextHopGateway": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/gateways/default-internet-gateway",
+        "priority": 1000,
+        "selfLink": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/routes/prod-landing-0-restricted-googleapis"
+      },
+      "discoveryDocumentUri": "https://www.googleapis.com/discovery/v1/apis/compute/v1/rest",
+      "discoveryName": "Route",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000010",
+      "version": "v1"
+    },
+    "updateTime": "2026-10-28T15:31:26.121062Z"
+  },
+  "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/addresses/dns-forwarder": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "compute.googleapis.com/Address",
+    "name": "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/addresses/dns-forwarder",
+    "resource": {
+      "data": {
+        "address": "10.0.8.12",
+        "addressType": "INTERNAL",
+        "creationTimestamp": "2025-02-06T03:25:20.563-08:00",
+        "description": "Terraform managed.",
+        "id": "8100000000000000010",
+        "labelFingerprint": "synthetic-etag",
+        "labels": {
+          "goog-terraform-provisioned": "true"
+        },
+        "name": "dns-forwarder",
+        "networkTier": "PREMIUM",
+        "purpose": "GCE_ENDPOINT",
+        "region": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8",
+        "selfLink": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8/addresses/dns-forwarder",
+        "status": "RESERVED",
+        "subnetwork": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/net"
+      },
+      "discoveryDocumentUri": "https://www.googleapis.com/discovery/v1/apis/compute/v1/rest",
+      "discoveryName": "Address",
+      "location": "europe-west8",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000010",
+      "version": "v1"
+    },
+    "updateTime": "2025-10-10T07:00:00Z"
+  },
+  "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/addresses/wg-bastion": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "compute.googleapis.com/Address",
+    "name": "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/addresses/wg-bastion",
+    "resource": {
+      "data": {
+        "address": "198.51.100.42",
+        "addressType": "EXTERNAL",
+        "creationTimestamp": "2024-10-10T00:18:27.329-07:00",
+        "description": "Terraform managed.",
+        "id": "8100000000000000011",
+        "labelFingerprint": "synthetic-etag",
+        "labels": {
+          "goog-terraform-provisioned": "true"
+        },
+        "name": "wg-bastion",
+        "networkTier": "PREMIUM",
+        "region": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8",
+        "selfLink": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8/addresses/wg-bastion",
+        "status": "IN_USE",
+        "users": [
+          "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8/forwardingRules/wg"
+        ]
+      },
+      "discoveryDocumentUri": "https://www.googleapis.com/discovery/v1/apis/compute/v1/rest",
+      "discoveryName": "Address",
+      "location": "europe-west8",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000010",
+      "version": "v1"
+    },
+    "updateTime": "2025-10-10T07:00:00Z"
+  },
+  "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/routers/hub-nat-ew8-nat": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "compute.googleapis.com/Router",
+    "name": "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/routers/hub-nat-ew8-nat",
+    "resource": {
+      "data": {
+        "creationTimestamp": "2025-11-08T01:35:26.272-08:00",
+        "encryptedInterconnectRouter": false,
+        "id": "8100000000000000012",
+        "name": "hub-nat-ew8-nat",
+        "nats": [
+          {
+            "autoNetworkTier": "PREMIUM",
+            "effectiveTcpTimeWaitTimeoutSec": 120,
+            "enableDynamicPortAllocation": false,
+            "enableEndpointIndependentMapping": true,
+            "endpointTypes": [
+              "ENDPOINT_TYPE_VM"
+            ],
+            "icmpIdleTimeoutSec": 30,
+            "logConfig": {
+              "enable": false,
+              "filter": "ALL"
+            },
+            "maxPortsPerVm": 65536,
+            "name": "hub-nat-ew8",
+            "natIpAllocateOption": "AUTO_ONLY",
+            "sourceSubnetworkIpRangesToNat": "ALL_SUBNETWORKS_ALL_IP_RANGES",
+            "tcpEstablishedIdleTimeoutSec": 1200,
+            "tcpTimeWaitTimeoutSec": 120,
+            "tcpTransitoryIdleTimeoutSec": 30,
+            "type": "PUBLIC",
+            "udpIdleTimeoutSec": 30
+          }
+        ],
+        "network": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/networks/prod-landing-0",
+        "region": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8",
+        "selfLink": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8/routers/hub-nat-ew8-nat"
+      },
+      "discoveryDocumentUri": "https://www.googleapis.com/discovery/v1/apis/compute/v1/rest",
+      "discoveryName": "Router",
+      "location": "europe-west8",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000010",
+      "version": "v1"
+    },
+    "updateTime": "2026-07-04T19:00:00Z"
+  },
+  "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/gke": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "compute.googleapis.com/Subnetwork",
+    "name": "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/gke",
+    "resource": {
+      "data": {
+        "allowSubnetCidrRoutesOverlap": false,
+        "creationTimestamp": "2026-10-21T01:46:08.972-07:00",
+        "description": "Terraform-managed.",
+        "enableFlowLogs": false,
+        "fingerprint": "synthetic-etag",
+        "gatewayAddress": "10.0.108.1",
+        "id": "8100000000000000014",
+        "ipCidrRange": "10.0.108.0/24",
+        "logConfig": {
+          "aggregationInterval": "INTERVAL_5_SEC",
+          "enable": false,
+          "flowSampling": 0.5,
+          "metadata": "INCLUDE_ALL_METADATA"
+        },
+        "name": "gke",
+        "network": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/networks/prod-landing-0",
+        "privateIpGoogleAccess": true,
+        "privateIpv6GoogleAccess": "DISABLE_GOOGLE_ACCESS",
+        "purpose": "PRIVATE",
+        "region": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8",
+        "secondaryIpRanges": [
+          {
+            "ipCidrRange": "100.64.32.0/20",
+            "rangeName": "pods"
+          },
+          {
+            "ipCidrRange": "192.168.100.0/24",
+            "rangeName": "services"
+          }
+        ],
+        "selfLink": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/gke",
+        "stackType": "IPV4_ONLY"
+      },
+      "discoveryDocumentUri": "https://www.googleapis.com/discovery/v1/apis/compute/v1/rest",
+      "discoveryName": "Subnetwork",
+      "location": "europe-west8",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000010",
+      "version": "v1"
+    },
+    "updateTime": "2026-10-21T18:27:06.340376Z"
+  },
+  "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/net": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "compute.googleapis.com/Subnetwork",
+    "name": "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/net",
+    "resource": {
+      "data": {
+        "creationTimestamp": "2023-03-11T00:14:05.487-08:00",
+        "description": "Terraform-managed.",
+        "enableFlowLogs": false,
+        "fingerprint": "synthetic-etag",
+        "gatewayAddress": "10.0.8.1",
+        "id": "8100000000000000015",
+        "ipCidrRange": "10.0.8.0/24",
+        "logConfig": {
+          "aggregationInterval": "INTERVAL_5_SEC",
+          "enable": false,
+          "flowSampling": 1,
+          "metadata": "INCLUDE_ALL_METADATA"
+        },
+        "name": "net",
+        "network": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/networks/prod-landing-0",
+        "privateIpGoogleAccess": true,
+        "privateIpv6GoogleAccess": "DISABLE_GOOGLE_ACCESS",
+        "purpose": "PRIVATE",
+        "region": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8",
+        "selfLink": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/net",
+        "stackType": "IPV4_ONLY"
+      },
+      "discoveryDocumentUri": "https://www.googleapis.com/discovery/v1/apis/compute/v1/rest",
+      "discoveryName": "Subnetwork",
+      "location": "europe-west8",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000010",
+      "version": "v1"
+    },
+    "updateTime": "2025-11-21T08:37:42.419590Z"
+  },
+  "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/pnat-ew8": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "compute.googleapis.com/Subnetwork",
+    "name": "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/pnat-ew8",
+    "resource": {
+      "data": {
+        "allowSubnetCidrRoutesOverlap": false,
+        "creationTimestamp": "2026-10-21T01:48:55.109-07:00",
+        "fingerprint": "synthetic-etag",
+        "gatewayAddress": "10.0.208.1",
+        "id": "8100000000000000016",
+        "ipCidrRange": "10.0.208.0/29",
+        "name": "pnat-ew8",
+        "network": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/networks/prod-landing-0",
+        "privateIpGoogleAccess": false,
+        "privateIpv6GoogleAccess": "DISABLE_GOOGLE_ACCESS",
+        "purpose": "PRIVATE_NAT",
+        "region": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8",
+        "selfLink": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/pnat-ew8",
+        "stackType": "UNSPECIFIED_STACK_TYPE"
+      },
+      "discoveryDocumentUri": "https://www.googleapis.com/discovery/v1/apis/compute/v1/rest",
+      "discoveryName": "Subnetwork",
+      "location": "europe-west8",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000010",
+      "version": "v1"
+    },
+    "updateTime": "2026-10-21T08:49:24.109564Z"
+  },
+  "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/proxy-ew8": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "compute.googleapis.com/Subnetwork",
+    "name": "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/proxy-ew8",
+    "resource": {
+      "data": {
+        "creationTimestamp": "2024-07-04T22:12:38.957-07:00",
+        "description": "",
+        "fingerprint": "synthetic-etag",
+        "gatewayAddress": "100.127.254.1",
+        "id": "8100000000000000013",
+        "ipCidrRange": "100.127.254.0/24",
+        "name": "proxy-ew8",
+        "network": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/networks/prod-landing-0",
+        "privateIpGoogleAccess": false,
+        "privateIpv6GoogleAccess": "DISABLE_GOOGLE_ACCESS",
+        "purpose": "REGIONAL_MANAGED_PROXY",
+        "region": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8",
+        "role": "ACTIVE",
+        "selfLink": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/proxy-ew8",
+        "stackType": "UNSPECIFIED_STACK_TYPE",
+        "state": "READY"
+      },
+      "discoveryDocumentUri": "https://www.googleapis.com/discovery/v1/apis/compute/v1/rest",
+      "discoveryName": "Subnetwork",
+      "location": "europe-west8",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000010",
+      "version": "v1"
+    },
+    "updateTime": "2025-10-10T07:00:00Z"
+  },
+  "//dns.googleapis.com/projects/200000000010/locations/global/managedZones/9000000000000000001/rrsets/app.internal.acme.example./A": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "dns.googleapis.com/ResourceRecordSet",
+    "name": "//dns.googleapis.com/projects/200000000010/locations/global/managedZones/9000000000000000001/rrsets/app.internal.acme.example./A",
+    "resource": {
+      "data": {
+        "name": "app.internal.acme.example.",
+        "rrdatas": [
+          "10.0.8.50"
+        ],
+        "ttl": 300,
+        "type": "A"
+      },
+      "discoveryDocumentUri": "https://www.googleapis.com/discovery/v1/apis/dns/v2/rest",
+      "discoveryName": "ResourceRecordSet",
+      "location": "global",
+      "parent": "//dns.googleapis.com/projects/200000000010/locations/global/managedZones/9000000000000000001",
+      "version": "v2"
+    },
+    "updateTime": "2026-06-30T20:51:59.710374Z"
+  },
+  "//dns.googleapis.com/projects/acme-prod-net-landing-0/managedZones/9000000000000000001": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "dns.googleapis.com/ManagedZone",
+    "name": "//dns.googleapis.com/projects/acme-prod-net-landing-0/managedZones/9000000000000000001",
+    "resource": {
+      "data": {
+        "cloudLoggingConfig": {},
+        "creationTime": "2025-11-08T09:35:28.591Z",
+        "description": "Terraform-managed.",
+        "dnsName": "internal.acme.example.",
+        "id": "9000000000000000001",
+        "labels": {
+          "goog-terraform-provisioned": "true"
+        },
+        "name": "net-landing-0-pvt-internal",
+        "nameServers": [
+          "ns-gcp-private.googledomains.com."
+        ],
+        "privateVisibilityConfig": {
+          "networks": [
+            {
+              "networkUrl": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/networks/prod-landing-0"
+            }
+          ]
+        },
+        "visibility": "PRIVATE"
+      },
+      "discoveryDocumentUri": "https://www.googleapis.com/discovery/v1/apis/dns/v1/rest",
+      "discoveryName": "ManagedZone",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000010",
+      "version": "v1"
+    },
+    "updateTime": "2026-09-07T01:28:49.163038Z"
+  },
+  "//dns.googleapis.com/projects/acme-prod-net-landing-0/managedZones/9000000000000000002": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "dns.googleapis.com/ManagedZone",
+    "name": "//dns.googleapis.com/projects/acme-prod-net-landing-0/managedZones/9000000000000000002",
+    "resource": {
+      "data": {
+        "cloudLoggingConfig": {},
+        "creationTime": "2025-11-08T09:35:27.538Z",
+        "description": "Terraform-managed.",
+        "dnsName": "onprem.acme.example.",
+        "forwardingConfig": {
+          "targetNameServers": [
+            {
+              "domainName": "",
+              "forwardingPath": "DEFAULT",
+              "ipv4Address": "192.0.2.53",
+              "ipv6Address": ""
+            },
+            {
+              "domainName": "",
+              "forwardingPath": "DEFAULT",
+              "ipv4Address": "192.0.2.54",
+              "ipv6Address": ""
+            }
+          ]
+        },
+        "id": "9000000000000000002",
+        "labels": {
+          "goog-terraform-provisioned": "true"
+        },
+        "name": "net-landing-0-fwd-onprem",
+        "nameServers": [
+          "ns-gcp-private.googledomains.com."
+        ],
+        "privateVisibilityConfig": {
+          "networks": [
+            {
+              "networkUrl": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/networks/prod-landing-0"
+            }
+          ]
+        },
+        "visibility": "PRIVATE"
+      },
+      "discoveryDocumentUri": "https://www.googleapis.com/discovery/v1/apis/dns/v1/rest",
+      "discoveryName": "ManagedZone",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000010",
+      "version": "v1"
+    },
+    "updateTime": "2026-09-07T01:28:49.163038Z"
+  }
+}

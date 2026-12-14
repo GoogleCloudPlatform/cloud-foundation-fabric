@@ -812,18 +812,21 @@ def test_snapshot_skill_isolation_for_none_and_skill_src(tmp_path):
   from lib import fabric_tools  # noqa: PLC0415
   from lib import agent_loop  # noqa: PLC0415
 
-  assert eval_runner._snapshot_exclude_paths('none', None) == list(
-      eval_runner.SNAPSHOT_SKILL_EXCLUDE_PATHS)
-  assert eval_runner._snapshot_exclude_paths('none', tmp_path) == list(
-      eval_runner.SNAPSHOT_SKILL_EXCLUDE_PATHS)
-  assert eval_runner._snapshot_exclude_paths('fabric', tmp_path) == list(
-      eval_runner.SNAPSHOT_SKILL_EXCLUDE_PATHS)
-  assert eval_runner._snapshot_exclude_paths('fabric', None) is None
+  full_exclude = (list(eval_runner.SNAPSHOT_ALWAYS_EXCLUDE_PATHS) +
+                  list(eval_runner.SNAPSHOT_SKILL_EXCLUDE_PATHS))
+  assert eval_runner._snapshot_exclude_paths('none', None) == full_exclude
+  assert eval_runner._snapshot_exclude_paths('none', tmp_path) == full_exclude
+  assert eval_runner._snapshot_exclude_paths('fabric', tmp_path) == full_exclude
+  assert eval_runner._snapshot_exclude_paths('fabric', None) == list(
+      eval_runner.SNAPSHOT_ALWAYS_EXCLUDE_PATHS)
 
-  # Create a tiny git repo with legacy AGENTS.md/GEMINI.md/skills/ + real module.
+  # Create a tiny git repo with legacy AGENTS.md/GEMINI.md/skills/,
+  # tools/skill-eval/, tools/skill-turn-harness/, and a real module.
   repo = tmp_path / 'cff'
   (repo / 'modules' / 'gcs').mkdir(parents=True)
   (repo / 'skills' / 'fabric-builder').mkdir(parents=True)
+  (repo / 'tools' / 'skill-eval' / 'suites').mkdir(parents=True)
+  (repo / 'tools' / 'skill-turn-harness').mkdir(parents=True)
   (repo / 'modules' / 'gcs' / 'main.tf').write_text('# gcs\n', encoding='utf-8')
   (repo / 'GEMINI.md').write_text('# Old GEMINI\n', encoding='utf-8')
   (repo / 'AGENTS.md').symlink_to('GEMINI.md')
@@ -831,6 +834,10 @@ def test_snapshot_skill_isolation_for_none_and_skill_src(tmp_path):
                                                   encoding='utf-8')
   (repo / 'skills' / 'fabric-builder' / 'SKILL.md').write_text(
       '# Old Skill\n', encoding='utf-8')
+  (repo / 'tools' / 'skill-eval' / 'suites' / 'secret.yaml').write_text(
+      'answer_key: true\n', encoding='utf-8')
+  (repo / 'tools' / 'skill-turn-harness' / 'rubric.yaml').write_text(
+      'rubric: true\n', encoding='utf-8')
   subprocess.run(['git', 'init', '-q'], cwd=repo, check=True)
   subprocess.run(['git', 'config', 'user.email', 'test@example.com'], cwd=repo,
                  check=True)
@@ -848,9 +855,20 @@ def test_snapshot_skill_isolation_for_none_and_skill_src(tmp_path):
       exclude_paths=eval_runner._snapshot_exclude_paths('none', None),
   )
   assert (snap_bare / 'modules' / 'gcs' / 'main.tf').is_file()
-  for stripped in eval_runner.SNAPSHOT_SKILL_EXCLUDE_PATHS:
+  for stripped in full_exclude:
     assert not (snap_bare / stripped).exists()
     assert not (snap_bare / stripped).is_symlink()
+
+  # Legacy `--skill-context fabric` keeps snapshot skills but still strips eval harnesses.
+  snap_legacy = agent_loop.materialize_snapshot(
+      repo,
+      sha,
+      tmp_path / 'snaps',
+      exclude_paths=eval_runner._snapshot_exclude_paths('fabric', None),
+  )
+  assert (snap_legacy / 'skills' / 'fabric-builder' / 'SKILL.md').is_file()
+  for stripped in eval_runner.SNAPSHOT_ALWAYS_EXCLUDE_PATHS:
+    assert not (snap_legacy / stripped).exists()
 
   # Contributor sandbox over stripped snapshot + flat Wave 1 `--skill-src`
   # exposes ONLY the new AGENTS.md and skills/ (with cff-* advertised), never
