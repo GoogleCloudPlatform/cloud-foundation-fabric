@@ -59,6 +59,13 @@ variable "route_priority" {
   default     = 1000
 }
 
+# Fix breakage of backword compatibility
+variable "random_length" {
+  description = "Length of the generated random secret, defaults to 16."
+  type        = number
+  default     = 16
+}
+
 variable "tunnels" {
   description = "VPN tunnel configurations."
   type = map(object({
