@@ -25,7 +25,7 @@ fabric_repo:
 slices:
   importer:
     file: "importer.yaml"
-    count: 1
+    count: 7
     grading: "mechanical-importer-offline"
     verifier: "verify_importer"
     skills:

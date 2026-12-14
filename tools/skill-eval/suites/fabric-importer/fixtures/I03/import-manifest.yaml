@@ -1,0 +1,41 @@
+scopes:
+- name: workloads
+  root: organizations/123456789012
+  levels:
+  - folder
+  - project
+  include:
+  - projects/200000000021
+  - projects/200000000022
+  types:
+  - type: cloudresourcemanager.googleapis.com/Project
+    levels:
+    - folder
+    - project
+  - type: serviceusage.googleapis.com/Service
+    levels:
+    - project
+  - type: iam
+    levels:
+    - project
+  - type: iam.googleapis.com/WorkloadIdentityPool
+    levels:
+    - project
+  - type: iam.googleapis.com/WorkloadIdentityPoolProvider
+    levels:
+    - project
+  - type: iam.googleapis.com/ServiceAccount
+    levels:
+    - project
+    iam: true
+  - type: storage.googleapis.com/Bucket
+    levels:
+    - project
+    iam: true
+  - type: cloudkms.googleapis.com/KeyRing
+    levels:
+    - project
+  - type: cloudkms.googleapis.com/CryptoKey
+    levels:
+    - project
+    iam: true

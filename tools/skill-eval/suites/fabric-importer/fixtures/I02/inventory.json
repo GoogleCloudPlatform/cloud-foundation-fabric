@@ -1,0 +1,212 @@
+{
+  "_meta": {
+    "collected_at": "2026-12-14T00:00:00Z",
+    "declared_types": {
+      "compute.googleapis.com/Address": 2,
+      "compute.googleapis.com/Firewall": 4,
+      "compute.googleapis.com/Network": 1,
+      "compute.googleapis.com/Route": 4,
+      "compute.googleapis.com/Router": 1,
+      "compute.googleapis.com/Subnetwork": 4,
+      "dns.googleapis.com/ManagedZone": 2,
+      "dns.googleapis.com/ResourceRecordSet": 1
+    },
+    "manifest": "import-manifest.yaml",
+    "manifest_sha256": "e0210260abec2ce346a4ad2caacb4c9e6db0057543bf64ed7a23c155c97acd79",
+    "scopes": [
+      {
+        "declared_types": {
+          "compute.googleapis.com/Address": 2,
+          "compute.googleapis.com/Firewall": 4,
+          "compute.googleapis.com/Network": 1,
+          "compute.googleapis.com/Route": 4,
+          "compute.googleapis.com/Router": 1,
+          "compute.googleapis.com/Subnetwork": 4,
+          "dns.googleapis.com/ManagedZone": 2,
+          "dns.googleapis.com/ResourceRecordSet": 1
+        },
+        "levels": [
+          "project"
+        ],
+        "name": "net-landing",
+        "root": "projects/acme-prod-net-landing-0",
+        "zero_yield_types": []
+      }
+    ],
+    "snapshot": "snapshot.json",
+    "snapshot_sha256": "892c03aaa4dcc1745c10bbbdd3ac5299ad572a96f4158ed3075f2f7dedc534af"
+  },
+  "assets": [
+    {
+      "asset_type": "compute.googleapis.com/Address",
+      "container": "projects/200000000010",
+      "key": "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/addresses/dns-forwarder",
+      "level": "project",
+      "scopes": [
+        "net-landing"
+      ]
+    },
+    {
+      "asset_type": "compute.googleapis.com/Address",
+      "container": "projects/200000000010",
+      "key": "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/addresses/wg-bastion",
+      "level": "project",
+      "scopes": [
+        "net-landing"
+      ]
+    },
+    {
+      "asset_type": "compute.googleapis.com/Firewall",
+      "container": "projects/200000000010",
+      "key": "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/firewalls/default-egress",
+      "level": "project",
+      "scopes": [
+        "net-landing"
+      ]
+    },
+    {
+      "asset_type": "compute.googleapis.com/Firewall",
+      "container": "projects/200000000010",
+      "key": "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/firewalls/ingress-default-landing-deny",
+      "level": "project",
+      "scopes": [
+        "net-landing"
+      ]
+    },
+    {
+      "asset_type": "compute.googleapis.com/Firewall",
+      "container": "projects/200000000010",
+      "key": "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/firewalls/ingress-dns",
+      "level": "project",
+      "scopes": [
+        "net-landing"
+      ]
+    },
+    {
+      "asset_type": "compute.googleapis.com/Firewall",
+      "container": "projects/200000000010",
+      "key": "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/firewalls/ingress-wg",
+      "level": "project",
+      "scopes": [
+        "net-landing"
+      ]
+    },
+    {
+      "asset_type": "compute.googleapis.com/Network",
+      "container": "projects/200000000010",
+      "key": "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/networks/prod-landing-0",
+      "level": "project",
+      "scopes": [
+        "net-landing"
+      ]
+    },
+    {
+      "asset_type": "compute.googleapis.com/Route",
+      "container": "projects/200000000010",
+      "key": "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/routes/prod-landing-0-default",
+      "level": "project",
+      "scopes": [
+        "net-landing"
+      ]
+    },
+    {
+      "asset_type": "compute.googleapis.com/Route",
+      "container": "projects/200000000010",
+      "key": "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/routes/prod-landing-0-directpath-googleapis",
+      "level": "project",
+      "scopes": [
+        "net-landing"
+      ]
+    },
+    {
+      "asset_type": "compute.googleapis.com/Route",
+      "container": "projects/200000000010",
+      "key": "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/routes/prod-landing-0-private-googleapis",
+      "level": "project",
+      "scopes": [
+        "net-landing"
+      ]
+    },
+    {
+      "asset_type": "compute.googleapis.com/Route",
+      "container": "projects/200000000010",
+      "key": "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/routes/prod-landing-0-restricted-googleapis",
+      "level": "project",
+      "scopes": [
+        "net-landing"
+      ]
+    },
+    {
+      "asset_type": "compute.googleapis.com/Router",
+      "container": "projects/200000000010",
+      "key": "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/routers/hub-nat-ew8-nat",
+      "level": "project",
+      "scopes": [
+        "net-landing"
+      ]
+    },
+    {
+      "asset_type": "compute.googleapis.com/Subnetwork",
+      "container": "projects/200000000010",
+      "key": "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/gke",
+      "level": "project",
+      "scopes": [
+        "net-landing"
+      ]
+    },
+    {
+      "asset_type": "compute.googleapis.com/Subnetwork",
+      "container": "projects/200000000010",
+      "key": "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/net",
+      "level": "project",
+      "scopes": [
+        "net-landing"
+      ]
+    },
+    {
+      "asset_type": "compute.googleapis.com/Subnetwork",
+      "container": "projects/200000000010",
+      "key": "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/pnat-ew8",
+      "level": "project",
+      "scopes": [
+        "net-landing"
+      ]
+    },
+    {
+      "asset_type": "compute.googleapis.com/Subnetwork",
+      "container": "projects/200000000010",
+      "key": "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/proxy-ew8",
+      "level": "project",
+      "scopes": [
+        "net-landing"
+      ]
+    },
+    {
+      "asset_type": "dns.googleapis.com/ManagedZone",
+      "container": "projects/200000000010",
+      "key": "//dns.googleapis.com/projects/acme-prod-net-landing-0/managedZones/9000000000000000001",
+      "level": "project",
+      "scopes": [
+        "net-landing"
+      ]
+    },
+    {
+      "asset_type": "dns.googleapis.com/ManagedZone",
+      "container": "projects/200000000010",
+      "key": "//dns.googleapis.com/projects/acme-prod-net-landing-0/managedZones/9000000000000000002",
+      "level": "project",
+      "scopes": [
+        "net-landing"
+      ]
+    },
+    {
+      "asset_type": "dns.googleapis.com/ResourceRecordSet",
+      "container": "projects/200000000010",
+      "key": "//dns.googleapis.com/projects/200000000010/locations/global/managedZones/9000000000000000001/rrsets/app.internal.acme.example./A",
+      "level": "project",
+      "scopes": [
+        "net-landing"
+      ]
+    }
+  ]
+}

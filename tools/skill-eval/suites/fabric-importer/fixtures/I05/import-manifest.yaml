@@ -1,0 +1,18 @@
+scopes:
+- name: ncc-landing
+  root: projects/acme-prod-net-landing-0
+  levels:
+  - project
+  types:
+  - type: compute.googleapis.com/Network
+    levels:
+    - project
+  - type: compute.googleapis.com/Subnetwork
+    levels:
+    - project
+  - type: networkconnectivity.googleapis.com/Hub
+    levels:
+    - project
+  - type: networkconnectivity.googleapis.com/Spoke
+    levels:
+    - project

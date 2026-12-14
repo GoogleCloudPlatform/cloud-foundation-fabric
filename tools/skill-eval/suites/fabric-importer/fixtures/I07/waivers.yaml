@@ -1,0 +1,6 @@
+# Draft waivers awaiting human sign-off (signed_by intentionally omitted).
+- key: "//logging.googleapis.com/organizations/123456789012/sinks/iam"
+  reason: "Legacy security-owned IAM audit sink managed in a separate security pipeline."
+  owner: "security-platform@acme.example"
+  evidence: "Pending security team review ticket SEC-412."
+  review_by: "2027-03-01"

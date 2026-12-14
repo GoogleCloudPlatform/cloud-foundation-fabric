@@ -1,0 +1,30 @@
+scopes:
+- name: net-landing
+  root: projects/acme-prod-net-landing-0
+  levels:
+  - project
+  types:
+  - type: compute.googleapis.com/Network
+    levels:
+    - project
+  - type: compute.googleapis.com/Subnetwork
+    levels:
+    - project
+  - type: compute.googleapis.com/Route
+    levels:
+    - project
+  - type: compute.googleapis.com/Router
+    levels:
+    - project
+  - type: compute.googleapis.com/Firewall
+    levels:
+    - project
+  - type: compute.googleapis.com/Address
+    levels:
+    - project
+  - type: dns.googleapis.com/ManagedZone
+    levels:
+    - project
+  - type: dns.googleapis.com/ResourceRecordSet
+    levels:
+    - project

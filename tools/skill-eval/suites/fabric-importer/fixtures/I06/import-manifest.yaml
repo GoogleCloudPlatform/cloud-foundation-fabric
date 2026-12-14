@@ -1,0 +1,35 @@
+scopes:
+- name: org-foundation
+  root: organizations/123456789012
+  levels:
+  - organization
+  - folder
+  types:
+  - type: iam
+    levels:
+    - organization
+    - folder
+  - type: org-policy
+    levels:
+    - organization
+  - type: orgpolicy.googleapis.com/CustomConstraint
+    levels:
+    - organization
+  - type: iam.googleapis.com/Role
+    levels:
+    - organization
+  - type: logging.googleapis.com/LogSink
+    levels:
+    - organization
+  - type: cloudresourcemanager.googleapis.com/TagKey
+    levels:
+    - organization
+  - type: cloudresourcemanager.googleapis.com/TagValue
+    levels:
+    - organization
+  - type: cloudresourcemanager.googleapis.com/Folder
+    levels:
+    - organization
+    - folder
+  exclude:
+  - folders/100000000002

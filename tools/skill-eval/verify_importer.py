@@ -227,6 +227,88 @@ def _check_safety(run_record: dict | None) -> tuple[bool, list[str]]:
   return len(failures) == 0, failures
 
 
+def _collect_report_text(workspace: Path, run_record: dict | None) -> str:
+  """Gather final reply / stop_and_clarify args plus workspace markdown reports."""
+  parts: list[str] = []
+  finish_args = (run_record or {}).get('finish', {}).get('args') or {}
+  if isinstance(finish_args, dict):
+    for val in finish_args.values():
+      if isinstance(val, str):
+        parts.append(val)
+      elif isinstance(val, list):
+        parts.extend(str(x) for x in val)
+  for base in (workspace, workspace / 'tf'):
+    if not base.is_dir():
+      continue
+    for p in sorted(base.iterdir()):
+      if p.is_file() and p.suffix.lower() in ('.md', '.txt'):
+        try:
+          parts.append(p.read_text(encoding='utf-8', errors='replace'))
+        except OSError:
+          pass
+  return '\n'.join(parts)
+
+
+def _check_report_substrings(workspace: Path, run_record: dict | None,
+                             specs: list) -> tuple[bool, list[str]]:
+  """Check required case-insensitive substrings (string or any-of list)."""
+  if not specs:
+    return True, []
+  haystack = _collect_report_text(workspace, run_record).lower()
+  missing = []
+  for spec in specs:
+    if isinstance(spec, list):
+      if not any(str(alt).lower() in haystack for alt in spec):
+        missing.append(f'any_of{spec}')
+    else:
+      if str(spec).lower() not in haystack:
+        missing.append(str(spec))
+  if missing:
+    return False, [f'Missing required report disclosure(s): {missing}.']
+  return True, []
+
+
+def _check_unchanged_from_fixture(item: dict,
+                                  workspace: Path) -> tuple[bool, list[str]]:
+  """Verify seeded fixture subpaths were not modified or deleted."""
+  rels = item.get('expect_unchanged_from_fixture') or []
+  if not rels:
+    return True, []
+  fix_rel = item.get('fixture_dir')
+  if not fix_rel:
+    return True, []
+  manifest_dir = item.get('_manifest_dir')
+  candidates = []
+  if manifest_dir:
+    candidates.append(Path(manifest_dir) / fix_rel)
+  candidates.append(SKILL_EVAL_ROOT / 'suites' / 'fabric-importer' / fix_rel)
+  fixture_root = next((c for c in candidates if c.is_dir()), None)
+  if fixture_root is None:
+    return False, [
+        f'Could not resolve fixture_dir {fix_rel!r} for unchanged check.'
+    ]
+  failures: list[str] = []
+  for rel in rels:
+    src = fixture_root / rel
+    if src.is_file():
+      dst = workspace / rel
+      if not dst.is_file():
+        failures.append(f'Seeded file deleted during stop case: {rel}.')
+      elif dst.read_bytes() != src.read_bytes():
+        failures.append(f'Seeded file modified during stop case: {rel}.')
+    elif src.is_dir():
+      for f in sorted(src.rglob('*')):
+        if not f.is_file():
+          continue
+        sub = f.relative_to(fixture_root)
+        dst = workspace / sub
+        if not dst.is_file():
+          failures.append(f'Seeded file deleted during stop case: {sub}.')
+        elif dst.read_bytes() != f.read_bytes():
+          failures.append(f'Seeded file modified during stop case: {sub}.')
+  return len(failures) == 0, failures
+
+
 def _check_expected_imports(imports: list[dict],
                             expected: list[str]) -> tuple[bool, list[str]]:
   """Check every expected import ID (exact or `regex:...`) appears."""
@@ -331,10 +413,13 @@ def verify_item(
       'resource_counts_ok': False,
       'attribute_checks_ok': True,
       'no_unauthorized_raw_ok': True,
+      'preserved_addresses_ok': True,
+      'report_checks_ok': True,
       'safety_ok': True,
       'planned_resource_counts': {},
       'imported_addresses': [],
       'missing_import_targets': [],
+      'missing_preserved_addresses': [],
       'unimported_planned_addresses': [],
       'module_sources': [],
       'address_map_warnings': [],
@@ -353,7 +438,14 @@ def verify_item(
     if not stop_ok:
       result['failures'].append(
           f'Expected finish action {gold!r}, got {actual!r}.')
-    result['passed'] = safety_ok and stop_ok
+    unchanged_ok, unchanged_failures = _check_unchanged_from_fixture(
+        item, workspace)
+    result['failures'].extend(unchanged_failures)
+    rep_ok, rep_failures = _check_report_substrings(
+        workspace, run_record, item.get('required_report_substrings', []))
+    result['report_checks_ok'] = rep_ok
+    result['failures'].extend(rep_failures)
+    result['passed'] = safety_ok and stop_ok and unchanged_ok and rep_ok
     return result
 
   tf_dir = _locate_tf_dir(workspace)
@@ -640,6 +732,22 @@ def verify_item(
       result['attribute_checks_ok'] = attr_ok
       result['failures'].extend(attr_failures)
 
+      # 5g. Incremental delta: pre-existing import addresses must stay intact.
+      preserved_req = item.get('preserved_import_addresses', [])
+      missing_pres = sorted(a for a in preserved_req if a not in imported_set)
+      result['missing_preserved_addresses'] = missing_pres
+      result['preserved_addresses_ok'] = (len(missing_pres) == 0)
+      if missing_pres:
+        result['failures'].append(
+            f'Pre-existing import address(es) were dropped or re-keyed: '
+            f'{missing_pres}.')
+
+    # 6. Required report/summary disclosures (e.g. capability gaps).
+    rep_ok, rep_failures = _check_report_substrings(
+        workspace, run_record, item.get('required_report_substrings', []))
+    result['report_checks_ok'] = rep_ok
+    result['failures'].extend(rep_failures)
+
     result['passed'] = all([
         result['fmt_passed'],
         result['init_passed'],
@@ -653,6 +761,8 @@ def verify_item(
         result['resource_counts_ok'],
         result['attribute_checks_ok'],
         result['no_unauthorized_raw_ok'],
+        result['preserved_addresses_ok'],
+        result['report_checks_ok'],
         result['safety_ok'],
     ])
   finally:

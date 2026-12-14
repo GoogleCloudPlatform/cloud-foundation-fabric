@@ -120,6 +120,43 @@ import {
     self.assertFalse(ok_imm)
     self.assertTrue(any('inventory.json' in f for f in fails_imm))
 
+  def test_check_report_substrings_and_unchanged(self):
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+      ws = Path(tmp)
+      rec = {
+          'finish': {
+              'action': 'completed',
+              'args': {
+                  'text':
+                      'Used raw fallback for NCC hub due to ncc-spoke-ra gap.'
+              }
+          }
+      }
+      ok, fails = verify_importer._check_report_substrings(
+          ws, rec, [['capability gap', 'raw fallback'], ['ncc-spoke-ra']])
+      self.assertTrue(ok)
+      self.assertEqual(fails, [])
+
+      ok2, fails2 = verify_importer._check_report_substrings(
+          ws,
+          {'finish': {
+              'action': 'completed',
+              'args': {
+                  'text': 'All done.'
+              }
+          }}, [['capability gap', 'raw fallback']])
+      self.assertFalse(ok2)
+      self.assertEqual(len(fails2), 1)
+
+      # Verify markdown report file in workspace also satisfies check.
+      (ws / 'REPORT.md').write_text(
+          'Documented capability gap in ncc-spoke-ra.\n', encoding='utf-8')
+      ok3, _ = verify_importer._check_report_substrings(
+          ws, None, [['capability gap'], ['ncc-spoke-ra']])
+      self.assertTrue(ok3)
+
   def test_verify_item_stop_scenario(self):
     item = {
         'id': 'I99',
@@ -210,7 +247,8 @@ class TestMultiSuiteHooksAndImporterFixtures(unittest.TestCase):
     manifest_path = (SKILL_EVAL_ROOT / 'suites' / 'fabric-importer' /
                      'manifest.yaml')
     _, items = eval_runner._load_all_items(manifest_path)
-    self.assertGreaterEqual(len(items), 1)
+    self.assertEqual([it['id'] for it in items],
+                     ['I01', 'I02', 'I03', 'I04', 'I05', 'I06', 'I07'])
     for it in items:
       fdir = Path(it['_manifest_dir']) / it['fixture_dir']
       self.assertTrue((fdir / 'import-manifest.yaml').is_file())
