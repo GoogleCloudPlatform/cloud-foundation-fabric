@@ -328,6 +328,14 @@ variable "psa_configs" {
     ])
     error_message = "Deletion policy supports only ABANDON."
   }
+  validation {
+    condition = alltrue([
+      for v in var.psa_configs : alltrue([
+        for k in keys(v.peered_domains_names) : contains(v.peered_domains, k)
+      ])
+    ])
+    error_message = "Each key in peered_domains_names must match an entry in peered_domains."
+  }
 }
 
 variable "routes" {

@@ -8,5 +8,6 @@ psa_configs = [{
   ]
   peered_domains_names = {
     "apis.nonprod.gcp.example.internal." = "apis-nonprod-gcp-example"
+    "short.example."                     = null
   }
 }]

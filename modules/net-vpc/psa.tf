@@ -33,9 +33,10 @@ locals {
   _psa_peered_domains = flatten([
     for config in local.psa_configs : [
       for v in config.peered_domains : {
-        key = lookup(
-          config.peered_domains_names, v,
-          "${config.key}${trimsuffix(replace(v, ".", "-"), "-")}"
+        key = (
+          try(config.peered_domains_names[v], null) != null
+          ? config.peered_domains_names[v]
+          : "${config.key}${trimsuffix(replace(v, ".", "-"), "-")}"
         )
         dns_suffix       = v
         service_producer = config.service_producer
@@ -108,11 +109,20 @@ resource "google_service_networking_peered_dns_domain" "name" {
   depends_on = [google_service_networking_connection.psa_connection]
   lifecycle {
     precondition {
-      condition = length(each.key) <= 63
+      condition = length(each.key) > 0 && length(each.key) <= 63
       error_message = join(" ", [
         "Name for ${each.value.dns_suffix} is ${length(each.key)}",
-        "characters, over the 63 character limit. Set a name of 63",
-        "characters or less in psa_configs.peered_domains_names."
+        "characters; it must be between 1 and 63 characters. Set a",
+        "valid name in psa_configs.peered_domains_names."
+      ])
+    }
+    precondition {
+      condition = can(regex("^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$", each.key))
+      error_message = join(" ", [
+        "Name for ${each.value.dns_suffix} must start with a lowercase",
+        "letter, end with a letter or digit, and contain only lowercase",
+        "letters, digits and dashes. Set a valid name in",
+        "psa_configs.peered_domains_names."
       ])
     }
   }
