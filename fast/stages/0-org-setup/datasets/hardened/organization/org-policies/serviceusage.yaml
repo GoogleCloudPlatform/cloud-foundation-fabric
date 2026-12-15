@@ -63,6 +63,7 @@ gcp.restrictServiceUsage:
           - "deploymentmanager.googleapis.com"
           - "dns.googleapis.com"
           - "essentialcontacts.googleapis.com"
+          - "externalexposure.googleapis.com"
           - "geminicloudassist.googleapis.com"
           - "gkebackup.googleapis.com"
           - "gkeconnect.googleapis.com"

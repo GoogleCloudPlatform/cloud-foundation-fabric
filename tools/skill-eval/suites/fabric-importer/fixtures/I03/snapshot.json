@@ -1,0 +1,608 @@
+{
+  "//cloudkms.googleapis.com/projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey": {
+    "ancestors": [
+      "projects/200000000022",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "cloudkms.googleapis.com/KeyRing",
+    "name": "//cloudkms.googleapis.com/projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey",
+    "resource": {
+      "data": {
+        "createTime": "2025-11-09T08:23:24.151472369Z",
+        "name": "projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey"
+      },
+      "discoveryDocumentUri": "https://cloudkms.googleapis.com/$discovery/rest",
+      "discoveryName": "KeyRing",
+      "location": "europe-west8",
+      "version": "v1"
+    },
+    "updateTime": "2025-11-09T08:23:24.151472369Z"
+  },
+  "//cloudkms.googleapis.com/projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey/cryptoKeys/bucket-key-0": {
+    "ancestors": [
+      "projects/200000000022",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "cloudkms.googleapis.com/CryptoKey",
+    "name": "//cloudkms.googleapis.com/projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey/cryptoKeys/bucket-key-0",
+    "resource": {
+      "data": {
+        "createTime": "2025-11-09T08:52:24.496818542Z",
+        "destroyScheduledDuration": "2592000s",
+        "name": "projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey/cryptoKeys/bucket-key-0",
+        "nextRotationTime": "2027-11-09T08:52:24.585608Z",
+        "primary": {
+          "algorithm": "GOOGLE_SYMMETRIC_ENCRYPTION",
+          "createTime": "2026-11-09T08:52:24.585608882Z",
+          "generateTime": "2026-11-09T08:52:24.585608882Z",
+          "name": "projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey/cryptoKeys/bucket-key-0/cryptoKeyVersions/2",
+          "protectionLevel": "HSM",
+          "state": "ENABLED"
+        },
+        "purpose": "ENCRYPT_DECRYPT",
+        "rotationPeriod": "31536000s",
+        "versionTemplate": {
+          "algorithm": "GOOGLE_SYMMETRIC_ENCRYPTION",
+          "protectionLevel": "HSM"
+        }
+      },
+      "discoveryDocumentUri": "https://cloudkms.googleapis.com/$discovery/rest",
+      "discoveryName": "CryptoKey",
+      "location": "europe-west8",
+      "parent": "//cloudkms.googleapis.com/projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey",
+      "version": "v1"
+    },
+    "updateTime": "2026-11-09T08:52:24.719939Z"
+  },
+  "//cloudkms.googleapis.com/projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey/cryptoKeys/bucket-key-0#iam": {
+    "ancestors": [
+      "projects/200000000022",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "cloudkms.googleapis.com/CryptoKey",
+    "iamPolicy": {
+      "bindings": [
+        {
+          "members": [
+            "serviceAccount:service-200000000099@gs-project-accounts.iam.gserviceaccount.com"
+          ],
+          "role": "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+        }
+      ]
+    },
+    "name": "//cloudkms.googleapis.com/projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey/cryptoKeys/bucket-key-0",
+    "updateTime": "2025-11-09T08:52:26.146057Z"
+  },
+  "//cloudkms.googleapis.com/projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey/cryptoKeys/disk-key-0": {
+    "ancestors": [
+      "projects/200000000022",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "cloudkms.googleapis.com/CryptoKey",
+    "name": "//cloudkms.googleapis.com/projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey/cryptoKeys/disk-key-0",
+    "resource": {
+      "data": {
+        "createTime": "2025-11-09T08:30:31.819735773Z",
+        "destroyScheduledDuration": "2592000s",
+        "name": "projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey/cryptoKeys/disk-key-0",
+        "nextRotationTime": "2027-11-09T08:30:31.910154Z",
+        "primary": {
+          "algorithm": "GOOGLE_SYMMETRIC_ENCRYPTION",
+          "createTime": "2026-11-09T08:30:31.910154768Z",
+          "generateTime": "2026-11-09T08:30:31.910154768Z",
+          "name": "projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey/cryptoKeys/disk-key-0/cryptoKeyVersions/2",
+          "protectionLevel": "HSM",
+          "state": "ENABLED"
+        },
+        "purpose": "ENCRYPT_DECRYPT",
+        "rotationPeriod": "31536000s",
+        "versionTemplate": {
+          "algorithm": "GOOGLE_SYMMETRIC_ENCRYPTION",
+          "protectionLevel": "HSM"
+        }
+      },
+      "discoveryDocumentUri": "https://cloudkms.googleapis.com/$discovery/rest",
+      "discoveryName": "CryptoKey",
+      "location": "europe-west8",
+      "parent": "//cloudkms.googleapis.com/projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey",
+      "version": "v1"
+    },
+    "updateTime": "2026-11-09T08:30:32.024195Z"
+  },
+  "//cloudkms.googleapis.com/projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey/cryptoKeys/disk-key-0#iam": {
+    "ancestors": [
+      "projects/200000000022",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "cloudkms.googleapis.com/CryptoKey",
+    "iamPolicy": {
+      "bindings": [
+        {
+          "members": [
+            "serviceAccount:service-200000000099@compute-system.iam.gserviceaccount.com"
+          ],
+          "role": "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+        }
+      ]
+    },
+    "name": "//cloudkms.googleapis.com/projects/acme-dev-kms-0/locations/europe-west8/keyRings/autokey/cryptoKeys/disk-key-0",
+    "updateTime": "2025-11-09T08:30:32.548165Z"
+  },
+  "//cloudresourcemanager.googleapis.com/projects/200000000021": {
+    "ancestors": [
+      "projects/200000000021",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "cloudresourcemanager.googleapis.com/Project",
+    "name": "//cloudresourcemanager.googleapis.com/projects/200000000021",
+    "resource": {
+      "data": {
+        "createTime": "2026-10-19T11:39:03.709Z",
+        "labels": {
+          "goog-terraform-provisioned": "true"
+        },
+        "lifecycleState": "ACTIVE",
+        "name": "acme-dev-wif-0",
+        "parent": {
+          "id": "100000000002",
+          "type": "folder"
+        },
+        "projectId": "acme-dev-wif-0",
+        "projectNumber": "200000000021"
+      },
+      "discoveryDocumentUri": "https://cloudresourcemanager.googleapis.com/$discovery/rest?version=v1",
+      "discoveryName": "Project",
+      "parent": "//cloudresourcemanager.googleapis.com/folders/100000000002",
+      "version": "v1"
+    },
+    "updateTime": "2026-10-19T11:39:03.709Z"
+  },
+  "//cloudresourcemanager.googleapis.com/projects/200000000021#iam": {
+    "ancestors": [
+      "projects/200000000021",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "cloudresourcemanager.googleapis.com/Project",
+    "iamPolicy": {
+      "bindings": [
+        {
+          "members": [
+            "serviceAccount:service-200000000021@gcp-sa-logging.iam.gserviceaccount.com"
+          ],
+          "role": "roles/logging.serviceAgent"
+        },
+        {
+          "members": [
+            "serviceAccount:iac-pf-rw@acme-prod-iac-org-0.iam.gserviceaccount.com"
+          ],
+          "role": "roles/owner"
+        }
+      ]
+    },
+    "name": "//cloudresourcemanager.googleapis.com/projects/200000000021",
+    "updateTime": "2026-10-19T11:40:29.610949Z"
+  },
+  "//cloudresourcemanager.googleapis.com/projects/200000000022": {
+    "ancestors": [
+      "projects/200000000022",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "cloudresourcemanager.googleapis.com/Project",
+    "name": "//cloudresourcemanager.googleapis.com/projects/200000000022",
+    "resource": {
+      "data": {
+        "createTime": "2025-11-09T07:34:58.330951Z",
+        "labels": {
+          "goog-terraform-provisioned": "true"
+        },
+        "lifecycleState": "ACTIVE",
+        "name": "acme-dev-kms-0",
+        "parent": {
+          "id": "100000000002",
+          "type": "folder"
+        },
+        "projectId": "acme-dev-kms-0",
+        "projectNumber": "200000000022"
+      },
+      "discoveryDocumentUri": "https://cloudresourcemanager.googleapis.com/$discovery/rest?version=v1",
+      "discoveryName": "Project",
+      "parent": "//cloudresourcemanager.googleapis.com/folders/100000000002",
+      "version": "v1"
+    },
+    "updateTime": "2025-11-09T07:34:58.330951Z"
+  },
+  "//cloudresourcemanager.googleapis.com/projects/200000000022#iam": {
+    "ancestors": [
+      "projects/200000000022",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "cloudresourcemanager.googleapis.com/Project",
+    "iamPolicy": {
+      "bindings": [
+        {
+          "members": [
+            "serviceAccount:app-kms-rw@acme-dev-iac-0.iam.gserviceaccount.com"
+          ],
+          "role": "roles/cloudkms.autokeyUser"
+        },
+        {
+          "members": [
+            "serviceAccount:iac-pf-rw@acme-prod-iac-org-0.iam.gserviceaccount.com"
+          ],
+          "role": "roles/owner"
+        }
+      ]
+    },
+    "name": "//cloudresourcemanager.googleapis.com/projects/200000000022",
+    "updateTime": "2026-05-01T05:33:57.648810Z"
+  },
+  "//iam.googleapis.com/projects/200000000021/locations/global/workloadIdentityPools/aws-ci-pool": {
+    "ancestors": [
+      "projects/200000000021",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "iam.googleapis.com/WorkloadIdentityPool",
+    "name": "//iam.googleapis.com/projects/200000000021/locations/global/workloadIdentityPools/aws-ci-pool",
+    "resource": {
+      "data": {
+        "displayName": "AWS CI Pool",
+        "name": "projects/200000000021/locations/global/workloadIdentityPools/aws-ci-pool",
+        "state": "ACTIVE"
+      },
+      "discoveryDocumentUri": "https://iam.googleapis.com/$discovery/rest",
+      "discoveryName": "WorkloadIdentityPool",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000021",
+      "version": "v1"
+    },
+    "updateTime": "2026-11-01T19:45:03Z"
+  },
+  "//iam.googleapis.com/projects/200000000021/locations/global/workloadIdentityPools/aws-ci-pool/providers/aws-provider": {
+    "ancestors": [
+      "projects/200000000021",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "iam.googleapis.com/WorkloadIdentityPoolProvider",
+    "name": "//iam.googleapis.com/projects/200000000021/locations/global/workloadIdentityPools/aws-ci-pool/providers/aws-provider",
+    "resource": {
+      "data": {
+        "attributeCondition": "assertion.arn.startsWith('arn:aws:sts::111122223333:assumed-role/ci-gcp-federation-role/')",
+        "attributeMapping": {
+          "attribute.aws_role": "assertion.arn.extract('assumed-role/{role}/')",
+          "attribute.session_pipeline": "assertion.arn.extract('assumed-role/ci-gcp-federation-role/{session}')",
+          "google.subject": "assertion.arn"
+        },
+        "aws": {
+          "accountId": "111122223333"
+        },
+        "displayName": "AWS Native STS Role Assumption",
+        "name": "projects/200000000021/locations/global/workloadIdentityPools/aws-ci-pool/providers/aws-provider",
+        "state": "ACTIVE"
+      },
+      "discoveryDocumentUri": "https://iam.googleapis.com/$discovery/rest",
+      "discoveryName": "WorkloadIdentityPoolProvider",
+      "location": "global",
+      "parent": "//iam.googleapis.com/projects/200000000021/locations/global/workloadIdentityPools/aws-ci-pool",
+      "version": "v1"
+    },
+    "updateTime": "2026-11-01T19:45:03Z"
+  },
+  "//iam.googleapis.com/projects/200000000021/locations/global/workloadIdentityPools/aws-ci-pool/providers/ci-control-plane": {
+    "ancestors": [
+      "projects/200000000021",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "iam.googleapis.com/WorkloadIdentityPoolProvider",
+    "name": "//iam.googleapis.com/projects/200000000021/locations/global/workloadIdentityPools/aws-ci-pool/providers/ci-control-plane",
+    "resource": {
+      "data": {
+        "attributeCondition": "assertion.environment == 'prod'",
+        "attributeMapping": {
+          "attribute.environment": "assertion.environment",
+          "attribute.pipeline": "assertion.pipeline",
+          "attribute.repo": "assertion.repo",
+          "google.subject": "assertion.sub"
+        },
+        "displayName": "CI Control Plane KMS OIDC",
+        "name": "projects/200000000021/locations/global/workloadIdentityPools/aws-ci-pool/providers/ci-control-plane",
+        "oidc": {
+          "issuerUri": "https://ci.internal.example.com"
+        },
+        "state": "ACTIVE"
+      },
+      "discoveryDocumentUri": "https://iam.googleapis.com/$discovery/rest",
+      "discoveryName": "WorkloadIdentityPoolProvider",
+      "location": "global",
+      "parent": "//iam.googleapis.com/projects/200000000021/locations/global/workloadIdentityPools/aws-ci-pool",
+      "version": "v1"
+    },
+    "updateTime": "2026-11-01T19:45:03Z"
+  },
+  "//iam.googleapis.com/projects/acme-dev-wif-0/serviceAccounts/100000000000000000021": {
+    "ancestors": [
+      "projects/200000000021",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "iam.googleapis.com/ServiceAccount",
+    "name": "//iam.googleapis.com/projects/acme-dev-wif-0/serviceAccounts/100000000000000000021",
+    "resource": {
+      "data": {
+        "displayName": "Target service account for networking-live prod",
+        "email": "tf-networking-prod@acme-dev-wif-0.iam.gserviceaccount.com",
+        "name": "projects/acme-dev-wif-0/serviceAccounts/tf-networking-prod@acme-dev-wif-0.iam.gserviceaccount.com",
+        "oauth2ClientId": "100000000000000000021",
+        "projectId": "acme-dev-wif-0",
+        "uniqueId": "100000000000000000021"
+      },
+      "discoveryDocumentUri": "https://iam.googleapis.com/$discovery/rest",
+      "discoveryName": "ServiceAccount",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000021",
+      "version": "v1"
+    },
+    "updateTime": "2026-10-20T07:45:26Z"
+  },
+  "//iam.googleapis.com/projects/acme-dev-wif-0/serviceAccounts/100000000000000000021#iam": {
+    "ancestors": [
+      "projects/200000000021",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "iam.googleapis.com/ServiceAccount",
+    "iamPolicy": {
+      "bindings": [
+        {
+          "members": [
+            "principalSet://iam.googleapis.com/projects/200000000021/locations/global/workloadIdentityPools/aws-ci-pool/attribute.repo/my-org/networking-live",
+            "principalSet://iam.googleapis.com/projects/200000000021/locations/global/workloadIdentityPools/aws-ci-pool/attribute.session_pipeline/my-org--networking-live--prod"
+          ],
+          "role": "roles/iam.workloadIdentityUser"
+        }
+      ]
+    },
+    "name": "//iam.googleapis.com/projects/acme-dev-wif-0/serviceAccounts/100000000000000000021",
+    "updateTime": "2026-10-19T12:04:45.699260Z"
+  },
+  "//serviceusage.googleapis.com/projects/200000000021/services/iam.googleapis.com": {
+    "ancestors": [
+      "projects/200000000021",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "serviceusage.googleapis.com/Service",
+    "name": "//serviceusage.googleapis.com/projects/200000000021/services/iam.googleapis.com",
+    "resource": {
+      "data": {
+        "name": "iam.googleapis.com",
+        "parent": "projects/200000000021",
+        "state": "ENABLED"
+      },
+      "discoveryDocumentUri": "https://serviceusage.googleapis.com/$discovery/rest",
+      "discoveryName": "Service",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000021",
+      "version": "v1"
+    },
+    "updateTime": "2026-10-19T11:40:05.881601Z"
+  },
+  "//serviceusage.googleapis.com/projects/200000000021/services/iamcredentials.googleapis.com": {
+    "ancestors": [
+      "projects/200000000021",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "serviceusage.googleapis.com/Service",
+    "name": "//serviceusage.googleapis.com/projects/200000000021/services/iamcredentials.googleapis.com",
+    "resource": {
+      "data": {
+        "name": "iamcredentials.googleapis.com",
+        "parent": "projects/200000000021",
+        "state": "ENABLED"
+      },
+      "discoveryDocumentUri": "https://serviceusage.googleapis.com/$discovery/rest",
+      "discoveryName": "Service",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000021",
+      "version": "v1"
+    },
+    "updateTime": "2026-10-19T11:40:05.881601Z"
+  },
+  "//serviceusage.googleapis.com/projects/200000000021/services/storage.googleapis.com": {
+    "ancestors": [
+      "projects/200000000021",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "serviceusage.googleapis.com/Service",
+    "name": "//serviceusage.googleapis.com/projects/200000000021/services/storage.googleapis.com",
+    "resource": {
+      "data": {
+        "name": "storage.googleapis.com",
+        "parent": "projects/200000000021",
+        "state": "ENABLED"
+      },
+      "discoveryDocumentUri": "https://serviceusage.googleapis.com/$discovery/rest",
+      "discoveryName": "Service",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000021",
+      "version": "v1"
+    },
+    "updateTime": "2026-10-19T11:40:05.881601Z"
+  },
+  "//serviceusage.googleapis.com/projects/200000000021/services/sts.googleapis.com": {
+    "ancestors": [
+      "projects/200000000021",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "serviceusage.googleapis.com/Service",
+    "name": "//serviceusage.googleapis.com/projects/200000000021/services/sts.googleapis.com",
+    "resource": {
+      "data": {
+        "name": "sts.googleapis.com",
+        "parent": "projects/200000000021",
+        "state": "ENABLED"
+      },
+      "discoveryDocumentUri": "https://serviceusage.googleapis.com/$discovery/rest",
+      "discoveryName": "Service",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000021",
+      "version": "v1"
+    },
+    "updateTime": "2026-10-19T11:40:05.881601Z"
+  },
+  "//serviceusage.googleapis.com/projects/200000000022/services/cloudkms.googleapis.com": {
+    "ancestors": [
+      "projects/200000000022",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "serviceusage.googleapis.com/Service",
+    "name": "//serviceusage.googleapis.com/projects/200000000022/services/cloudkms.googleapis.com",
+    "resource": {
+      "data": {
+        "name": "cloudkms.googleapis.com",
+        "parent": "projects/200000000022",
+        "state": "ENABLED"
+      },
+      "discoveryDocumentUri": "https://serviceusage.googleapis.com/$discovery/rest",
+      "discoveryName": "Service",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000022",
+      "version": "v1"
+    },
+    "updateTime": "2026-07-10T06:08:31.314065Z"
+  },
+  "//serviceusage.googleapis.com/projects/200000000022/services/logging.googleapis.com": {
+    "ancestors": [
+      "projects/200000000022",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "serviceusage.googleapis.com/Service",
+    "name": "//serviceusage.googleapis.com/projects/200000000022/services/logging.googleapis.com",
+    "resource": {
+      "data": {
+        "name": "logging.googleapis.com",
+        "parent": "projects/200000000022",
+        "state": "ENABLED"
+      },
+      "discoveryDocumentUri": "https://serviceusage.googleapis.com/$discovery/rest",
+      "discoveryName": "Service",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000022",
+      "version": "v1"
+    },
+    "updateTime": "2026-07-08T06:08:50.739366Z"
+  },
+  "//storage.googleapis.com/acme-dev-wif-test-0": {
+    "ancestors": [
+      "projects/200000000021",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "storage.googleapis.com/Bucket",
+    "name": "//storage.googleapis.com/acme-dev-wif-test-0",
+    "resource": {
+      "data": {
+        "acl": [],
+        "autoclass": {},
+        "billing": {},
+        "cors": [],
+        "customPlacementConfig": {},
+        "defaultObjectAcl": [],
+        "encryption": {
+          "customerManagedEncryptionEnforcementConfig": {},
+          "customerSuppliedEncryptionEnforcementConfig": {},
+          "googleManagedEncryptionEnforcementConfig": {}
+        },
+        "hierarchicalNamespace": {},
+        "iamConfiguration": {
+          "bucketPolicyOnly": {
+            "enabled": true,
+            "lockedTime": "2027-01-17T11:44:50.334Z"
+          },
+          "publicAccessPrevention": "inherited",
+          "uniformBucketLevelAccess": {
+            "enabled": true,
+            "lockedTime": "2027-01-17T11:44:50.334Z"
+          }
+        },
+        "id": "acme-dev-wif-test-0",
+        "ipFilter": {
+          "publicNetworkSource": {},
+          "vpcNetworkSources": []
+        },
+        "kind": "storage#bucket",
+        "labels": {
+          "goog-terraform-provisioned": "true"
+        },
+        "lifecycle": {
+          "rule": []
+        },
+        "location": "EUROPE-WEST8",
+        "locationType": "region",
+        "logging": {},
+        "metageneration": 2,
+        "name": "acme-dev-wif-test-0",
+        "objectRetention": {},
+        "owner": {},
+        "projectNumber": 200000000021,
+        "retentionPolicy": {},
+        "satisfiesPZS": true,
+        "selfLink": "https://www.googleapis.com/storage/v1/b/acme-dev-wif-test-0",
+        "softDeletePolicy": {
+          "effectiveTime": "2026-10-19T11:44:50.000Z",
+          "hardDeletePause": {},
+          "retentionDurationSeconds": 604800
+        },
+        "storageClass": "STANDARD",
+        "timeCreated": "2026-10-19T11:44:50.334Z",
+        "updated": "2026-10-19T11:44:51.151Z",
+        "versioning": {
+          "enabled": false
+        },
+        "website": {}
+      },
+      "discoveryDocumentUri": "https://www.googleapis.com/discovery/v1/apis/storage/v1/rest",
+      "discoveryName": "Bucket",
+      "location": "europe-west8",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000021",
+      "version": "v1"
+    },
+    "updateTime": "2026-10-19T11:44:51.151377Z"
+  },
+  "//storage.googleapis.com/acme-dev-wif-test-0#iam": {
+    "ancestors": [
+      "projects/200000000021",
+      "folders/100000000002",
+      "organizations/123456789012"
+    ],
+    "assetType": "storage.googleapis.com/Bucket",
+    "iamPolicy": {
+      "bindings": [
+        {
+          "members": [
+            "serviceAccount:tf-networking-prod@acme-dev-wif-0.iam.gserviceaccount.com"
+          ],
+          "role": "roles/storage.objectViewer"
+        }
+      ],
+      "version": 3
+    },
+    "name": "//storage.googleapis.com/acme-dev-wif-test-0",
+    "updateTime": "2026-10-20T04:00:00Z"
+  }
+}

@@ -16,6 +16,7 @@ module: modules/net-vpn-ha
 
 tests:
   context:
+  random_secret_byte_length:
   shared_secret_path:
     extra_dirs:
       - ../../tests/modules/net_vpn_ha/vpn-secret

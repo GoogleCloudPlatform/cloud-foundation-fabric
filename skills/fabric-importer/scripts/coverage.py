@@ -55,14 +55,28 @@ import integrity
 
 _IMPORT_TO_RE = re.compile(r'^\s*to\s*=\s*(.+?)\s*$')
 _IMPORT_ID_RE = re.compile(r'^\s*id\s*=\s*(.+?)\s*$')
+_IMPORT_START_RE = re.compile(r'^import\b')
 
 
-def _clean_hcl_line(line):
-  """Strips both # and // comments while respecting quotes and escapes."""
+def _strip_hcl_line(line, in_block_comment=False):
+  """Strips #, //, and /* ... */ comments while respecting quotes and escapes.
+
+  Returns (cleaned_line, in_block_comment) so multi-line block comments are
+  tracked across lines.
+  """
   in_quote = False
   out = []
   i = 0
-  while i < len(line):
+  n = len(line)
+  while i < n:
+    if in_block_comment:
+      end = line.find('*/', i)
+      if end == -1:
+        break
+      in_block_comment = False
+      out.append(' ')
+      i = end + 2
+      continue
     c = line[i]
     if c == '"':
       bs_count = 0
@@ -73,11 +87,42 @@ def _clean_hcl_line(line):
       if bs_count % 2 == 0:
         in_quote = not in_quote
     if not in_quote:
-      if c == '#' or (c == '/' and i + 1 < len(line) and line[i + 1] == '/'):
+      if c == '#' or (c == '/' and i + 1 < n and line[i + 1] == '/'):
         break
+      if c == '/' and i + 1 < n and line[i + 1] == '*':
+        in_block_comment = True
+        i += 2
+        continue
     out.append(c)
     i += 1
-  return ''.join(out).strip()
+  return ''.join(out).strip(), in_block_comment
+
+
+def _clean_hcl_line(line):
+  """Strips #, //, and single-line /* ... */ comments while respecting quotes."""
+  cleaned, _ = _strip_hcl_line(line, in_block_comment=False)
+  return cleaned
+
+
+def _brace_delta(text):
+  """Net `{` minus `}` count outside double-quoted strings."""
+  in_quote = False
+  delta = 0
+  for i, c in enumerate(text):
+    if c == '"':
+      bs_count = 0
+      j = i - 1
+      while j >= 0 and text[j] == '\\':
+        bs_count += 1
+        j -= 1
+      if bs_count % 2 == 0:
+        in_quote = not in_quote
+    elif not in_quote:
+      if c == '{':
+        delta += 1
+      elif c == '}':
+        delta -= 1
+  return delta
 
 
 def _split_hcl_fields(text):
@@ -95,50 +140,77 @@ def _split_hcl_fields(text):
 def parse_import_blocks(tf_dir, duplicates=None):
   """Extracts (to-address -> import id) from workspace `import {}` blocks.
 
-  Recursively scans tf_dir for all *.tf files. Repeated `to` addresses
-  are appended to `duplicates` when a list is supplied.
+  Recursively scans tf_dir for all *.tf files, pruning `.terraform/`
+  directories. Repeated `to` addresses are appended to `duplicates` when
+  a list is supplied.
   """
   blocks = {}
   duplicates = duplicates if duplicates is not None else []
-  for root, _, files in os.walk(tf_dir):
+  for root, dirs, files in os.walk(tf_dir):
+    dirs[:] = [d for d in dirs if d != '.terraform']
     for filename in sorted(files):
       if filename.endswith('.tf'):
         path = os.path.join(root, filename)
         try:
           with open(path, 'r', encoding='utf-8') as f:
             in_import = False
+            in_block_comment = False
+            brace_depth = 0
             cur_to, cur_id = None, None
             for line in f:
-              cleaned = _clean_hcl_line(line)
+              cleaned, in_block_comment = _strip_hcl_line(
+                  line, in_block_comment)
               if not cleaned:
                 continue
               if not in_import:
-                if not (cleaned.startswith('import {') or
-                        (cleaned.startswith('import') and '{' in cleaned)):
+                if not (_IMPORT_START_RE.match(cleaned) and '{' in cleaned):
                   continue
                 in_import = True
                 cur_to, cur_id = None, None
+                brace_depth = _brace_delta(cleaned)
                 # Do NOT skip the rest of the line: a single-line
                 # `import { to = X  id = "Y" }` used to be swallowed
                 # whole, so its address was never recorded and the gate
                 # reported the mapping as having no import block.
-                cleaned = cleaned.split('{', 1)[1].strip()
-                if not cleaned:
-                  continue
-              closing = cleaned.endswith('}')
+                body = cleaned.split('{', 1)[1].strip()
+                closing = brace_depth <= 0
+                if closing:
+                  body = body.rsplit('}', 1)[0].strip()
+                if body and (brace_depth == 1 or closing):
+                  for part in _split_hcl_fields(body):
+                    m = _IMPORT_TO_RE.match(part)
+                    if m:
+                      cur_to = m.group(1).strip().rstrip(',').strip()
+                    m = _IMPORT_ID_RE.match(part)
+                    if m:
+                      cur_id = m.group(1).strip().rstrip(',').strip().strip('"')
+                if closing:
+                  in_import = False
+                  brace_depth = 0
+                  if cur_to:
+                    if cur_to in blocks:
+                      duplicates.append(cur_to)
+                    blocks[cur_to] = cur_id
+                continue
+              prev_depth = brace_depth
+              brace_depth += _brace_delta(cleaned)
+              closing = brace_depth <= 0
+              body = cleaned
               if closing:
-                # Strip the brace before capturing, or the id comes out
-                # as `folders/111" }`.
-                cleaned = cleaned[:-1].strip()
-              for part in _split_hcl_fields(cleaned):
-                m = _IMPORT_TO_RE.match(part)
-                if m:
-                  cur_to = m.group(1).strip().rstrip(',').strip()
-                m = _IMPORT_ID_RE.match(part)
-                if m:
-                  cur_id = m.group(1).strip().rstrip(',').strip().strip('"')
+                # Strip the closing brace before capturing, or the id
+                # comes out as `folders/111" }`.
+                body = body.rsplit('}', 1)[0].strip()
+              if prev_depth == 1 and (brace_depth == 1 or closing):
+                for part in _split_hcl_fields(body):
+                  m = _IMPORT_TO_RE.match(part)
+                  if m:
+                    cur_to = m.group(1).strip().rstrip(',').strip()
+                  m = _IMPORT_ID_RE.match(part)
+                  if m:
+                    cur_id = m.group(1).strip().rstrip(',').strip().strip('"')
               if closing:
                 in_import = False
+                brace_depth = 0
                 if cur_to:
                   if cur_to in blocks:
                     duplicates.append(cur_to)
@@ -332,14 +404,26 @@ def main():
       return 1
 
   waivers = []
-  if args.waivers and os.path.exists(args.waivers):
+  if args.waivers:
+    if not os.path.exists(args.waivers):
+      print(f'ERROR: waivers file not found: {args.waivers}', file=sys.stderr)
+      return 1
     try:
       with open(args.waivers, 'r', encoding='utf-8') as f:
         raw_w = yaml.safe_load(f) or {}
         if isinstance(raw_w, list):
           waivers = raw_w
         elif isinstance(raw_w, dict):
-          waivers = raw_w.get('waivers', [])
+          raw_list = raw_w.get('waivers')
+          if raw_list is None:
+            waivers = []
+          elif isinstance(raw_list, list):
+            waivers = raw_list
+          else:
+            print(
+                f'ERROR: waivers in {args.waivers} must be a list or mapping with a "waivers" list',
+                file=sys.stderr)
+            return 1
         else:
           print(
               f'ERROR: waivers in {args.waivers} must be a list or mapping with a "waivers" list',
@@ -377,7 +461,8 @@ def main():
   if args.waivers and os.path.exists(args.waivers):
     print(integrity.input_stamp('waivers', args.waivers))
   tf_files = []
-  for root, _, files in os.walk(args.workspace):
+  for root, dirs, files in os.walk(args.workspace):
+    dirs[:] = [d for d in dirs if d != '.terraform']
     for filename in sorted(files):
       if filename.endswith('.tf'):
         tf_files.append(os.path.join(root, filename))

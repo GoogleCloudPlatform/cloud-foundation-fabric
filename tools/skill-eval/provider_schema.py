@@ -49,6 +49,14 @@ _HTML_DIV_RE = re.compile(r'<div\b[^>]*>.*?</div>', re.DOTALL | re.IGNORECASE)
 _MD_LINK_RE = re.compile(r'\[([^\]]+)\]\([^)]+\)')
 _CALLOUT_RE = re.compile(r'^(?:~>|->|!>)\s*(.+)$')
 _ARG_BULLET_RE = re.compile(r'^\*\s+`([a-zA-Z0-9_]+)`\s*-\s*(.*)$')
+_NESTED_BLOCK_RE = re.compile(r'^The\s+`([a-zA-Z0-9_]+)`\s+block\s+supports',
+                              re.IGNORECASE)
+_IAM_DOC_SUFFIXES = (
+    '_iam_member',
+    '_iam_binding',
+    '_iam_policy',
+    '_iam_audit_config',
+)
 _CONSTRAINT_HINT_RE = re.compile(
     r'\b(?:possible values|valid values|cannot be changed|immutable|only\b|'
     r'must be|at most|at least|single|one\s+\w+\s+per|override|warning|note|'
@@ -164,8 +172,50 @@ def _clean_md_prose(text: str, max_len: int = 900) -> str:
   return joined[:max_len - 3].rstrip() + '...'
 
 
+def _clean_import_section(md_text: str, max_len: int = 900) -> str:
+  """Extract compact import-ID formats and examples from a `## Import` section."""
+  out: list[str] = []
+  in_code = False
+  code_lang = ''
+  for raw_ln in md_text.splitlines():
+    s = raw_ln.strip()
+    if s.startswith('```'):
+      if not in_code:
+        in_code = True
+        code_lang = s[3:].strip().lower()
+      else:
+        in_code = False
+        code_lang = ''
+      continue
+    if not s:
+      continue
+    if in_code:
+      # Keep concise CLI import examples and `id = "..."` lines; drop HCL scaffolding.
+      if (s.startswith(('terraform import ', '$ terraform import ', 'id =')) or
+          code_lang in ('', 'shell', 'sh', 'bash')):
+        cleaned = s.removeprefix('$ ').strip()
+        if cleaned and not cleaned.startswith('#') and cleaned not in out:
+          out.append(cleaned)
+      continue
+    if s.startswith(('<!--', '<div', '</div', '### ')):
+      continue
+    low = s.lower()
+    if ('for example' in low or 'terraform v1.5' in low or
+        'import block' in low and 'id' not in low or
+        'using `terraform import`' in low or
+        'terraform import` command' in low):
+      continue
+    cleaned = _clean_md_prose(s, max_len=240)
+    if cleaned and cleaned not in out:
+      out.append(cleaned)
+  joined = ' | '.join(out)
+  if len(joined) <= max_len:
+    return joined
+  return joined[:max_len - 3].rstrip() + '...'
+
+
 def _parse_provider_markdown(md_text: str) -> dict | None:
-  """Extract compact overview, callout notes, and high-signal argument notes."""
+  """Extract compact overview, notes, argument constraints, and import formats."""
   # Strip YAML frontmatter.
   body = md_text
   if body.startswith('---'):
@@ -188,6 +238,7 @@ def _parse_provider_markdown(md_text: str) -> dict | None:
 
   intro_raw = ''
   arg_ref_raw = ''
+  import_raw = ''
   extra_notes: list[str] = []
   for title, content in sections:
     tlow = title.lower()
@@ -197,8 +248,10 @@ def _parse_provider_markdown(md_text: str) -> dict | None:
       intro_raw = content_no_h1
     elif tlow.startswith('argument reference'):
       arg_ref_raw = content
+    elif tlow.startswith('import'):
+      import_raw = content
     elif not tlow.startswith(
-        ('example usage', 'timeouts', 'import', 'attributes reference')):
+        ('example usage', 'timeouts', 'attributes reference')):
       # Capture any callout blocks in non-boilerplate sections.
       for ln in content.splitlines():
         m_c = _CALLOUT_RE.match(ln.strip())
@@ -208,10 +261,13 @@ def _parse_provider_markdown(md_text: str) -> dict | None:
             extra_notes.append(cleaned)
 
   overview = _clean_md_prose(intro_raw, max_len=950)
+  import_notes = _clean_import_section(import_raw) if import_raw else ''
 
-  # Parse top-level argument bullets in `## Argument Reference`.
+  # Parse top-level and nested-block argument bullets in `## Argument Reference`.
   arg_notes: dict[str, str] = {}
+  nested_arg_notes: dict[str, dict[str, str]] = {}
   if arg_ref_raw:
+    cur_block: str | None = None
     cur_arg: str | None = None
     cur_buf: list[str] = []
     in_code = False
@@ -222,8 +278,14 @@ def _parse_provider_markdown(md_text: str) -> dict | None:
       prose = _clean_md_prose('\n'.join(cur_buf), max_len=360)
       # Strip leading "(Required)" / "(Optional)" already shown in schema flags.
       prose = re.sub(r'^\((?:Required|Optional)(?:,\s*[^)]+)?\)\s*', '', prose)
-      if prose and (len(prose) > 175 or _CONSTRAINT_HINT_RE.search(prose)):
-        arg_notes[cur_arg] = prose
+      if not prose:
+        return
+      if cur_block is None:
+        if len(prose) > 175 or _CONSTRAINT_HINT_RE.search(prose):
+          arg_notes[cur_arg] = prose
+      else:
+        if _CONSTRAINT_HINT_RE.search(prose):
+          nested_arg_notes.setdefault(cur_block, {})[cur_arg] = prose
 
     for ln in arg_ref_raw.splitlines():
       s = ln.strip()
@@ -232,14 +294,21 @@ def _parse_provider_markdown(md_text: str) -> dict | None:
         continue
       if in_code:
         continue
-      # Stop before nested `<a name="nested_...">` sub-block subsections.
-      if s.startswith('<a name="nested_') or s.startswith('The `'):
+      s_clean = re.sub(r'^<a\b[^>]*></a>\s*', '', s)
+      m_blk = _NESTED_BLOCK_RE.match(s_clean)
+      if m_blk:
+        _flush_arg()
+        cur_block = m_blk.group(1)
+        cur_arg = None
+        cur_buf = []
+        continue
+      if s.startswith('<a name="nested_') or s_clean.startswith('The `'):
         _flush_arg()
         cur_arg = None
         cur_buf = []
         continue
       m_c = _CALLOUT_RE.match(s)
-      if m_c and cur_arg is None:
+      if m_c and cur_arg is None and cur_block is None:
         cleaned = _clean_md_prose(m_c.group(1), max_len=360)
         if cleaned and cleaned not in extra_notes and cleaned not in overview:
           extra_notes.append(cleaned)
@@ -258,7 +327,7 @@ def _parse_provider_markdown(md_text: str) -> dict | None:
           cur_buf = []
     _flush_arg()
 
-  if not overview and not extra_notes and not arg_notes:
+  if not overview and not extra_notes and not arg_notes and not nested_arg_notes and not import_notes:
     return None
   entry: dict = {}
   if overview:
@@ -267,17 +336,22 @@ def _parse_provider_markdown(md_text: str) -> dict | None:
     entry['notes'] = extra_notes[:4]
   if arg_notes:
     entry['args'] = arg_notes
+  if nested_arg_notes:
+    entry['nested_args'] = nested_arg_notes
+  if import_notes:
+    entry['import'] = import_notes
   return entry
 
 
 def ensure_docs_cache(version: str | None = None,
                       cache_dir: Path = DEFAULT_CACHE_DIR,
-                      allow_download: bool = False) -> Path | None:
+                      allow_download: bool = False,
+                      force: bool = False) -> Path | None:
   """Return cached upstream provider markdown docs index, building if requested."""
   ver = version or detect_mirror_version()
   cache_dir = Path(cache_dir).expanduser().resolve()
   cache_file = cache_dir / f'provider-docs-{ver}.json'
-  if cache_file.is_file() and cache_file.stat().st_size > 1024:
+  if not force and cache_file.is_file() and cache_file.stat().st_size > 1024:
     return cache_file
   if not allow_download:
     return None
@@ -398,10 +472,14 @@ def _navigate_block(root_block: dict,
   return cur, None
 
 
-def _render_block(block: dict, prefix_path: str, include_timeouts: bool = False,
-                  max_lines: int = 220,
-                  arg_docs: dict[str, str] | None = None) -> list[str]:
+def _render_block(
+    block: dict, prefix_path: str, include_timeouts: bool = False,
+    max_lines: int = 220, arg_docs: dict[str, str] | None = None,
+    nested_arg_docs: dict[str, dict[str, str]] | None = None) -> list[str]:
   lines: list[str] = []
+  cur_block_name = prefix_path.split('.')[-1] if prefix_path else ''
+  active_arg_docs = (nested_arg_docs.get(cur_block_name) if
+                     (prefix_path and nested_arg_docs) else arg_docs)
   attrs = block.get('attributes') or {}
   for name in sorted(attrs.keys()):
     attr = attrs[name]
@@ -412,8 +490,8 @@ def _render_block(block: dict, prefix_path: str, include_timeouts: bool = False,
     else:
       tstr = _fmt_type(attr.get('type', 'any'))
     desc = _clean_desc(attr.get('description'))
-    if not prefix_path and arg_docs and name in arg_docs:
-      doc_desc = arg_docs[name]
+    if active_arg_docs and name in active_arg_docs:
+      doc_desc = active_arg_docs[name]
       if len(doc_desc) > len(desc):
         desc = doc_desc
     line = f'  {name}: {tstr} [{flags}]'
@@ -434,11 +512,14 @@ def _render_block(block: dict, prefix_path: str, include_timeouts: bool = False,
     lines.append(f'  block {name} ({_nesting_label(btype)}):')
     # Expand small blocks inline; collapse large/nested ones with block_path hint.
     if len(sub_attrs) + len(sub_blocks) <= 8 and not sub_blocks:
+      sub_doc_map = (nested_arg_docs or {}).get(name) or {}
       for ak in sub_attrs:
         av = sub['attributes'][ak]
         af = _attr_flags(av)
         at = _fmt_type(av.get('type', 'any'))
         ad = _clean_desc(av.get('description'), max_len=140)
+        if ak in sub_doc_map and len(sub_doc_map[ak]) > len(ad):
+          ad = sub_doc_map[ak]
         sline = f'    {ak}: {at} [{af}]'
         if ad:
           sline += f' — {ad}'
@@ -514,6 +595,20 @@ class ProviderSchemaIndex:
     return '\n'.join(
         hits) if hits else f'(no provider schemas matching "{pattern}")'
 
+  def _lookup_doc(self, res_name: str, kind: str) -> dict:
+    bucket = (self.docs_data_sources
+              if kind == 'data_source' else self.docs_resources)
+    doc = bucket.get(res_name)
+    if doc:
+      return doc
+    if kind != 'data_source':
+      for suf in _IAM_DOC_SUFFIXES:
+        if res_name.endswith(suf):
+          family = res_name[:-len(suf)] + '_iam'
+          if family in bucket:
+            return bucket[family]
+    return {}
+
   def show(self, resource: str, provider: str = 'google',
            kind: str = 'resource', block_path: str | None = None,
            include_timeouts: bool = False) -> str:
@@ -548,8 +643,7 @@ class ProviderSchemaIndex:
         f'# {prefix}{res_name}{header_path} '
         f'({resolved_provider} {self.version}){note}'
     ]
-    doc_entry = (self.docs_data_sources.get(res_name) if kind == 'data_source'
-                 else self.docs_resources.get(res_name)) or {}
+    doc_entry = self._lookup_doc(res_name, kind)
     if not block_path and doc_entry:
       if doc_entry.get('overview'):
         lines.append(f'Docs: {doc_entry["overview"]}')
@@ -561,7 +655,10 @@ class ProviderSchemaIndex:
             prefix_path=block_path or '',
             include_timeouts=include_timeouts,
             arg_docs=doc_entry.get('args') if not block_path else None,
+            nested_arg_docs=doc_entry.get('nested_args'),
         ))
+    if not block_path and doc_entry.get('import'):
+      lines.append(f'Import: {doc_entry["import"]}')
 
     # Surface beta-only additions when inspecting a GA resource.
     if resolved_provider == 'google':
@@ -613,12 +710,14 @@ def main():
       'Download and cache compact upstream markdown docs for a provider version.'
   )
   p_docs.add_argument('--cache-dir', default=None)
+  p_docs.add_argument('--force', action='store_true',
+                      help='Rebuild cache even if it already exists.')
 
   args = parser.parse_args()
   if args.cmd == 'build-docs':
     cdir = Path(args.cache_dir) if args.cache_dir else DEFAULT_CACHE_DIR
     out = ensure_docs_cache(version=args.version, cache_dir=cdir,
-                            allow_download=True)
+                            allow_download=True, force=args.force)
     assert out is not None
     data = json.loads(out.read_text(encoding='utf-8'))
     print(

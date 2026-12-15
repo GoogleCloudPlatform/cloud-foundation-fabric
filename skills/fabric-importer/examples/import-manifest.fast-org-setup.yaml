@@ -57,6 +57,8 @@ scopes:
         levels: [project]
       - type: iam.googleapis.com/WorkloadIdentityPool          # [V] WIF federation
         levels: [project]
+      - type: iam.googleapis.com/WorkloadIdentityPoolProvider  # [V] WIF identity providers
+        levels: [project]
       - type: cloudresourcemanager.googleapis.com/TagKey       # [V] Resource Manager tags
         levels: [organization]
       - type: cloudresourcemanager.googleapis.com/TagValue     # [V]

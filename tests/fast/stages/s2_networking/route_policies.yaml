@@ -94,6 +94,10 @@ values:
     - import-rfc1918
     - import-drop-all
     router: hub-hybrid-connectivity-router
+  module.vpn-ha["hub/to-onprem"].random_id.secret:
+    byte_length: 8
+    keepers: null
+    prefix: null
 
 counts:
   google_compute_router: 1
