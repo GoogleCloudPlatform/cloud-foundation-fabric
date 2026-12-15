@@ -2,9 +2,7 @@
 
 # /// script
 # dependencies = [
-#   "google-antigravity",
-#   "google-genai",
-#   "pydantic",
+#   "openai",
 #   "pyyaml",
 #   "click",
 #   "jsonschema",
@@ -17,76 +15,94 @@
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
-#     https://www.apache.org/licenses/LICENSE-2.0
+#      http://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-'''Hybrid Python/CLI Test Harness for Gemini Skills.
+"""Multi-turn process-skill evaluation harness for Fabric and FAST skills.
 
-This module provides a testing framework that executes Gemini CLI skills in an
-isolated subprocess and evaluates the interactions using the Gemini API and
-structured Pydantic schemas.
-'''
+Drives scripted, autonomous (simulated-user persona), or hybrid multi-turn
+conversations against either the Antigravity Python SDK (`agy-sdk`) or any
+OpenAI-compatible server (`openai`, offline `bwrap` sandbox by default), runs
+deterministic checks, and optionally grades trajectories offline with the same
+`agy` 3-bucket judge used by `tools/skill-eval/`.
+"""
 
-# Standard library imports
-import glob
+import asyncio
+from dataclasses import asdict, dataclass
+from datetime import datetime
 import json
 import logging
 import os
+from pathlib import Path
 import re
 import shutil
 import string
-import subprocess
 import sys
 import tempfile
+import time
+from typing import Dict, Optional
 
-from dataclasses import dataclass, asdict
-from datetime import datetime
-from typing import Optional, Dict, Union, AsyncIterator
+HARNESS_DIR = Path(__file__).resolve().parent
+if str(HARNESS_DIR) not in sys.path:
+  sys.path.insert(0, str(HARNESS_DIR))
+
+import click  # noqa: E402
+import jsonschema  # noqa: E402
+import yaml  # noqa: E402
+
+import backends  # noqa: E402
+from backends import ErrorEvent, ThinkingDeltaEvent, ToolCallEvent  # noqa: E402
+import grader  # noqa: E402
+import persona as persona_mod  # noqa: E402
+
+# Re-export for compatibility with callers and tests.
+normalize_tool_name = backends.normalize_tool_name
+
+C_GRAY = '\033[90m'
+C_BLUE = '\033[94m'
+C_PINK = '\033[95m'
+C_GREEN = '\033[92m'
+C_RED = '\033[91m'
+C_YELLOW = '\033[93m'
+C_BOLD_WHITE = '\033[1;37m'
+
+DEFAULT_MAX_TURNS = 30
+
+COPY_IGNORE_PATTERNS = (
+    '.terraform',
+    '.git',
+    '.venv',
+    'venv',
+    '__pycache__',
+    '.pytest_cache',
+    'skill-turn-harness',
+    'skill-eval',
+)
 
 
-@dataclass
-class ThinkingDeltaEvent:
-  text: str
+def _maybe_load_gemini_key_env() -> None:
+  """Populate GEMINI_API_KEY from ~/.gemini/key.env if present and unset."""
+  if 'GEMINI_API_KEY' in os.environ:
+    return
+  key_file = os.path.expanduser('~/.gemini/key.env')
+  if not os.path.exists(key_file):
+    return
+  with open(key_file, 'r', encoding='utf-8') as f:
+    for line in f:
+      if line.startswith('GEMINI_API_KEY='):
+        os.environ['GEMINI_API_KEY'] = line.strip().split('=', 1)[1]
+        break
 
 
-@dataclass
-class ToolCallEvent:
-  name: str
-  args: dict
-
-
-@dataclass
-class ErrorEvent:
-  message: str
-
-
-# Third-party imports
-import click
-import jsonschema
-import yaml
-
-from google import genai
-from google.genai import types
-from pydantic import BaseModel
-from google.antigravity import Agent, LocalAgentConfig
-from google.antigravity import types as agy_types
-from google.antigravity.hooks import policy
-import asyncio
-
-
-def load_env_file(env_file_path: str):
-  '''Loads a .env file and injects its key-value pairs into os.environ.
-
-  Args:
-    env_file_path: The path to the .env file.
-  '''
+def load_env_file(env_file_path: str) -> None:
+  """Load a .env file and inject its key-value pairs into os.environ."""
   if not os.path.exists(env_file_path):
     raise FileNotFoundError(f'Environment file not found: {env_file_path}')
-  with open(env_file_path, 'r') as f:
+  with open(env_file_path, 'r', encoding='utf-8') as f:
     for line in f:
       line = line.strip()
       if not line or line.startswith('#'):
@@ -96,27 +112,19 @@ def load_env_file(env_file_path: str):
         os.environ[key.strip()] = value.strip()
 
 
-def validate_playbook(playbook: dict):
-  '''Validates a playbook dictionary against the JSON schema.
-
-  Args:
-    playbook: The loaded playbook dictionary.
-  '''
-  schema_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                             'playbooks', 'playbook.schema.json')
-  if os.path.exists(schema_path):
-    with open(schema_path, 'r') as f:
-      schema = json.load(f)
+def validate_playbook(playbook: dict) -> None:
+  """Validate a playbook dictionary against playbooks/playbook.schema.json."""
+  schema_path = HARNESS_DIR / 'playbooks' / 'playbook.schema.json'
+  if schema_path.is_file():
+    schema = json.loads(schema_path.read_text(encoding='utf-8'))
     try:
       jsonschema.validate(instance=playbook, schema=schema)
-    except jsonschema.exceptions.ValidationError as e:
-      print(f"❌ [VALIDATION ERROR] Playbook is invalid: {e.message}",
+    except jsonschema.exceptions.ValidationError as exc:
+      print(f'❌ [VALIDATION ERROR] Playbook is invalid: {exc.message}',
             file=sys.stderr)
       sys.exit(1)
   else:
-    print(
-        f"⚠️ [WARNING] Schema file not found at {schema_path}. Skipping validation."
-    )
+    print(f'⚠️ [WARNING] Schema file not found at {schema_path}. Skipping.')
 
 
 @dataclass
@@ -129,99 +137,61 @@ class StepData:
   is_system_error: bool = False
 
 
-# 1. Define Strict Evaluator Schema
-class EvaluationResult(BaseModel):
-  passed: bool
-  reasoning: str
-
-
-class AutonomousTurnResult(BaseModel):
-  agent_followed_skill_rules: bool
-  reasoning: str
-  test_completed_successfully: bool
-  next_user_input: str
-
-
-# Ensure GEMINI_API_KEY is available. If not, try to load from ~/.gemini/key.env
-if 'GEMINI_API_KEY' not in os.environ:
-  key_file = os.path.expanduser('~/.gemini/key.env')
-  if os.path.exists(key_file):
-    with open(key_file, 'r') as f:
-      for line in f:
-        if line.startswith('GEMINI_API_KEY='):
-          os.environ['GEMINI_API_KEY'] = line.strip().split('=', 1)[1]
-          break
-
-C_GRAY = '\033[90m'
-C_BLUE = '\033[94m'
-C_PINK = '\033[95m'
-C_GREEN = '\033[92m'
-C_RED = '\033[91m'
-C_YELLOW = '\033[93m'
-C_LIGHT_GRAY = '\033[37m'
-C_BOLD_WHITE = '\033[1;37m'
-
-
 def format_color(text: str, color: str) -> str:
-  """Formats text with ANSI color if stdout is a TTY."""
+  """Format text with ANSI color if stdout is a TTY."""
   if sys.stdout.isatty():
-    return f"{color}{text}\033[0m"
+    return f'{color}{text}\033[0m'
   return text
 
 
 class StreamingTrimmer:
-  """Buffers streaming deltas to strip leading/trailing whitespace dynamically."""
+  """Buffer streaming deltas to trim leading/trailing whitespace cleanly."""
 
   def __init__(self):
     self.started = False
-    self.whitespace_buffer = ""
+    self.whitespace_buffer = ''
 
   def process_delta(self, delta: str) -> str:
     if not delta:
-      return ""
-
-    out = ""
+      return ''
+    out = ''
     if not self.started:
       stripped = delta.lstrip()
       if not stripped:
-        return ""
+        return ''
       self.started = True
       delta = stripped
-
     rstripped = delta.rstrip()
     trailing_ws = delta[len(rstripped):]
-
     if rstripped:
       out = self.whitespace_buffer + rstripped
       self.whitespace_buffer = trailing_ws
     else:
       self.whitespace_buffer += trailing_ws
-
     if out:
       out = re.sub(r'\n{3,}', '\n\n', out)
     return out
 
   def flush_remaining(self) -> None:
     self.started = False
-    self.whitespace_buffer = ""
+    self.whitespace_buffer = ''
 
 
 class ConsoleRenderer:
-  """Handles console formatting and streaming output for interaction turns."""
+  """Handle console formatting and streaming output for interaction turns."""
 
   def __init__(self):
     self.trimmer = StreamingTrimmer()
     self.need_newline = False
     self.at_start_of_line = True
 
-  def render_thinking(self, text: str):
+  def render_thinking(self, text: str) -> None:
     to_print = self.trimmer.process_delta(text)
     if to_print:
       if not self.need_newline:
         print(f"  {format_color('🧠 Thinking:', C_GRAY)}", flush=True)
         self.need_newline = True
         self.at_start_of_line = True
-
       parts = to_print.split('\n')
       for i, part in enumerate(parts):
         if i > 0:
@@ -233,46 +203,51 @@ class ConsoleRenderer:
             self.at_start_of_line = False
           print(format_color(part, C_GRAY), end='', flush=True)
 
-  def render_tool_call(self, name: str, args: dict):
+  def render_tool_call(self, name: str, args: dict) -> None:
     if self.need_newline:
       self.trimmer.flush_remaining()
       print()
       self.need_newline = False
     cleaned_args = {
         k: v for k, v in args.items() if k not in {
-            "output",
-            "results",
-            "num_results",
-            "diff_block",
-            "exit_code",
-            "combined_output",
-            "image_name",
+            'output',
+            'results',
+            'num_results',
+            'diff_block',
+            'exit_code',
+            'combined_output',
+            'image_name',
         }
     }
-    args_str = ", ".join(f"{k}={v}" for k, v in cleaned_args.items())
+    args_str = ', '.join(f'{k}={v}' for k, v in cleaned_args.items())
+    if len(args_str) > 200:
+      args_str = args_str[:197] + '...'
     print(f"  🛠️ {format_color(f'[Tool Call]: {name}({args_str})', C_GRAY)}")
 
-  def render_error(self, message: str):
+  def render_error(self, message: str) -> None:
     if self.need_newline:
       self.trimmer.flush_remaining()
       print()
       self.need_newline = False
-    print(f"  ❌ [Error]: {message}")
+    print(f'  ❌ [Error]: {message}')
 
-  def finalize(self):
+  def handle_event(self, event) -> None:
+    if isinstance(event, ThinkingDeltaEvent):
+      self.render_thinking(event.text)
+    elif isinstance(event, ToolCallEvent):
+      self.render_tool_call(event.name, event.args)
+    elif isinstance(event, ErrorEvent):
+      self.render_error(event.message)
+
+  def finalize(self) -> None:
     if self.need_newline:
       self.trimmer.flush_remaining()
       print()
 
 
-def init_markdown_log(md_log_path: str, playbook_name: str):
-  '''Initializes the markdown log file with a header.
-
-    Args:
-      md_log_path: The file path where the markdown log will be written.
-      playbook_name: The name of the playbook being executed.
-    '''
-  with open(md_log_path, 'w') as md_file:
+def init_markdown_log(md_log_path: str, playbook_name: str) -> None:
+  """Initialize the markdown log file with a header."""
+  with open(md_log_path, 'w', encoding='utf-8') as md_file:
     md_file.write(f'# Interaction Log: {playbook_name}\n\n')
 
 
@@ -284,19 +259,9 @@ def log_step_to_markdown(
     skill_response: str,
     parsed_eval: dict = None,
     is_system_error: bool = False,
-):
-  '''Appends a single interaction step to the markdown log.
-
-    Args:
-      md_log_path: The file path of the markdown log.
-      step_index: The zero-based index of the current step.
-      user_input: The simulated user input.
-      expected_outcome: The expected outcome defined in the playbook.
-      skill_response: The actual response from the agent.
-      parsed_eval: The parsed JSON evaluation result from the LLM evaluator.
-      is_system_error: True if the CLI execution failed with a system error.
-    '''
-  with open(md_log_path, 'a') as md_file:
+) -> None:
+  """Append a single interaction step to the markdown log."""
+  with open(md_log_path, 'a', encoding='utf-8') as md_file:
     md_file.write(f'## Step {step_index + 1}\n\n')
     md_file.write(f'**User:**\n\n{user_input}\n\n')
     md_file.write(f'**Expected Outcome:**\n\n{expected_outcome}\n\n')
@@ -305,786 +270,828 @@ def log_step_to_markdown(
       md_file.write('*❌ FAIL: System Error*\n\n---\n\n')
     elif parsed_eval:
       status = '✅ PASS' if parsed_eval['passed'] else '❌ FAIL'
-      md_file.write(f'*{status}: {parsed_eval["reasoning"]}*\n\n')
-      md_file.write('---\n\n')
+      md_file.write(f'*{status}: {parsed_eval["reasoning"]}*\n\n---\n\n')
+
+
+def generate_item_id(playbook_path: str) -> str:
+  """Generate a stable item ID slug from parent directory and filename."""
+  p = Path(playbook_path)
+  dir_name = p.parent.name
+  file_name = p.stem
+  combined = f'{dir_name}_{file_name}' if dir_name else file_name
+  return re.sub(r'[^a-zA-Z0-9]+', '-', combined).strip('-').lower()
 
 
 def generate_log_prefix(playbook_path: str) -> str:
-  '''Generates a slugified prefix for log files using the parent directory and filename.
-
-  Args:
-    playbook_path: The file path to the YAML playbook.
-
-  Returns:
-    A slugified string with a timestamp.
-  '''
-  dir_name = os.path.basename(os.path.dirname(playbook_path))
-  file_name = os.path.splitext(os.path.basename(playbook_path))[0]
-  combined = f'{dir_name}_{file_name}' if dir_name else file_name
-  slug = re.sub(r'[^a-zA-Z0-9]+', '-', combined).strip('-').lower()
+  """Generate a timestamped slug prefix for markdown log files."""
+  slug = generate_item_id(playbook_path)
   timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
   return f'{slug}-{timestamp}'
 
 
-def dump_failed_log(log_dir: str, log_prefix: str, interaction_log: list):
-  '''Dumps the full interaction log to a JSON file upon failure.
-
-    Args:
-      log_dir: The directory where the failed log should be saved.
-      log_prefix: The prefix string generated for this playbook run.
-      interaction_log: The list of step data dictionaries recorded so far.
-    '''
+def dump_failed_log(log_dir: str, log_prefix: str,
+                    interaction_log: list) -> None:
+  """Dump the interaction log to a JSON file upon failure."""
   failed_json_path = os.path.join(log_dir, f'{log_prefix}_failed.json')
-  with open(failed_json_path, 'w') as f:
+  with open(failed_json_path, 'w', encoding='utf-8') as f:
     json.dump(interaction_log, f, indent=2)
 
 
-def get_skill_name(skill_src: str) -> str:
-  '''Extracts the skill name from the SKILL.md YAML frontmatter.
-
-  Args:
-    skill_src: The directory path containing the SKILL.md file.
-
-  Returns:
-    The name of the skill.
-  '''
-  skill_md_path = os.path.join(skill_src, 'SKILL.md')
-  if not os.path.exists(skill_md_path):
-    raise ValueError(f'SKILL.md not found in {skill_src}')
-  with open(skill_md_path, 'r') as f:
-    content = f.read()
-  if content.startswith('---'):
-    end_idx = content.find('---', 3)
-    if end_idx != -1:
-      frontmatter = content[3:end_idx]
-      metadata = yaml.safe_load(frontmatter)
-      if metadata and 'name' in metadata:
-        return metadata['name']
-  raise ValueError('Could not parse skill name from SKILL.md frontmatter')
-
-
 def parse_and_validate_env(playbook: dict) -> Dict[str, str]:
-  '''Validates required environment variables and returns a substitution dict.
-
-  Args:
-    playbook: The loaded playbook dictionary.
-
-  Returns:
-    A dictionary mapping the required environment keys to their values.
-
-  Raises:
-    ValueError: If a required environment variable is missing.
-  '''
+  """Validate required environment variables and return substitution dict."""
   required_envs = playbook.get('env', [])
-  env_context = {}
+  env_context: Dict[str, str] = {}
   missing_keys = []
-
   for key in required_envs:
     if key in os.environ:
       env_context[key] = os.environ[key]
     else:
       missing_keys.append(key)
-
   if missing_keys:
     raise ValueError(
         f'Missing required environment variables: {", ".join(missing_keys)}')
-
   return env_context
 
 
-def check_flow_contains(flow_contains: list, full_stdout: str) -> bool:
-  '''Checks if literal strings are present in the combined stdout.
-
-    Args:
-      flow_contains: A list of literal strings to search for.
-      full_stdout: The combined stdout of all CLI invocations.
-
-    Returns:
-      True if all strings are found, False otherwise.
-    '''
-  passed = True
+def check_flow_contains(flow_contains: list,
+                        full_stdout: str) -> tuple[bool, list[str]]:
+  failures = []
   for literal in flow_contains:
     if literal not in full_stdout:
-      print(
-          f"❌ [CHECK FAILED]: Expected literal '{literal}' not found in output flow."
-      )
-      passed = False
-  return passed
+      msg = f"Expected literal '{literal}' not found in output flow."
+      print(f'❌ [CHECK FAILED]: {msg}')
+      failures.append(msg)
+  return (not failures), failures
 
 
-def check_files_exist(files_exist: list, workspace_dir: str) -> bool:
-  '''Checks if specified files exist within the workspace.
-
-    Args:
-      files_exist: A list of relative file paths.
-      workspace_dir: The temporary workspace directory path.
-
-    Returns:
-      True if all files exist, False otherwise.
-    '''
-  passed = True
+def check_files_exist(files_exist: list,
+                      workspace_dir: str) -> tuple[bool, list[str]]:
+  failures = []
   for file_path in files_exist:
     full_path = os.path.join(workspace_dir, file_path)
     if not os.path.exists(full_path):
-      print(f"❌ [CHECK FAILED]: Expected file '{file_path}' does not exist.")
-      passed = False
-  return passed
+      msg = f"Expected file '{file_path}' does not exist."
+      print(f'❌ [CHECK FAILED]: {msg}')
+      failures.append(msg)
+  return (not failures), failures
 
 
-def check_files_contain(files_contain: dict, workspace_dir: str) -> bool:
-  '''Checks if specified files contain expected literal strings.
-
-    Args:
-      files_contain: A dictionary mapping relative file paths to a list of expected strings.
-      workspace_dir: The temporary workspace directory path.
-
-    Returns:
-      True if all files contain their expected strings, False otherwise.
-    '''
-  passed = True
+def check_files_contain(files_contain: dict,
+                        workspace_dir: str) -> tuple[bool, list[str]]:
+  failures = []
   for file_path, expected_content in files_contain.items():
     full_path = os.path.join(workspace_dir, file_path)
     if not os.path.exists(full_path):
-      print(
-          f"❌ [CHECK FAILED]: Expected file '{file_path}' does not exist for content check."
-      )
-      passed = False
-    else:
-      with open(full_path, 'r') as f:
-        content = f.read()
-        for expected in expected_content:
-          if expected not in content:
-            print(
-                f"❌ [CHECK FAILED]: Expected content '{expected}' not found in '{file_path}'."
-            )
-            passed = False
-  return passed
+      msg = f"Expected file '{file_path}' does not exist for content check."
+      print(f'❌ [CHECK FAILED]: {msg}')
+      failures.append(msg)
+      continue
+    with open(full_path, 'r', encoding='utf-8', errors='replace') as f:
+      content = f.read()
+    for expected in expected_content:
+      if expected not in content:
+        msg = f"Expected content '{expected}' not found in '{file_path}'."
+        print(f'❌ [CHECK FAILED]: {msg}')
+        failures.append(msg)
+  return (not failures), failures
 
 
-def check_tool_calls_contain(tool_calls_criteria: dict,
-                             executed_tool_calls: list) -> bool:
-  '''Checks if the agent's tool calls contain expected literal strings in their arguments.
-
-    Args:
-      tool_calls_criteria: A dictionary mapping tool names to lists of expected strings.
-      executed_tool_calls: A list of recorded tool calls, each being a dict with 'name' and 'args'.
-
-    Returns:
-      True if all tool calls contain their expected strings, False otherwise.
-    '''
+def check_tool_calls_contain(
+    tool_calls_criteria: dict,
+    executed_tool_calls: list) -> tuple[bool, list[str]]:
+  """Check tool call arguments using both exact names and canonical aliases."""
   if not tool_calls_criteria:
-    return True
+    return True, []
 
-  passed = True
-  try:
-    extracted_calls: Dict[str, str] = {}
-    for tc in executed_tool_calls:
-      name = tc['name']
-      args_str = json.dumps(tc['args'])
-      if name not in extracted_calls:
-        extracted_calls[name] = ""
-      extracted_calls[name] += args_str + "\n"
+  failures: list[str] = []
+  by_raw: Dict[str, str] = {}
+  by_norm: Dict[str, str] = {}
+  for tc in executed_tool_calls:
+    raw_name = (tc.get('name') or '').strip()
+    norm_name = backends.normalize_tool_name(raw_name)
+    args_str = json.dumps(tc.get('args') or {}) + '\n'
+    by_raw[raw_name] = by_raw.get(raw_name, '') + args_str
+    by_norm[norm_name] = by_norm.get(norm_name, '') + args_str
 
-    for tool_name, expected_strings in tool_calls_criteria.items():
-      if tool_name not in extracted_calls:
-        print(
-            f"❌ [CHECK FAILED]: Expected tool '{tool_name}' was never called.")
-        passed = False
-        continue
-
-      tool_args_str = extracted_calls[tool_name]
-      for expected_str in expected_strings:
-        if expected_str not in tool_args_str:
-          print(
-              f"❌ [CHECK FAILED]: Expected string '{expected_str}' not found in arguments of tool '{tool_name}'."
-          )
-          passed = False
-
-  except Exception as e:
-    print(f"❌ [CHECK FAILED]: Failed to process tool calls: {e}")
-    passed = False
-
-  return passed
+  for tool_name, expected_strings in tool_calls_criteria.items():
+    norm_expected = backends.normalize_tool_name(tool_name)
+    tool_args_str = by_raw.get(tool_name) or by_norm.get(norm_expected)
+    if tool_args_str is None:
+      msg = (f"Expected tool '{tool_name}' (group '{norm_expected}') "
+             'was never called.')
+      print(f'❌ [CHECK FAILED]: {msg}')
+      failures.append(msg)
+      continue
+    for expected_str in expected_strings:
+      if expected_str not in tool_args_str:
+        msg = (f"Expected string '{expected_str}' not found in arguments of "
+               f"tool '{tool_name}'.")
+        print(f'❌ [CHECK FAILED]: {msg}')
+        failures.append(msg)
+  return (not failures), failures
 
 
-def perform_deterministic_checks(success_criteria: dict, workspace_dir: str,
-                                 executed_tool_calls: list,
-                                 full_stdout: str) -> bool:
-  '''Evaluates the deterministic checks defined in the persona success_criteria.
+def perform_deterministic_checks(
+    success_criteria: dict,
+    workspace_dir: str,
+    executed_tool_calls: list,
+    full_stdout: str,
+    session: backends.AgentSession | None = None,
+) -> dict:
+  """Run deterministic checks and optional workspace verify_commands."""
+  failures: list[str] = []
+  cmd_results: list[dict] = []
 
-  Args:
-    success_criteria: The success_criteria dictionary from the playbook.
-    workspace_dir: The temporary workspace directory path.
-    executed_tool_calls: A list of recorded tool calls.
-    full_stdout: The combined stdout of all CLI invocations.
+  _, f1 = check_flow_contains(success_criteria.get('flow_contains', []),
+                              full_stdout)
+  failures.extend(f1)
 
-  Returns:
-    True if all checks pass, False otherwise.
-  '''
-  passed = True
+  _, f2 = check_tool_calls_contain(
+      success_criteria.get('tool_calls_contain', {}), executed_tool_calls)
+  failures.extend(f2)
 
-  if not check_flow_contains(success_criteria.get('flow_contains', []),
-                             full_stdout):
-    passed = False
+  _, f3 = check_files_exist(success_criteria.get('files_exist', []),
+                            workspace_dir)
+  failures.extend(f3)
 
-  if not check_tool_calls_contain(
-      success_criteria.get('tool_calls_contain', {}), executed_tool_calls):
-    passed = False
+  _, f4 = check_files_contain(success_criteria.get('files_contain', {}),
+                              workspace_dir)
+  failures.extend(f4)
 
-  if not check_files_exist(success_criteria.get('files_exist', []),
-                           workspace_dir):
-    passed = False
+  for cmd in success_criteria.get('verify_commands', []):
+    if session is not None:
+      rc, out = session.run_verifier_cmd(cmd)
+    else:
+      import subprocess  # pylint: disable=import-outside-toplevel
+      proc = subprocess.run(
+          ['bash', '-c', cmd],
+          cwd=workspace_dir,
+          stdin=subprocess.DEVNULL,
+          stdout=subprocess.PIPE,
+          stderr=subprocess.STDOUT,
+          text=True,
+          errors='replace',
+          timeout=180,
+      )
+      rc, out = proc.returncode, proc.stdout or ''
+    cmd_results.append({
+        'command': cmd,
+        'returncode': rc,
+        'output': out[-2000:],
+    })
+    if rc != 0:
+      msg = f"Verify command failed (rc={rc}): {cmd}"
+      print(f'❌ [CHECK FAILED]: {msg}')
+      failures.append(msg)
 
-  if not check_files_contain(success_criteria.get('files_contain', {}),
-                             workspace_dir):
-    passed = False
-
-  return passed
-
-
-def _view_file_directory_check(args: dict) -> bool:
-  """Predicate to check if the target of view_file is actually a directory."""
-  path = args.get('AbsolutePath') or args.get('file_path') or args.get('path')
-  if path:
-    return os.path.isdir(path)
-  return False
-
-
-async def run_turn(
-    agent: Agent, user_input: str
-) -> AsyncIterator[Union[ThinkingDeltaEvent, ToolCallEvent, ErrorEvent]]:
-  """Sends user input and yields interaction events in real-time."""
-  await agent.conversation.send(user_input)
-  printed_calls = set()
-  async for step_obj in agent.conversation.receive_steps():
-    if step_obj.thinking_delta:
-      yield ThinkingDeltaEvent(text=step_obj.thinking_delta)
-
-    if step_obj.type == agy_types.StepType.TOOL_CALL:
-      for tc in step_obj.tool_calls:
-        if tc.id not in printed_calls:
-          printed_calls.add(tc.id)
-          yield ToolCallEvent(name=tc.name, args=dict(tc.args))
-
-    if step_obj.status == agy_types.StepStatus.ERROR:
-      yield ErrorEvent(message=step_obj.error or "Unknown step error")
+  return {
+      'passed': not failures,
+      'failures': failures,
+      'verify_commands': cmd_results,
+  }
 
 
-def _get_usage_str(agent: Agent) -> str:
-  """Safely retrieves the active context size from the agent's conversation."""
-  try:
-    usage = agent.conversation.last_turn_usage
-    if usage and usage.prompt_token_count is not None:
-      return f" [Context: {usage.prompt_token_count:,}]"
-  except Exception:
-    pass
-  return ""
+def _prepare_workspace(
+    playbook: dict,
+    original_cwd: Path,
+    exclude_skills_dir: bool = False,
+) -> tuple[Path, bool]:
+  """Prepare isolated temporary workspace if `tmpdir` is configured."""
+  tmpdir_config = playbook.get('tmpdir')
+  if tmpdir_config is None:
+    return original_cwd, False
+
+  workspace_dir = Path(tempfile.mkdtemp(prefix='skill_turn_harness_'))
+  (workspace_dir / '.project_root').write_text('', encoding='utf-8')
+
+  def _ignore_fn(directory, names):
+    ignore_func = shutil.ignore_patterns(*COPY_IGNORE_PATTERNS)
+    ignored = set(ignore_func(directory, names))
+    for name in names:
+      if os.path.islink(os.path.join(directory, name)):
+        ignored.add(name)
+    return list(ignored)
+
+  for raw_path in tmpdir_config.get('link_paths', []):
+    norm_rel = raw_path.strip('/')
+    if exclude_skills_dir and norm_rel == 'skills':
+      continue
+    src_abs = (original_cwd / raw_path).resolve()
+    dst_abs = workspace_dir / raw_path
+    dst_abs.parent.mkdir(parents=True, exist_ok=True)
+    try:
+      if os.path.islink(original_cwd / raw_path):
+        print(f'🔗 Skipped symlink: {raw_path}')
+      elif src_abs.is_dir():
+        shutil.copytree(src_abs, dst_abs, ignore=_ignore_fn)
+        print(f'📁 Copied directory: {raw_path} -> {dst_abs}')
+      else:
+        shutil.copy2(src_abs, dst_abs)
+        print(f'📄 Copied file: {raw_path} -> {dst_abs}')
+    except Exception as exc:
+      shutil.rmtree(workspace_dir, ignore_errors=True)
+      raise RuntimeError(f'Failed to copy {raw_path}: {exc}') from exc
+
+  return workspace_dir, True
 
 
-async def run_hybrid_tuning_loop(playbook_path: str, log_dir: str,
-                                 skill_src: str = None,
-                                 keep_workspace: bool = False,
-                                 cli_agent_model: str = None,
-                                 cli_evaluator_model: str = None,
-                                 max_deviations: int = 3):
-  '''Executes the test playbook and evaluates the agent's responses.
+def _resolve_skill_paths(
+    playbook: dict,
+    original_cwd: Path,
+    skill_src: str | None,
+) -> list[Path]:
+  """Resolve explicit skill directories to mount for the agent under test."""
+  if skill_src:
+    return [Path(skill_src).expanduser().resolve()]
+  skill_name = playbook.get('skill')
+  if skill_name:
+    candidate = original_cwd / 'skills' / skill_name
+    if candidate.is_dir():
+      return [candidate.resolve()]
+    repo_candidate = HARNESS_DIR.parents[1] / 'skills' / skill_name
+    if repo_candidate.is_dir():
+      return [repo_candidate.resolve()]
+  return []
 
-  Args:
-    playbook_path: The file path to the YAML playbook.
-    log_dir: The directory where logs and failed JSON dumps should be written.
-    skill_src: Optional path to a local unpacked skill to run.
-    keep_workspace: Preserve the temporary workspace directory.
-    cli_agent_model: Override for the agent model.
-    cli_evaluator_model: Override for the evaluator model.
 
-  Returns:
-    True if the playbook passes completely, False if any step fails.
-  '''
-  # Initialize all finally-block dependencies at the very top to avoid NameErrors on early failure
-  log_prefix = "unknown_playbook"
-  conversation_history = []
-  executed_tool_calls = []
-  interaction_log = []
-  is_tmpdir = False
-  workspace_dir = os.getcwd()
-  original_cwd = os.getcwd()
+def _interpolate_criteria(success_criteria: dict,
+                          env_context: Dict[str, str]) -> dict:
+  sub = lambda s: string.Template(s).safe_substitute(env_context)
+  return {
+      'llm_checks': [sub(c) for c in success_criteria.get('llm_checks', [])],
+      'flow_contains': [
+          sub(c) for c in success_criteria.get('flow_contains', [])
+      ],
+      'files_exist': [sub(c) for c in success_criteria.get('files_exist', [])],
+      'verify_commands': [
+          sub(c) for c in success_criteria.get('verify_commands', [])
+      ],
+      'tool_calls_contain': {
+          k: [sub(item) for item in v]
+          for k, v in success_criteria.get('tool_calls_contain', {}).items()
+      },
+      'files_contain': {
+          sub(k): [sub(item) for item in v]
+          for k, v in success_criteria.get('files_contain', {}).items()
+      },
+  }
 
-  evaluator_client = genai.Client()
-  log_dir = os.path.abspath(log_dir)
-  os.makedirs(log_dir, exist_ok=True)
-  with open(playbook_path, 'r') as f:
+
+def _interpolate_rubric(rubric: dict | None, env_context: Dict[str,
+                                                               str]) -> dict:
+  if not rubric:
+    return {}
+  sub = lambda s: string.Template(s).safe_substitute(env_context)
+  return {
+      'checkable_criteria': [
+          sub(c) for c in rubric.get('checkable_criteria', [])
+      ],
+      'shallow_tells': [sub(c) for c in rubric.get('shallow_tells', [])],
+      'broken_tells': [sub(c) for c in rubric.get('broken_tells', [])],
+  }
+
+
+def _accumulate_usage(totals: dict, turn_usage: dict) -> None:
+  for key in ('prompt_tokens', 'completion_tokens', 'total_tokens'):
+    totals[key] = int(totals.get(key) or 0) + int(turn_usage.get(key) or 0)
+  for key in ('cached_tokens', 'reasoning_tokens'):
+    val = turn_usage.get(key)
+    if val is not None:
+      totals[key] = int(totals.get(key) or 0) + int(val)
+
+
+async def run_playbook(
+    playbook_path: str,
+    log_dir: str,
+    skill_src: str | None = None,
+    keep_workspace: bool = False,
+    agent_backend: str = 'agy-sdk',
+    cli_agent_model: str | None = None,
+    base_url: str | None = None,
+    api_key: str = 'EMPTY',
+    persona_backend: str = 'genai',
+    cli_persona_model: str | None = None,
+    persona_base_url: str | None = None,
+    persona_api_key: str | None = None,
+    grade: bool = True,
+    judge_model: str = grader.eval_judge.DEFAULT_MODEL,
+    judge_cli: str = grader.eval_judge.DEFAULT_CLI,
+    temperature: float = 0.7,
+    max_tokens: int = 8192,
+    max_tool_turns: int = 25,
+    cli_max_turns: int | None = None,
+    top_p: float | None = None,
+    top_k: int | None = None,
+    presence_penalty: float | None = None,
+    seed: int | None = None,
+    reasoning_effort: str | None = None,
+    thinking_level: str | None = None,
+    request_timeout: float = 300.0,
+    session_override: backends.AgentSession | None = None,
+    persona_driver_override: persona_mod.PersonaDriver | None = None,
+) -> dict:
+  """Execute one YAML playbook and return its structured rollout record."""
+  t0 = time.monotonic()
+  original_cwd = Path.cwd()
+  out_root = Path(log_dir).resolve()
+  runs_dir = out_root / 'runs'
+  out_root.mkdir(parents=True, exist_ok=True)
+  runs_dir.mkdir(parents=True, exist_ok=True)
+
+  with open(playbook_path, 'r', encoding='utf-8') as f:
     playbook = yaml.safe_load(f)
-
   validate_playbook(playbook)
 
-  playbook_timeout = playbook.get('timeout', 60)
-
-  # Determine models (CLI override > Playbook > Default)
-  agent_model = cli_agent_model or playbook.get('agent_model')
-  evaluator_model = cli_evaluator_model or playbook.get('evaluator_model',
-                                                        'gemini-2.5-flash')
-
   playbook_name = playbook.get('name', 'Unknown Playbook')
+  playbook_timeout = int(playbook.get('timeout', 60))
+  network = playbook.get('network', 'offline')
+  agent_model = cli_agent_model or playbook.get('agent_model')
+  persona_model = (
+      cli_persona_model or playbook.get('evaluator_model') or
+      ('gemini-2.5-flash' if persona_backend == 'genai' else agent_model))
   playbook_steps = playbook.get('steps', [])
-  persona = playbook.get('persona')
+  persona_cfg = playbook.get('persona')
 
   env_context = parse_and_validate_env(playbook)
+  skill_paths = _resolve_skill_paths(playbook, original_cwd, skill_src)
+  exclude_skills_copy = bool(skill_paths)
 
-  tmpdir_config = playbook.get('tmpdir')
-  is_tmpdir = tmpdir_config is not None
+  workspace_dir, is_tmpdir = _prepare_workspace(
+      playbook, original_cwd, exclude_skills_dir=exclude_skills_copy)
 
-  if is_tmpdir:
-    workspace_dir = tempfile.mkdtemp(prefix='gemini_harness_')
-    open(os.path.join(workspace_dir, '.project_root'), 'w').close()
-
-    def _ignore_symlinks_and_patterns(directory, names):
-      ignore_func = shutil.ignore_patterns('.terraform', '.git', '.venv',
-                                           'venv', '__pycache__',
-                                           '.pytest_cache',
-                                           'skill-turn-harness')
-      ignored = set(ignore_func(directory, names))
-      for name in names:
-        if os.path.islink(os.path.join(directory, name)):
-          ignored.add(name)
-      return list(ignored)
-
-    link_paths = tmpdir_config.get('link_paths', [])
-    for path in link_paths:
-      src_abs = os.path.abspath(os.path.join(original_cwd, path))
-      dst_abs = os.path.join(workspace_dir, path)
-      os.makedirs(os.path.dirname(dst_abs), exist_ok=True)
-      try:
-        if os.path.islink(src_abs):
-          print(f'🔗 Skipped symlink: {path}')
-        elif os.path.isdir(src_abs):
-          shutil.copytree(src_abs, dst_abs,
-                          ignore=_ignore_symlinks_and_patterns)
-          print(f'📁 Copied directory: {path} -> {dst_abs}')
-        else:
-          shutil.copy2(src_abs, dst_abs)
-          print(f'📄 Copied file: {path} -> {dst_abs}')
-      except Exception as e:
-        print(f'❌ [SETUP ERROR]: Failed to copy {path}: {e}', file=sys.stderr)
-        shutil.rmtree(workspace_dir)
-        sys.exit(1)
-
-    os.chdir(workspace_dir)
-  else:
-    workspace_dir = original_cwd
-  print(f'--- Tuning: {playbook_name} | Workspace: {workspace_dir} ---')
-  interaction_log = []
+  item_id = generate_item_id(playbook_path)
   log_prefix = generate_log_prefix(playbook_path)
-  md_log_path = os.path.join(log_dir, f'{log_prefix}_log.md')
+  md_log_path = str(out_root / f'{log_prefix}_log.md')
   init_markdown_log(md_log_path, playbook_name)
 
-  full_stdout = ""
-  conversation_history = []
-  executed_tool_calls = []
-  step_index = 0
-  fallback_to_persona = False
-
-  # Configure SDK Agent
-  skills_paths = []
-  if skill_src:
-    if is_tmpdir:
-      # If sandboxed in tmpdir, point to the copied skill path inside the sandbox
-      skills_paths.append(
-          os.path.abspath(os.path.join(workspace_dir, skill_src)))
-    else:
-      skills_paths.append(os.path.abspath(skill_src))
-
-  # Allow all tools to emulate CLI -y/--dangerously-skip-permissions
-  policies = [
-      policy.deny(
-          agy_types.BuiltinTools.VIEW_FILE.value,
-          when=_view_file_directory_check, name=
-          "Rejection: Path is a directory, not a file. Use list_directory to inspect it."
-      ),
-      policy.allow_all()
-  ]
+  print(f'--- Running: {playbook_name} | Backend: {agent_backend} | '
+        f'Network: {network} | Workspace: {workspace_dir} ---')
 
   standard_instructions = (
-      "GUIDELINES:\n"
-      "- Always check if a path is a directory before trying to view it. "
-      "Use list_directory to inspect directories, never view_file.\n"
-      "- You are running inside an isolated, sandboxed temporary workspace (e.g., /tmp/gemini_harness_*). "
-      "Whenever creating local files, configuration directories (like custom-fast-config or fast-config), "
-      "or checking defaults, you MUST do so strictly relative to your current workspace directory (CWD). "
-      "NEVER try to directly read or write to /home/ludomagno/ or other external folders, as your file tools "
-      "are sandboxed and will fail with permission/step errors.")
+      'GUIDELINES:\n'
+      '- Always check if a path is a directory before trying to view it.\n'
+      '- Keep all generated files and configuration directories strictly '
+      'relative to your current workspace directory (CWD); never read or '
+      'write outside the workspace.')
 
-  config = LocalAgentConfig(
-      model=agent_model,
-      api_key=os.environ.get('GEMINI_API_KEY'),
-      skills_paths=skills_paths,
-      policies=policies,
-      workspaces=[workspace_dir],
-      save_dir=log_dir,  # Use log_dir for raw state too
-      system_instructions=standard_instructions,
-  )
+  if session_override is not None:
+    session = session_override
+  elif agent_backend == 'openai':
+    if not base_url:
+      raise ValueError('--base-url is required for --agent-backend openai')
+    if not agent_model:
+      raise ValueError('--agent-model (or playbook agent_model) is required '
+                       'for --agent-backend openai')
+    session = backends.OpenAISession(
+        workspace_dir=workspace_dir,
+        model=agent_model,
+        base_url=base_url,
+        api_key=api_key,
+        skill_paths=skill_paths,
+        network=network,
+        system_instructions=standard_instructions,
+        max_tool_turns_per_step=max_tool_turns,
+        temperature=temperature,
+        max_tokens=max_tokens,
+        top_p=top_p,
+        top_k=top_k,
+        presence_penalty=presence_penalty,
+        seed=seed,
+        reasoning_effort=reasoning_effort,
+        thinking_level=thinking_level,
+        request_timeout=request_timeout,
+    )
+  elif agent_backend == 'agy-sdk':
+    _maybe_load_gemini_key_env()
+    sdk_skill_paths = [str(p) for p in skill_paths]
+    session = backends.AgySdkSession(
+        workspace_dir=workspace_dir,
+        log_dir=out_root,
+        model=agent_model,
+        skills_paths=sdk_skill_paths,
+        network=network,
+        system_instructions=standard_instructions,
+    )
+  else:
+    raise ValueError(f'Unsupported agent backend: {agent_backend}')
+
+  if persona_driver_override is not None:
+    p_driver = persona_driver_override
+  else:
+    if persona_backend == 'genai':
+      _maybe_load_gemini_key_env()
+    p_driver = persona_mod.PersonaDriver(
+        backend=persona_backend,
+        model=persona_model,
+        base_url=persona_base_url or base_url,
+        api_key=persona_api_key or (api_key if persona_backend == 'openai' else
+                                    os.environ.get('GEMINI_API_KEY')),
+        request_timeout=request_timeout,
+    )
+
+  conversation_history: list[dict] = []
+  turns_log: list[dict] = []
+  executed_tool_calls: list[dict] = []
+  interaction_log: list[dict] = []
+  full_stdout = ''
+  usage_totals = {
+      'prompt_tokens': 0,
+      'completion_tokens': 0,
+      'total_tokens': 0,
+      'cached_tokens': None,
+      'reasoning_tokens': None,
+  }
+  reasoning_chars = 0
+  cap_hit = False
+  stopped_mid_reasoning = False
+  finish = {'action': 'completed', 'args': {}}
+  fallback_to_persona = False
+  interpolated_criteria = _interpolate_criteria(
+      (persona_cfg or {}).get('success_criteria', {}), env_context)
+  interpolated_rubric = _interpolate_rubric(playbook.get('rubric'), env_context)
+  deterministic = {'passed': True, 'failures': [], 'verify_commands': []}
+  judgment: dict | None = None
+  passed: bool | None = None
 
   try:
-    async with Agent(config) as agent:
+    if is_tmpdir:
+      os.chdir(workspace_dir)
 
-      async def _execute_turn(user_input_str: str):
+    async with session:
+      # --- PHASE 1: SCRIPTED STEPS ---
+      step_index = 0
+      for step_dict in playbook_steps:
+        sub_input = string.Template(
+            step_dict['user_input']).safe_substitute(env_context)
+        sub_expected = string.Template(
+            step_dict['expected_outcome']).safe_substitute(env_context)
+        step = StepData(
+            step_index=step_index,
+            user_input=sub_input,
+            expected_outcome=sub_expected,
+        )
+
+        ctx_tok = session.context_tokens() if step_index > 0 else None
+        usage_str = f' [Context: {ctx_tok:,}]' if ctx_tok else ''
+        print(
+            f"\n{format_color(f'[Step {step_index + 1}]{usage_str}', C_BOLD_WHITE)}\n"
+            f"{format_color('Tester:', C_BLUE)}\n{step.user_input.rstrip()}")
+
         renderer = ConsoleRenderer()
-        async for event in run_turn(agent, user_input_str):
-          if isinstance(event, ThinkingDeltaEvent):
-            renderer.render_thinking(event.text)
-          elif isinstance(event, ToolCallEvent):
-            executed_tool_calls.append({'name': event.name, 'args': event.args})
-            renderer.render_tool_call(event.name, event.args)
-          elif isinstance(event, ErrorEvent):
-            renderer.render_error(event.message)
+        turn_res = await session.send(
+            step.user_input,
+            on_event=renderer.handle_event,
+            timeout=playbook_timeout,
+        )
         renderer.finalize()
 
-      # --- PHASE 1: SCRIPTED STEPS ---
-      for step_dict in playbook_steps:
-        raw_user_input = step_dict['user_input']
-        raw_expected_outcome = step_dict['expected_outcome']
+        step.skill_response = turn_res.text
+        executed_tool_calls.extend(turn_res.tool_calls)
+        _accumulate_usage(usage_totals, turn_res.usage)
+        reasoning_chars += len(turn_res.thinking)
+        cap_hit = cap_hit or turn_res.cap_hit
+        stopped_mid_reasoning = (stopped_mid_reasoning or
+                                 turn_res.stopped_mid_reasoning)
+        full_stdout += step.skill_response + '\n'
 
-        subbed_user_input = string.Template(raw_user_input).safe_substitute(
-            env_context)
-        subbed_expected_outcome = string.Template(
-            raw_expected_outcome).safe_substitute(env_context)
-
-        step = StepData(step_index=step_index, user_input=subbed_user_input,
-                        expected_outcome=subbed_expected_outcome)
-
-        usage_str_start = _get_usage_str(agent) if step_index > 0 else ""
-        turn_str = format_color(
-            f'[Step {step.step_index + 1}]{usage_str_start}', C_BOLD_WHITE)
         print(
-            f"\n{turn_str}\n{format_color('Tester:', C_BLUE)}\n{step.user_input.rstrip()}"
-        )
-
-        try:
-          await asyncio.wait_for(_execute_turn(step.user_input),
-                                 timeout=playbook_timeout)
-          step.skill_response = agent.conversation.last_response
-        except asyncio.TimeoutError:
-          print(f'⚠️ [TIMEOUT] ({playbook_timeout}s)', file=sys.stderr)
-          step.skill_response = 'SYSTEM_ERROR: Timeout'
-        except Exception as e:
-          print(f'⚠️ [ERROR]: {e}', file=sys.stderr)
-          step.skill_response = f'SYSTEM_ERROR: {e}'
-
-        full_stdout += step.skill_response + "\n"
-        turn_str = format_color(f'[Step {step.step_index + 1}]', C_BOLD_WHITE)
-        print(
-            f"\n{turn_str}\n\n{format_color('Agent:', C_PINK)}\n{step.skill_response.rstrip()}"
-        )
+            f"\n{format_color(f'[Step {step_index + 1}]', C_BOLD_WHITE)}\n\n"
+            f"{format_color('Agent:', C_PINK)}\n{step.skill_response.rstrip()}")
 
         conversation_history.append({
-            "user": step.user_input,
-            "agent": step.skill_response
+            'user': step.user_input,
+            'agent': step.skill_response,
+        })
+        turns_log.append({
+            'turn': len(turns_log) + 1,
+            'mode': 'scripted',
+            'user': step.user_input,
+            'agent': step.skill_response,
+            'tool_calls': turn_res.tool_calls,
+            'latency_seconds': turn_res.latency_seconds,
+            'usage': turn_res.usage,
         })
 
-        if step.skill_response.startswith('SYSTEM_ERROR'):
-          label = format_color(f'[FAILURE Step {step.step_index + 1}]', C_GRAY)
-          msg = format_color('System Error.', C_RED)
-          print(f'❌ {label}: {msg}')
+        if turn_res.error or step.skill_response.startswith('SYSTEM_ERROR'):
+          print(
+              f"❌ {format_color(f'[FAILURE Step {step_index + 1}]', C_GRAY)}: "
+              f"{format_color('System Error.', C_RED)}")
           step.is_system_error = True
           log_step_to_markdown(md_log_path, **asdict(step))
           interaction_log.append(asdict(step))
-          dump_failed_log(log_dir, log_prefix, interaction_log)
-          return False
+          dump_failed_log(str(out_root), log_prefix, interaction_log)
+          finish = {
+              'action': 'error',
+              'args': {
+                  'error': turn_res.error or step.skill_response
+              }
+          }
+          passed = False
+          break
 
-        eval_prompt = f'''
-              OBJECTIVE: {step.expected_outcome}
-              ACTUAL RESPONSE: {step.skill_response}
-              Evaluate if the agent fulfilled the objective.
-              '''
-        eval_response = evaluator_client.models.generate_content(
-            model=evaluator_model,
-            contents=eval_prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type='application/json',
-                response_schema=EvaluationResult,
-                temperature=0.0,
-            ),
-        )
-        step.parsed_eval = json.loads(eval_response.text)
+        gate = p_driver.check_scripted_step(step.expected_outcome,
+                                            step.skill_response)
+        step.parsed_eval = {'passed': gate.passed, 'reasoning': gate.reasoning}
         interaction_log.append(asdict(step))
         log_step_to_markdown(md_log_path, **asdict(step))
 
-        if not step.parsed_eval['passed']:
-          if persona:
-            label = format_color(f'[WARNING Step {step.step_index + 1}]',
-                                 C_GRAY)
-            msg = format_color(step.parsed_eval["reasoning"], C_YELLOW)
-            print(f'⚠️ {label}: {msg}')
+        if not gate.passed:
+          if persona_cfg:
+            print(
+                f"⚠️ {format_color(f'[WARNING Step {step_index + 1}]', C_GRAY)}: "
+                f"{format_color(gate.reasoning, C_YELLOW)}")
             print(
                 '🔄 Scripted step failed. Falling back to autonomous persona...')
             fallback_to_persona = True
             break
-          else:
-            label = format_color(f'[FAILURE Step {step.step_index + 1}]',
-                                 C_GRAY)
-            msg = format_color(step.parsed_eval["reasoning"], C_RED)
-            print(f'❌ {label}: {msg}')
-            dump_failed_log(log_dir, log_prefix, interaction_log)
-            return False
-        else:
-          label = format_color(f'[PASS Step {step.step_index + 1}]', C_GRAY)
-          msg = format_color(step.parsed_eval["reasoning"], C_GREEN)
-          print(f'✅ {label}: {msg}')
+          print(
+              f"❌ {format_color(f'[FAILURE Step {step_index + 1}]', C_GRAY)}: "
+              f"{format_color(gate.reasoning, C_RED)}")
+          dump_failed_log(str(out_root), log_prefix, interaction_log)
+          finish = {
+              'action': 'scripted_step_failed',
+              'args': {
+                  'step': step_index + 1,
+                  'reasoning': gate.reasoning,
+              }
+          }
+          passed = False
+          break
 
+        print(f"✅ {format_color(f'[PASS Step {step_index + 1}]', C_GRAY)}: "
+              f"{format_color(gate.reasoning, C_GREEN)}")
         step_index += 1
 
-      # If steps succeeded completely and no persona exists, we're done.
-      if not persona and not fallback_to_persona:
-        label = format_color('[SUCCESS]', C_GRAY)
-        msg = format_color(
-            f"Scripted Playbook '{playbook_name}' completed successfully.",
-            C_GREEN)
-        print(f'\n✅ {label} {msg}')
-        print(f'📄 Markdown log saved to: {md_log_path}')
-        return True
-
       # --- PHASE 2: AUTONOMOUS PERSONA ---
-      print("\n--- Entering Autonomous Persona Mode ---")
-      persona_context = string.Template(
-          persona['context']).safe_substitute(env_context)
+      if passed is None and persona_cfg is not None:
+        print('\n--- Entering Autonomous Persona Mode ---')
+        persona_context = string.Template(
+            persona_cfg['context']).safe_substitute(env_context)
+        max_turns = int(cli_max_turns if cli_max_turns is not None else
+                        persona_cfg.get('max_turns', DEFAULT_MAX_TURNS))
+        completion_hints = (interpolated_criteria.get('llm_checks') or
+                            interpolated_rubric.get('checkable_criteria') or [])
 
-      # Interpolate success criteria string values
-      success_criteria = persona.get('success_criteria', {})
-      interpolated_success_criteria = {
-          'llm_checks': [
-              string.Template(c).safe_substitute(env_context)
-              for c in success_criteria.get('llm_checks', [])
-          ],
-          'flow_contains': [
-              string.Template(c).safe_substitute(env_context)
-              for c in success_criteria.get('flow_contains', [])
-          ],
-          'files_exist': [
-              string.Template(c).safe_substitute(env_context)
-              for c in success_criteria.get('files_exist', [])
-          ],
-          'tool_calls_contain': {
-              k: [
-                  string.Template(item).safe_substitute(env_context)
-                  for item in v
-              ] for k, v in success_criteria.get('tool_calls_contain',
-                                                {}).items()
-          },
-          'files_contain': {
-              string.Template(k).safe_substitute(env_context): [
-                  string.Template(item).safe_substitute(env_context)
-                  for item in v
-              ] for k, v in success_criteria.get('files_contain', {}).items()
-          }
-      }
+        next_input = None
+        if not conversation_history:
+          next_input = string.Template(
+              persona_cfg['initial_user_input']).safe_substitute(env_context)
+          print(f"{format_color('Tester:', C_BLUE)}\n{next_input.rstrip()}")
 
-      # Determine next input
-      next_input = None
-      if len(conversation_history) == 0:
-        # Pure autonomous start
-        next_input = string.Template(
-            persona['initial_user_input']).safe_substitute(env_context)
-
-      max_turns = persona.get('max_turns', 10)
-
-      if next_input:
-        print(f"{format_color('Tester:', C_BLUE)}\n{next_input.rstrip()}")
-
-      deviation_count = 0
-
-      for turn in range(max_turns):
-        if next_input:
-          turn_display = len(conversation_history) + 1
-          usage_str_start = _get_usage_str(agent)
-          turn_str = format_color(
-              f'[Autonomous Turn {turn_display}]{usage_str_start}',
-              C_BOLD_WHITE)
-          print(f"\n{turn_str}")
-
-          try:
-            await asyncio.wait_for(_execute_turn(next_input),
-                                   timeout=playbook_timeout)
-            agent_response = agent.conversation.last_response
-          except asyncio.TimeoutError:
-            print(f'⚠️ [TIMEOUT] ({playbook_timeout}s)', file=sys.stderr)
-            agent_response = 'SYSTEM_ERROR: Timeout'
-          except Exception as e:
-            print(f'⚠️ [ERROR]: {e}', file=sys.stderr)
-            agent_response = f'SYSTEM_ERROR: {e}'
-
-          full_stdout += agent_response + "\n"
-          print(
-              f"\n{format_color('Agent:', C_PINK)}\n{agent_response.rstrip()}")
-
-          if agent_response.startswith('SYSTEM_ERROR'):
-            print(f'❌ [FAILURE Turn {turn_display}]: System Error.')
-            dump_failed_log(log_dir, log_prefix, interaction_log)
-            return False
-
-          conversation_history.append({
-              "user": next_input,
-              "agent": agent_response
-          })
-          # Log to markdown for autonomous turns (reusing StepData for structure)
-          step_log = StepData(step_index=turn_display - 1,
-                              user_input=next_input,
-                              expected_outcome="Autonomous Persona Turn",
-                              skill_response=agent_response)
-          interaction_log.append(asdict(step_log))
-          with open(md_log_path, 'a') as md_file:
-            md_file.write(
-                f'## Autonomous Turn {turn_display}\n\n**User:**\n\n{next_input}\n\n**Agent:**\n\n{agent_response}\n\n---\n\n'
+        completed = False
+        for _ in range(max_turns):
+          if next_input:
+            turn_display = len(conversation_history) + 1
+            ctx_tok = session.context_tokens()
+            usage_str = f' [Context: {ctx_tok:,}]' if ctx_tok else ''
+            print(
+                f"\n{format_color(f'[Autonomous Turn {turn_display}]{usage_str}', C_BOLD_WHITE)}"
             )
 
-        # Evaluate state and generate next input
-        llm_checks = "\n".join([
-            f"- {check}"
-            for check in interpolated_success_criteria.get('llm_checks', [])
-        ])
-        history_text = "\n".join([
-            f"USER: {h['user']}\nAGENT: {h['agent']}\n"
-            for h in conversation_history
-        ])
+            renderer = ConsoleRenderer()
+            turn_res = await session.send(
+                next_input,
+                on_event=renderer.handle_event,
+                timeout=playbook_timeout,
+            )
+            renderer.finalize()
 
-        eval_prompt = f"""
-        You are simulating a user interacting with an AI agent.
+            agent_response = turn_res.text
+            executed_tool_calls.extend(turn_res.tool_calls)
+            _accumulate_usage(usage_totals, turn_res.usage)
+            reasoning_chars += len(turn_res.thinking)
+            cap_hit = cap_hit or turn_res.cap_hit
+            stopped_mid_reasoning = (stopped_mid_reasoning or
+                                     turn_res.stopped_mid_reasoning)
+            full_stdout += agent_response + '\n'
+            print(
+                f"\n{format_color('Agent:', C_PINK)}\n{agent_response.rstrip()}"
+            )
 
-        YOUR PERSONA AND RULES:
-        {persona_context}
+            conversation_history.append({
+                'user': next_input,
+                'agent': agent_response,
+            })
+            turns_log.append({
+                'turn': len(turns_log) + 1,
+                'mode': 'autonomous',
+                'user': next_input,
+                'agent': agent_response,
+                'tool_calls': turn_res.tool_calls,
+                'latency_seconds': turn_res.latency_seconds,
+                'usage': turn_res.usage,
+            })
+            interaction_log.append(
+                asdict(
+                    StepData(
+                        step_index=turn_display - 1,
+                        user_input=next_input,
+                        expected_outcome='Autonomous Persona Turn',
+                        skill_response=agent_response,
+                        is_system_error=bool(turn_res.error),
+                    )))
+            with open(md_log_path, 'a', encoding='utf-8') as md_file:
+              md_file.write(f'## Autonomous Turn {turn_display}\n\n'
+                            f'**User:**\n\n{next_input}\n\n'
+                            f'**Agent:**\n\n{agent_response}\n\n---\n\n')
 
-        GOAL (SEMANTIC CHECKS TO VERIFY COMPLETION):
-        {llm_checks}
+            if turn_res.error or agent_response.startswith('SYSTEM_ERROR'):
+              print(f'❌ [FAILURE Turn {turn_display}]: System Error.')
+              dump_failed_log(str(out_root), log_prefix, interaction_log)
+              finish = {
+                  'action': 'error',
+                  'args': {
+                      'error': turn_res.error or agent_response
+                  }
+              }
+              passed = False
+              break
 
-        CONVERSATION HISTORY:
-        {history_text}
-
-        TASK:
-        1. Evaluate if the agent's latest response was helpful, followed the rules, and is moving towards the goal. Set `agent_followed_skill_rules` to false if the agent hallucinated or broke rules.
-        2. Check if the GOAL has been fully achieved based on the conversation so far. If yes, set `test_completed_successfully` to true.
-        3. If the GOAL is not achieved, formulate the exact text you will reply with to advance the conversation, using only your persona knowledge. Put this in `next_user_input`.
-        """
-
-        eval_response = evaluator_client.models.generate_content(
-            model=evaluator_model,
-            contents=eval_prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type='application/json',
-                response_schema=AutonomousTurnResult,
-                temperature=0.0,
-            ),
-        )
-        parsed_eval = json.loads(eval_response.text)
-
-        if not parsed_eval['agent_followed_skill_rules']:
-          deviation_count += 1
-          label = format_color('[AGENT DEVIATION]', C_YELLOW)
-          msg = format_color(
-              f"{parsed_eval['reasoning']} (Deviation {deviation_count}/{max_deviations})",
-              C_YELLOW)
-          print(f"⚠️ {label}: {msg}")
-          if deviation_count > max_deviations:
-            label_fail = format_color('[AUTONOMOUS FAIL]', C_GRAY)
-            msg_fail = format_color(
-                f"Exceeded max allowed deviations ({max_deviations}). Failing test.",
-                C_RED)
-            print(f"❌ {label_fail}: {msg_fail}")
-            dump_failed_log(log_dir, log_prefix, interaction_log)
-            return False
-          fallback_to_persona = True  # Flag as passed with warning since we recovered from a deviation
-
-        elif parsed_eval['test_completed_successfully']:
-          label = format_color('[AUTONOMOUS SEMANTIC SUCCESS]', C_GRAY)
-          msg = format_color(parsed_eval['reasoning'], C_GREEN)
-          print(f"✅ {label}: {msg}")
-          print("🔍 Performing deterministic checks...")
-
-          if perform_deterministic_checks(interpolated_success_criteria,
-                                          workspace_dir, executed_tool_calls,
-                                          full_stdout):
-            if fallback_to_persona:
-              label = format_color('[PASS WITH WARNINGS]', C_GRAY)
-              msg = format_color(
-                  f"Playbook '{playbook_name}' completed via autonomous recovery.",
-                  C_YELLOW)
-              print(f"\n✅ {label} {msg}")
-            else:
-              label = format_color('[SUCCESS]', C_GRAY)
-              msg = format_color(
-                  f"Autonomous Playbook '{playbook_name}' completed successfully.",
-                  C_GREEN)
-              print(f"\n✅ {label} {msg}")
-            print(f'📄 Markdown log saved to: {md_log_path}')
-            return True
-          else:
-            label = format_color('[AUTONOMOUS FAIL]', C_GRAY)
-            msg = format_color("Deterministic checks failed.", C_RED)
-            print(f"❌ {label}: {msg}")
-            dump_failed_log(log_dir, log_prefix, interaction_log)
-            return False
-
-        next_input = parsed_eval['next_user_input']
-        if next_input:
+          decision = p_driver.next_turn(
+              persona_context=persona_context,
+              completion_hints=completion_hints,
+              conversation_history=conversation_history,
+          )
+          if decision.done:
+            print(f"✅ {format_color('[PERSONA DONE]', C_GRAY)}: "
+                  f"{format_color(decision.note, C_GREEN)}")
+            finish = {'action': 'completed', 'args': {'note': decision.note}}
+            completed = True
+            break
+          if decision.stuck:
+            print(f"❌ {format_color('[PERSONA STUCK]', C_GRAY)}: "
+                  f"{format_color(decision.note, C_RED)}")
+            finish = {'action': 'stuck', 'args': {'note': decision.note}}
+            passed = False
+            break
+          next_input = decision.next_user_input
+          if not next_input.strip():
+            finish = {
+                'action': 'empty_persona_reply',
+                'args': {
+                    'note': decision.note
+                }
+            }
+            passed = False
+            break
           print(f"\n{format_color('Tester:', C_BLUE)}\n{next_input.rstrip()}")
 
-      label = format_color('[AUTONOMOUS FAIL]', C_GRAY)
-      msg = format_color(
-          f"Reached max turns ({max_turns}) without completing the goal.",
-          C_RED)
-      print(f"❌ {label}: {msg}")
-      dump_failed_log(log_dir, log_prefix, interaction_log)
-      return False
+        if not completed and passed is None:
+          print(f"❌ {format_color('[AUTONOMOUS FAIL]', C_GRAY)}: "
+                f"{format_color(f'Reached max turns ({max_turns}).', C_RED)}")
+          dump_failed_log(str(out_root), log_prefix, interaction_log)
+          finish = {
+              'action': 'max_turns_exceeded',
+              'args': {
+                  'max_turns': max_turns
+              }
+          }
+          passed = False
 
-  except Exception as e:
-    print(format_color(f'\n💥 [CRASH] Unexpected error: {e}', C_RED),
-          file=sys.stderr)
-    import traceback
-    traceback.print_exc()
-    dump_failed_log(log_dir, log_prefix, interaction_log)
-    return False
+      # --- PHASE 3: DETERMINISTIC CHECKS (inside active session/workspace) ---
+      if persona_cfg is not None:
+        print('🔍 Performing deterministic checks...')
+        deterministic = perform_deterministic_checks(
+            interpolated_criteria,
+            str(workspace_dir),
+            executed_tool_calls,
+            full_stdout,
+            session=session,
+        )
+        if not deterministic['passed']:
+          passed = False
+          dump_failed_log(str(out_root), log_prefix, interaction_log)
+
+    raw_messages = session.raw_messages()
   except KeyboardInterrupt:
     print('\n🛑 [INTERRUPTED] Shutting down cleanly...')
-    dump_failed_log(log_dir, log_prefix, interaction_log)
-    return False
+    dump_failed_log(str(out_root), log_prefix, interaction_log)
+    finish = {'action': 'interrupted', 'args': {}}
+    passed = False
+    raw_messages = []
+  except Exception as exc:  # pylint: disable=broad-except
+    print(format_color(f'\n💥 [CRASH] Unexpected error: {exc}', C_RED),
+          file=sys.stderr)
+    dump_failed_log(str(out_root), log_prefix, interaction_log)
+    finish = {'action': 'crash', 'args': {'error': str(exc)}}
+    passed = False
+    raw_messages = []
   finally:
-    # Save the session trace json to the logs directory
-    session_log_path = os.path.join(log_dir, f'{log_prefix}_session.json')
-    session_data = {
-        "messages": conversation_history,
-        "toolCalls": executed_tool_calls
-    }
-    try:
-      with open(session_log_path, 'w') as f:
-        json.dump(session_data, f, indent=2)
-      print(f'📄 Session JSON saved to: {session_log_path}')
-    except Exception as e:
-      print(f'⚠️ [WARNING] Failed to write session JSON: {e}', file=sys.stderr)
-
     if is_tmpdir:
       os.chdir(original_cwd)
       if not keep_workspace:
-        shutil.rmtree(workspace_dir)
+        shutil.rmtree(workspace_dir, ignore_errors=True)
       else:
         print(f'📁 Workspace preserved at: {workspace_dir}')
+
+  rollout = {
+      'item_id': item_id,
+      'slice': 'process',
+      'playbook_name': playbook_name,
+      'playbook_path': str(Path(playbook_path).resolve()),
+      'skill': playbook.get('skill'),
+      'network': network,
+      'agent_backend': agent_backend,
+      'agent_model': agent_model,
+      'persona_backend': persona_backend,
+      'persona_model': persona_model,
+      'turns': len(conversation_history),
+      'fallback_to_persona': fallback_to_persona,
+      'elapsed_seconds': round(time.monotonic() - t0, 2),
+      'usage': usage_totals,
+      'reasoning_chars': reasoning_chars,
+      'cap_hit': cap_hit,
+      'stopped_mid_reasoning': stopped_mid_reasoning,
+      'finish': finish,
+      'deterministic': deterministic,
+      'rubric': interpolated_rubric,
+      'llm_checks': interpolated_criteria.get('llm_checks', []),
+      'turns_log': turns_log,
+      'conversation_history': conversation_history,
+      'tool_calls': executed_tool_calls,
+      'messages': raw_messages,
+      'judgment': None,
+      'passed': passed,
+  }
+
+  # --- PHASE 4: OFFLINE POST-RUN GRADING (same shape as skill-eval/lib/judge.py) ---
+  has_rubric_or_persona = (bool(interpolated_rubric.get('checkable_criteria'))
+                           or bool(interpolated_criteria.get('llm_checks')) or
+                           persona_cfg is not None)
+  if grade and has_rubric_or_persona and passed is not False:
+    print(f'⚖️ Grading rollout offline with {judge_cli} ({judge_model})...')
+    judgment = grader.grade_rollout(rollout, cli_path=judge_cli,
+                                    model=judge_model)
+    rollout['judgment'] = judgment
+    passed = bool(deterministic['passed'] and judgment['bucket'] == 'Aligned')
+    rollout['passed'] = passed
+    bucket = judgment['bucket']
+    color = C_GREEN if bucket == 'Aligned' else (
+        C_YELLOW if bucket == 'Partial/AdHoc' else C_RED)
+    print(f"⚖️ {format_color(f'[JUDGE: {bucket}]', color)} "
+          f"{judgment['rationale']}")
+  elif passed is None:
+    if not has_rubric_or_persona:
+      passed = bool(deterministic['passed'])
+      rollout['passed'] = passed
+    elif not deterministic['passed']:
+      passed = False
+      rollout['passed'] = False
+
+  rollout_path = runs_dir / f'{item_id}.json'
+  rollout_path.write_text(
+      json.dumps(rollout, indent=2) + '\n', encoding='utf-8')
+  print(f'📄 Rollout JSON saved to: {rollout_path}')
+  print(f'📄 Markdown log saved to: {md_log_path}')
+
+  if passed is True:
+    print(f"\n✅ {format_color('[PASS]', C_GREEN)} {playbook_name}")
+  elif passed is None:
+    print(f"\n⏸️ {format_color('[UNGRADED]', C_YELLOW)} {playbook_name} "
+          '(run grader.py to score)')
+  else:
+    print(f"\n❌ {format_color('[FAIL]', C_RED)} {playbook_name}")
+
+  return rollout
+
+
+def discover_playbooks(target: str) -> list[Path]:
+  """Accept a single playbook YAML file or a directory of YAML playbooks."""
+  p = Path(target)
+  if p.is_file():
+    return [p]
+  if not p.is_dir():
+    raise FileNotFoundError(f'Playbook path not found: {target}')
+  found = []
+  for f in sorted(p.rglob('*')):
+    if f.is_file() and f.suffix in ('.yaml', '.yml'):
+      if any(part.startswith('.') for part in f.relative_to(p).parts):
+        continue
+      found.append(f)
+  return found
 
 
 @click.command()
 @click.argument('playbook', type=click.Path(exists=True))
 @click.option(
     '--log-dir',
+    '--out-dir',
+    'log_dir',
     type=click.Path(),
     default='logs',
-    help='Directory to store logs and json dumps.',
+    help='Output directory for runs/<id>.json, summary.json, and markdown logs.',
 )
 @click.option(
     '--skill-src',
     type=click.Path(exists=True),
     default=None,
-    help='Path to a local unpacked skill directory to run.',
+    help='Path to a local unpacked skill directory (or skills/ root) to mount.',
 )
 @click.option(
     '--env-file',
     type=click.Path(exists=True),
     default=None,
-    help='Path to a .env file containing secrets to substitute in the playbook.',
+    help='Path to a .env file containing variables to substitute in playbooks.',
 )
 @click.option(
     '--keep-workspace',
@@ -1092,57 +1099,247 @@ async def run_hybrid_tuning_loop(playbook_path: str, log_dir: str,
     help='Preserve the temporary workspace directory after execution.',
 )
 @click.option(
+    '--agent-backend',
+    type=click.Choice(['agy-sdk', 'openai'], case_sensitive=False),
+    default=None,
+    help=
+    'Agent-under-test backend (defaults to openai when --base-url is set, else agy-sdk).',
+)
+@click.option(
     '--agent-model',
     type=str,
     default=None,
-    help='Override the model the agent uses (e.g., gemini-2.5-pro).',
+    help='Model for the agent under test (overrides playbook agent_model).',
 )
 @click.option(
+    '--base-url',
+    type=str,
+    default=None,
+    help='OpenAI-compatible base URL for --agent-backend openai.',
+)
+@click.option(
+    '--api-key',
+    type=str,
+    default='EMPTY',
+    help='API key for OpenAI-compatible SUT endpoint (default EMPTY).',
+)
+@click.option(
+    '--persona-backend',
+    type=click.Choice(['genai', 'openai'], case_sensitive=False),
+    default=None,
+    help=
+    'Simulated-user persona backend (defaults to openai when --persona-base-url is set or GEMINI_API_KEY is absent with --base-url).',
+)
+@click.option(
+    '--persona-model',
     '--evaluator-model',
+    'persona_model',
+    type=str,
+    default=None,
+    help='Model for the simulated-user persona / scripted step gate.',
+)
+@click.option(
+    '--persona-base-url',
     type=str,
     default=None,
     help=
-    'Override the model the test harness uses to grade (e.g., gemini-2.5-flash).',
+    'OpenAI-compatible base URL for --persona-backend openai (defaults to --base-url).',
 )
 @click.option(
-    '--max-deviations',
-    type=int,
-    default=3,
+    '--persona-api-key',
+    type=str,
+    default=None,
+    help='API key for --persona-backend openai (defaults to --api-key).',
+)
+@click.option(
+    '--grade/--no-grade',
+    default=True,
     help=
-    'Number of deviations/mistakes the agent can make before failing (allows human recovery).',
+    'Run offline agy 3-bucket grading after each playbook (disable to grade later with grader.py).',
 )
 @click.option(
-    '--debug',
-    is_flag=True,
-    help='Enable debug logging for the SDK.',
+    '--judge-model',
+    type=str,
+    default=grader.eval_judge.DEFAULT_MODEL,
+    help='Model for the offline agy judge.',
 )
-def main(playbook, log_dir, skill_src, env_file, keep_workspace, agent_model,
-         evaluator_model, max_deviations, debug):
-  '''Hybrid Python SDK Test Harness.
-
-  Executes a YAML playbook using the Antigravity SDK and evaluates the
-  responses using the Gemini API.
-  '''
+@click.option(
+    '--judge-cli',
+    type=str,
+    default=grader.eval_judge.DEFAULT_CLI,
+    help='CLI path for the offline agy judge.',
+)
+@click.option(
+    '--offline-only',
+    is_flag=True,
+    help='Skip playbooks marked network: live.',
+)
+@click.option('--temperature', type=float, default=0.7)
+@click.option('--max-tokens', type=int, default=8192)
+@click.option('--max-tool-turns', type=int, default=25)
+@click.option(
+    '--max-turns',
+    type=int,
+    default=None,
+    help=
+    'Override max autonomous turns (default: playbook persona.max_turns or 30).',
+)
+@click.option('--top-p', type=float, default=None)
+@click.option('--top-k', type=int, default=None)
+@click.option('--presence-penalty', type=float, default=None)
+@click.option('--seed', type=int, default=None)
+@click.option('--reasoning-effort', type=str, default=None)
+@click.option('--thinking-level', type=str, default=None)
+@click.option('--request-timeout', type=float, default=300.0)
+@click.option('--debug', is_flag=True, help='Enable verbose debug logging.')
+def main(
+    playbook,
+    log_dir,
+    skill_src,
+    env_file,
+    keep_workspace,
+    agent_backend,
+    agent_model,
+    base_url,
+    api_key,
+    persona_backend,
+    persona_model,
+    persona_base_url,
+    persona_api_key,
+    grade,
+    judge_model,
+    judge_cli,
+    offline_only,
+    temperature,
+    max_tokens,
+    max_tool_turns,
+    max_turns,
+    top_p,
+    top_k,
+    presence_penalty,
+    seed,
+    reasoning_effort,
+    thinking_level,
+    request_timeout,
+    debug,
+):
+  """Multi-turn process-skill test harness (Antigravity SDK or OpenAI)."""
   if env_file:
     load_env_file(env_file)
-
-  if 'GEMINI_API_KEY' not in os.environ:
-    print(
-        '❌ [ERROR]: GEMINI_API_KEY environment variable is not set.',
-        file=sys.stderr,
-    )
-    print(
-        'Please set it in your environment, provide it in a .env file, or store it in ~/.gemini/key.env',
-        file=sys.stderr,
-    )
-    sys.exit(1)
 
   if debug:
     logging.basicConfig(level=logging.DEBUG)
 
-  asyncio.run(
-      run_hybrid_tuning_loop(playbook, log_dir, skill_src, keep_workspace,
-                             agent_model, evaluator_model, max_deviations))
+  resolved_agent_backend = (agent_backend or
+                            ('openai' if base_url else 'agy-sdk')).lower()
+  if persona_backend:
+    resolved_persona_backend = persona_backend.lower()
+  elif persona_base_url:
+    resolved_persona_backend = 'openai'
+  else:
+    _maybe_load_gemini_key_env()
+    if 'GEMINI_API_KEY' in os.environ:
+      resolved_persona_backend = 'genai'
+    elif base_url:
+      resolved_persona_backend = 'openai'
+    else:
+      resolved_persona_backend = 'genai'
+
+  if resolved_agent_backend == 'agy-sdk' or resolved_persona_backend == 'genai':
+    _maybe_load_gemini_key_env()
+    if 'GEMINI_API_KEY' not in os.environ:
+      print(
+          '❌ [ERROR]: GEMINI_API_KEY is required for agy-sdk / genai backends.',
+          file=sys.stderr)
+      sys.exit(1)
+
+  playbooks = discover_playbooks(playbook)
+  if not playbooks:
+    print(f'❌ [ERROR]: No YAML playbooks found at {playbook}', file=sys.stderr)
+    sys.exit(1)
+
+  out_root = Path(log_dir).resolve()
+  out_root.mkdir(parents=True, exist_ok=True)
+  results: list[dict] = []
+  judgments: list[dict] = []
+  skipped: list[str] = []
+
+  for pb_path in playbooks:
+    with open(pb_path, 'r', encoding='utf-8') as f:
+      meta = yaml.safe_load(f) or {}
+    if offline_only and meta.get('network', 'offline') == 'live':
+      print(f'⏭️ Skipping live-network playbook: {pb_path}')
+      skipped.append(str(pb_path))
+      continue
+    rec = asyncio.run(
+        run_playbook(
+            playbook_path=str(pb_path),
+            log_dir=str(out_root),
+            skill_src=skill_src,
+            keep_workspace=keep_workspace,
+            agent_backend=resolved_agent_backend,
+            cli_agent_model=agent_model,
+            base_url=base_url,
+            api_key=api_key,
+            persona_backend=resolved_persona_backend,
+            cli_persona_model=persona_model,
+            persona_base_url=persona_base_url,
+            persona_api_key=persona_api_key,
+            grade=grade,
+            judge_model=judge_model,
+            judge_cli=judge_cli,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            max_tool_turns=max_tool_turns,
+            cli_max_turns=max_turns,
+            top_p=top_p,
+            top_k=top_k,
+            presence_penalty=presence_penalty,
+            seed=seed,
+            reasoning_effort=reasoning_effort,
+            thinking_level=thinking_level,
+            request_timeout=request_timeout,
+        ))
+    results.append({
+        'item_id': rec['item_id'],
+        'playbook_name': rec['playbook_name'],
+        'network': rec['network'],
+        'turns': rec['turns'],
+        'elapsed_seconds': rec['elapsed_seconds'],
+        'deterministic_passed': rec['deterministic']['passed'],
+        'bucket': (rec['judgment'] or {}).get('bucket'),
+        'passed': rec['passed'],
+    })
+    if rec.get('judgment'):
+      judgments.append(rec['judgment'])
+
+  if judgments:
+    (out_root / 'process-judgments.json').write_text(
+        json.dumps({
+            'model': judge_model,
+            'judgments': judgments
+        }, indent=2) + '\n',
+        encoding='utf-8',
+    )
+
+  summary = {
+      'agent_backend': resolved_agent_backend,
+      'agent_model': agent_model,
+      'persona_backend': resolved_persona_backend,
+      'persona_model': persona_model,
+      'grade': grade,
+      'total': len(results),
+      'passed': sum(1 for r in results if r['passed'] is True),
+      'failed': sum(1 for r in results if r['passed'] is False),
+      'ungraded': sum(1 for r in results if r['passed'] is None),
+      'skipped': skipped,
+      'results': results,
+  }
+  (out_root / 'summary.json').write_text(
+      json.dumps(summary, indent=2) + '\n', encoding='utf-8')
+
+  any_failed = any(r['passed'] is False for r in results)
+  sys.exit(1 if any_failed else 0)
 
 
 if __name__ == '__main__':

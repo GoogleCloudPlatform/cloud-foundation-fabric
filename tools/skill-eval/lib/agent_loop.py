@@ -183,12 +183,23 @@ def run_agent_loop(
     thinking_level: str | None = None,
     extra_body_override: dict | None = None,
     on_turn=None,
+    messages: list[dict] | None = None,
+    on_tool_call=None,
 ) -> dict:
-  """Run OpenAI-compatible multi-turn tool loop or single-turn (`tools=[]`) call."""
-  messages: list[dict] = []
-  if system_prompt:
+  """Run OpenAI-compatible multi-turn tool loop or single-turn (`tools=[]`) call.
+
+  When `messages` is provided, continues from a copy of that history (prepending
+  `system_prompt` only if `messages` is empty) so multi-turn dialogue harnesses
+  can persist state across user replies.
+  """
+  if messages is None:
+    messages = []
+  else:
+    messages = list(messages)
+  if not messages and system_prompt:
     messages.append({'role': 'system', 'content': system_prompt})
-  messages.append({'role': 'user', 'content': user_prompt})
+  if user_prompt:
+    messages.append({'role': 'user', 'content': user_prompt})
 
   usage_totals = {
       'prompt_tokens': 0,
@@ -377,6 +388,8 @@ def run_agent_loop(
         tool_out = f'Error: invalid JSON arguments: {exc}'
         parsed_args = None
       if parsed_args is not None:
+        if on_tool_call is not None:
+          on_tool_call(tc.function.name, parsed_args)
         tool_out, maybe_term = sandbox.execute(tc.function.name, parsed_args)
         if maybe_term is not None:
           terminal = maybe_term
