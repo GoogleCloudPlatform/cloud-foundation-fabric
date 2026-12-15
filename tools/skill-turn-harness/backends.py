@@ -505,7 +505,7 @@ class AgySdkSession(AgentSession):
     import subprocess  # pylint: disable=import-outside-toplevel
     env = dict(os.environ)
     if sys.prefix != sys.base_prefix:
-      venv_bin = str(Path(sys.executable).resolve().parent)
+      venv_bin = str(Path(sys.executable).parent)
       env['PATH'] = venv_bin + ':' + env.get('PATH', '')
     try:
       proc = subprocess.run(
