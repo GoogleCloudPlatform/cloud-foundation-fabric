@@ -17,7 +17,7 @@ name: "FAST 0-org-setup Prereqs - Standard GCP Developer Flow (Autonomous)"
 skill: fast-prerequisites
 network: live
 timeout: 300
-agent_model: "gemini-3.5-flash"
+agent_model: "gemini-4-hydrogen-medium"
 evaluator_model: "gemini-3.5-flash"
 tmpdir:
   link_paths:

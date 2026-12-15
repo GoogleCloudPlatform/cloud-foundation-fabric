@@ -427,6 +427,10 @@ class AgySdkSession(AgentSession):
   def run_verifier_cmd(self, command: str,
                        timeout: int = 180) -> tuple[int, str]:
     import subprocess  # pylint: disable=import-outside-toplevel
+    env = dict(os.environ)
+    if sys.prefix != sys.base_prefix:
+      venv_bin = str(Path(sys.executable).resolve().parent)
+      env['PATH'] = venv_bin + ':' + env.get('PATH', '')
     proc = subprocess.run(
         ['bash', '-c', command],
         cwd=str(self.workspace_dir),
@@ -435,6 +439,7 @@ class AgySdkSession(AgentSession):
         stderr=subprocess.STDOUT,
         text=True,
         errors='replace',
+        env=env,
         timeout=timeout,
     )
     return proc.returncode, proc.stdout or ''
@@ -522,13 +527,20 @@ class OpenAISession(AgentSession):
           'path': loc,
       })
 
+    extra_path_dirs = list(fabric_tools.default_extra_path_dirs())
+    if sys.prefix != sys.base_prefix:
+      venv_bin = str(Path(sys.executable).parent)
+      if venv_bin not in extra_path_dirs:
+        extra_path_dirs.append(venv_bin)
+
     self._sandbox = pi_tools.WorkspaceSandbox(
         root=self.workspace_dir,
         writable=True,
         use_bwrap=use_bwrap,
         extra_ro_mounts=extra_ro_mounts,
-        extra_path_dirs=fabric_tools.default_extra_path_dirs(),
+        extra_path_dirs=extra_path_dirs,
         virtual_root=virtual_root,
+        bwrap_setup=fabric_tools.make_bwrap_setup() if use_bwrap else None,
     )
     self._tools = pi_tools.tool_schemas(
         writable=True,

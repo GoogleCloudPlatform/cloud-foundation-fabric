@@ -6,7 +6,7 @@
 
 The harness shares the execution sandbox, OpenAI loop, and offline judge conventions of [tools/skill-eval/](../skill-eval/README.md) across three modules:
 
-- **Agent under test (`backends.py`)**: supports both the Antigravity Python SDK (`--agent-backend agy-sdk`) and any OpenAI-compatible server (`--agent-backend openai`, reusing `tools/skill-eval/lib/agent_loop.py` and `WorkspaceSandbox`). Tool execution defaults to an offline `bwrap --unshare-net` sandbox on the OpenAI backend unless a playbook explicitly opts into `network: live`.
+- **Agent under test (`backends.py`)**: supports both the Antigravity Python SDK (`--agent-backend agy-sdk`) and any OpenAI-compatible server (`--agent-backend openai`, reusing `tools/skill-eval/lib/agent_loop.py` and `WorkspaceSandbox` with offline Terraform mirror binds). Tool execution defaults to offline mode (`bwrap --unshare-net` on `openai`; workspace-scoped file tools only with `run_command` and `ask_question` disabled via `CapabilitiesConfig` on `agy-sdk`) unless a playbook explicitly opts into `network: live`.
 - **Simulated user (`persona.py`)**: backend-agnostic (`--persona-backend openai` or `genai`) persona driver (plus scripted step-gate checks when `steps:` are present). It plays the user's knowledge "pond" without grading compliance inline.
 - **Offline grader (`grader.py`)**: post-run 3-bucket `agy` JSON-schema judge (`Aligned` / `Partial/AdHoc` / `Broken`) sharing `tools/skill-eval/lib/judge.py`. It evaluates the completed trajectory, normalized tool calls, and deterministic check results, and can run inline or standalone against saved `runs/*.json` files to emit `process-judgments.json` compatible with `tools/skill-eval/pair.py`.
 
