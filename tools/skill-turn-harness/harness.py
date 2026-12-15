@@ -397,6 +397,7 @@ def perform_deterministic_checks(
     executed_tool_calls: list,
     full_stdout: str,
     session: backends.AgentSession | None = None,
+    verifier_timeout: int = backends.DEFAULT_VERIFIER_TIMEOUT,
 ) -> dict:
   """Run deterministic checks and optional workspace verify_commands."""
   failures: list[str] = []
@@ -420,20 +421,26 @@ def perform_deterministic_checks(
 
   for cmd in success_criteria.get('verify_commands', []):
     if session is not None:
-      rc, out = session.run_verifier_cmd(cmd)
+      rc, out = session.run_verifier_cmd(cmd, timeout=verifier_timeout)
     else:
       import subprocess  # pylint: disable=import-outside-toplevel
-      proc = subprocess.run(
-          ['bash', '-c', cmd],
-          cwd=workspace_dir,
-          stdin=subprocess.DEVNULL,
-          stdout=subprocess.PIPE,
-          stderr=subprocess.STDOUT,
-          text=True,
-          errors='replace',
-          timeout=180,
-      )
-      rc, out = proc.returncode, proc.stdout or ''
+      try:
+        proc = subprocess.run(
+            ['bash', '-c', cmd],
+            cwd=workspace_dir,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            errors='replace',
+            timeout=verifier_timeout,
+        )
+        rc, out = proc.returncode, proc.stdout or ''
+      except subprocess.TimeoutExpired as exc:
+        partial = exc.output or ''
+        if isinstance(partial, bytes):
+          partial = partial.decode('utf-8', errors='replace')
+        rc, out = -1, f'{partial}\nTimed out after {verifier_timeout}s'.strip()
     cmd_results.append({
         'command': cmd,
         'returncode': rc,
@@ -587,6 +594,7 @@ async def run_playbook(
     reasoning_effort: str | None = None,
     thinking_level: str | None = None,
     request_timeout: float = 300.0,
+    verifier_timeout: int | None = None,
     session_override: backends.AgentSession | None = None,
     persona_driver_override: persona_mod.PersonaDriver | None = None,
 ) -> dict:
@@ -670,6 +678,7 @@ async def run_playbook(
         model=agent_model,
         skills_paths=sdk_skill_paths,
         network=network,
+        thinking_level=thinking_level or reasoning_effort,
         system_instructions=standard_instructions,
     )
   else:
@@ -951,12 +960,16 @@ async def run_playbook(
       # --- PHASE 3: DETERMINISTIC CHECKS (inside active session/workspace) ---
       if persona_cfg is not None:
         print('🔍 Performing deterministic checks...')
+        eff_verifier_timeout = int(
+            verifier_timeout if verifier_timeout is not None else max(
+                backends.DEFAULT_VERIFIER_TIMEOUT, playbook_timeout))
         deterministic = perform_deterministic_checks(
             interpolated_criteria,
             str(workspace_dir),
             executed_tool_calls,
             full_stdout,
             session=session,
+            verifier_timeout=eff_verifier_timeout,
         )
         if not deterministic['passed']:
           passed = False
@@ -1191,6 +1204,13 @@ def discover_playbooks(target: str) -> list[Path]:
 @click.option('--reasoning-effort', type=str, default=None)
 @click.option('--thinking-level', type=str, default=None)
 @click.option('--request-timeout', type=float, default=300.0)
+@click.option(
+    '--verifier-timeout',
+    type=int,
+    default=None,
+    help=
+    'Timeout in seconds for verify_commands (default: max(300, playbook timeout)).',
+)
 @click.option('--debug', is_flag=True, help='Enable verbose debug logging.')
 def main(
     playbook,
@@ -1221,6 +1241,7 @@ def main(
     reasoning_effort,
     thinking_level,
     request_timeout,
+    verifier_timeout,
     debug,
 ):
   """Multi-turn process-skill test harness (Antigravity SDK or OpenAI)."""
@@ -1299,6 +1320,7 @@ def main(
             reasoning_effort=reasoning_effort,
             thinking_level=thinking_level,
             request_timeout=request_timeout,
+            verifier_timeout=verifier_timeout,
         ))
     results.append({
         'item_id': rec['item_id'],

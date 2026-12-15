@@ -16,8 +16,8 @@
 name: "FAST 2-networking Designer - NCC MESH Hub & Spokes (Autonomous)"
 skill: fast-networking
 network: offline
-timeout: 300
-agent_model: "gemini-4-hydrogen-medium"
+timeout: 450
+agent_model: "gemini-4-hydrogen"
 evaluator_model: "gemini-3.5-flash"
 tmpdir:
   link_paths:

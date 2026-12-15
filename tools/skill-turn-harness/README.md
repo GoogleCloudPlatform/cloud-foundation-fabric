@@ -76,10 +76,11 @@ uv run --with pyyaml python3 tools/skill-turn-harness/grader.py \
 - `--skill-src <path>`: local unpacked skill directory (or `skills/` root) to mount for the agent under test. Overrides any `skills` directory copied via `tmpdir.link_paths`.
 - `--agent-backend <agy-sdk|openai>`: SUT backend (defaults to `openai` when `--base-url` is provided, otherwise `agy-sdk`).
 - `--agent-model <model>`: model name for the SUT (overrides playbook `agent_model`).
-- `--base-url <url>` / `--api-key <key>`: OpenAI-compatible endpoint settings for `--agent-backend openai` (plus `--temperature`, `--top-p`, `--top-k`, `--presence-penalty`, `--seed`, `--max-tokens`, `--max-tool-turns`, `--max-turns`, `--reasoning-effort`, `--thinking-level`, and `--request-timeout`).
+- `--base-url <url>` / `--api-key <key>`: OpenAI-compatible endpoint settings for `--agent-backend openai` (plus `--temperature`, `--top-p`, `--top-k`, `--presence-penalty`, `--seed`, `--max-tokens`, `--max-tool-turns`, `--max-turns`, `--reasoning-effort`, `--thinking-level`, `--request-timeout`, and `--verifier-timeout`). On `--agent-backend agy-sdk`, `--thinking-level` (or a `-low`/`-medium`/`-high` suffix on `--agent-model`) maps to `GenerationConfig(thinking_level=...)` over the base Gemini model ID.
 - `--persona-backend <genai|openai>`: simulated-user backend (defaults to `openai` when `--persona-base-url` is set or when `--base-url` is set without `GEMINI_API_KEY`, otherwise `genai`).
 - `--persona-model` / `--evaluator-model <model>`, `--persona-base-url <url>`, `--persona-api-key <key>`: model and endpoint overrides for the simulated user.
-- `--grade` / `--no-grade`: enable (default) or defer offline `agy` 3-bucket grading (`--judge-model`, `--judge-cli`).
+- `--grade` / `--no-grade`: enable (default) or defer offline `agy` 3-bucket grading (`--judge-cli <path-or-name>`, `--judge-model <model-id-or-display-name>` for environments where the judge CLI lives at a custom path or expects a display name instead of a slug).
+- `--verifier-timeout <seconds>`: timeout for `verify_commands` (defaults to `max(300, playbook.timeout)`).
 - `--offline-only`: skip playbooks marked `network: live`.
 - `--env-file <path>`: `.env` file providing playbook `${VAR}` substitutions.
 - `--keep-workspace`: preserve the temporary workspace directory after the run.

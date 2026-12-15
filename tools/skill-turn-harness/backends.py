@@ -190,6 +190,28 @@ def build_dialogue_system_prompt(
   return prompt
 
 
+DEFAULT_VERIFIER_TIMEOUT = 300
+_AGY_THINKING_SUFFIXES = ('minimal', 'low', 'medium', 'high')
+
+
+def normalize_agy_model_and_thinking(
+    model: str | None,
+    thinking_level: str | None = None,
+) -> tuple[str | None, str | None]:
+  """Strip -minimal/-low/-medium/-high suffix for Gemini v1beta API models."""
+  resolved_thinking = (thinking_level or '').strip().lower() or None
+  if not model:
+    return model, resolved_thinking
+  low = model.strip()
+  for suffix in _AGY_THINKING_SUFFIXES:
+    tag = f'-{suffix}'
+    if low.lower().endswith(tag) and len(low) > len(tag):
+      if resolved_thinking is None:
+        resolved_thinking = suffix
+      return low[:-len(tag)], resolved_thinking
+  return low, resolved_thinking
+
+
 class AgentSession:
   """Abstract stateful multi-turn agent-under-test session."""
 
@@ -213,8 +235,9 @@ class AgentSession:
   def raw_messages(self) -> list[dict]:
     return []
 
-  def run_verifier_cmd(self, command: str,
-                       timeout: int = 180) -> tuple[int, str]:
+  def run_verifier_cmd(
+      self, command: str,
+      timeout: int = DEFAULT_VERIFIER_TIMEOUT) -> tuple[int, str]:
     raise NotImplementedError
 
 
@@ -229,11 +252,13 @@ class AgySdkSession(AgentSession):
       api_key: str | None = None,
       skills_paths: list[str] | None = None,
       network: str = 'offline',
+      thinking_level: str | None = None,
       system_instructions: str = '',
   ):
     self.workspace_dir = Path(workspace_dir).resolve()
     self.log_dir = Path(log_dir).resolve()
-    self.model = model
+    self.model, self.thinking_level = normalize_agy_model_and_thinking(
+        model, thinking_level)
     self.api_key = api_key or os.environ.get('GEMINI_API_KEY')
     self.skills_paths = list(skills_paths or [])
     self.network = network
@@ -308,16 +333,30 @@ class AgySdkSession(AgentSession):
           policy.allow_all(),
       ])
 
-    config = LocalAgentConfig(
-        model=self.model,
-        api_key=self.api_key,
-        skills_paths=staged_skill_paths,
-        capabilities=capabilities,
-        policies=policies,
-        workspaces=[str(self.workspace_dir)],
-        save_dir=str(self.log_dir),
-        system_instructions=self.system_instructions,
-    )
+    config_kwargs: dict[str, Any] = {
+        'skills_paths': staged_skill_paths,
+        'capabilities': capabilities,
+        'policies': policies,
+        'workspaces': [str(self.workspace_dir)],
+        'save_dir': str(self.log_dir),
+        'system_instructions': self.system_instructions,
+    }
+    if (self.thinking_level and self.model and
+        hasattr(agy_types, 'GeminiConfig') and
+        hasattr(agy_types, 'ThinkingLevel')):
+      config_kwargs['gemini_config'] = agy_types.GeminiConfig(
+          api_key=self.api_key,
+          models=agy_types.ModelConfig(default=agy_types.ModelEntry(
+              name=self.model,
+              generation=agy_types.GenerationConfig(
+                  thinking_level=agy_types.ThinkingLevel(self.thinking_level)),
+          )),
+      )
+    else:
+      config_kwargs['model'] = self.model
+      config_kwargs['api_key'] = self.api_key
+
+    config = LocalAgentConfig(**config_kwargs)
     self._agent_cm = Agent(config)
     self._agent = await self._agent_cm.__aenter__()
     return self
@@ -339,28 +378,39 @@ class AgySdkSession(AgentSession):
       pass
     return None
 
-  def _extract_usage(self) -> dict:
-    out = {
+  @staticmethod
+  def _usage_from_metadata(usage) -> dict:
+    out: dict[str, int | None] = {
         'prompt_tokens': 0,
         'completion_tokens': 0,
         'total_tokens': 0,
         'cached_tokens': None,
         'reasoning_tokens': None,
     }
-    if self._agent is None:
+    if usage is None:
       return out
-    try:
-      usage = self._agent.conversation.last_turn_usage
-      if usage is not None:
-        out['prompt_tokens'] = int(getattr(usage, 'prompt_token_count', 0) or 0)
-        out['completion_tokens'] = int(
-            getattr(usage, 'candidates_token_count', 0) or 0)
-        out['total_tokens'] = int(
-            getattr(usage, 'total_token_count', 0) or
-            (out['prompt_tokens'] + out['completion_tokens']))
-    except Exception:  # pylint: disable=broad-except
-      pass
+    pt = getattr(usage, 'prompt_token_count', None)
+    ct = getattr(usage, 'candidates_token_count', None)
+    tt = getattr(usage, 'thoughts_token_count', None)
+    cc = getattr(usage, 'cached_content_token_count', None)
+    tot = getattr(usage, 'total_token_count', None)
+    out['prompt_tokens'] = int(pt or 0)
+    if cc is not None:
+      out['cached_tokens'] = int(cc)
+    if tt is not None:
+      out['reasoning_tokens'] = int(tt)
+    out['completion_tokens'] = int(ct or 0) + int(tt or 0)
+    out['total_tokens'] = int(tot or
+                              (out['prompt_tokens'] + out['completion_tokens']))
     return out
+
+  def _extract_usage(self) -> dict:
+    if self._agent is None:
+      return self._usage_from_metadata(None)
+    try:
+      return self._usage_from_metadata(self._agent.conversation.last_turn_usage)
+    except Exception:  # pylint: disable=broad-except
+      return self._usage_from_metadata(None)
 
   async def send(
       self,
@@ -374,8 +424,17 @@ class AgySdkSession(AgentSession):
     tool_calls: list[dict] = []
     thinking_parts: list[str] = []
     printed_calls: set[str] = set()
+    step_usage: dict[str, int | None] = {
+        'prompt_tokens': 0,
+        'completion_tokens': 0,
+        'total_tokens': 0,
+        'cached_tokens': None,
+        'reasoning_tokens': None,
+    }
+    saw_step_usage = False
 
     async def _run() -> str:
+      nonlocal saw_step_usage
       await self._agent.conversation.send(user_input)
       async for step_obj in self._agent.conversation.receive_steps():
         if step_obj.thinking_delta:
@@ -393,6 +452,17 @@ class AgySdkSession(AgentSession):
         if step_obj.status == agy_types.StepStatus.ERROR:
           if on_event is not None:
             on_event(ErrorEvent(message=step_obj.error or 'Unknown step error'))
+        um = getattr(step_obj, 'usage_metadata', None)
+        if um is not None:
+          su = self._usage_from_metadata(um)
+          if su['total_tokens'] or su['prompt_tokens'] or su[
+              'completion_tokens']:
+            saw_step_usage = True
+            for k in ('prompt_tokens', 'completion_tokens', 'total_tokens'):
+              step_usage[k] = int(step_usage[k] or 0) + int(su[k] or 0)
+            for k in ('cached_tokens', 'reasoning_tokens'):
+              if su[k] is not None:
+                step_usage[k] = int(step_usage[k] or 0) + int(su[k])
       return self._agent.conversation.last_response or ''
 
     try:
@@ -400,11 +470,16 @@ class AgySdkSession(AgentSession):
         text = await asyncio.wait_for(_run(), timeout=timeout)
       else:
         text = await _run()
+      conv_usage = self._extract_usage()
+      final_usage = conv_usage if (
+          conv_usage['total_tokens'] or conv_usage['prompt_tokens'] or
+          conv_usage['completion_tokens']) else (
+              step_usage if saw_step_usage else conv_usage)
       return TurnResult(
           text=text,
           tool_calls=tool_calls,
           thinking=''.join(thinking_parts),
-          usage=self._extract_usage(),
+          usage=final_usage,
           latency_seconds=round(time.monotonic() - t0, 2),
       )
     except asyncio.TimeoutError:
@@ -424,25 +499,32 @@ class AgySdkSession(AgentSession):
           error=str(exc),
       )
 
-  def run_verifier_cmd(self, command: str,
-                       timeout: int = 180) -> tuple[int, str]:
+  def run_verifier_cmd(
+      self, command: str,
+      timeout: int = DEFAULT_VERIFIER_TIMEOUT) -> tuple[int, str]:
     import subprocess  # pylint: disable=import-outside-toplevel
     env = dict(os.environ)
     if sys.prefix != sys.base_prefix:
       venv_bin = str(Path(sys.executable).resolve().parent)
       env['PATH'] = venv_bin + ':' + env.get('PATH', '')
-    proc = subprocess.run(
-        ['bash', '-c', command],
-        cwd=str(self.workspace_dir),
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        errors='replace',
-        env=env,
-        timeout=timeout,
-    )
-    return proc.returncode, proc.stdout or ''
+    try:
+      proc = subprocess.run(
+          ['bash', '-c', command],
+          cwd=str(self.workspace_dir),
+          stdin=subprocess.DEVNULL,
+          stdout=subprocess.PIPE,
+          stderr=subprocess.STDOUT,
+          text=True,
+          errors='replace',
+          env=env,
+          timeout=timeout,
+      )
+      return proc.returncode, proc.stdout or ''
+    except subprocess.TimeoutExpired as exc:
+      partial = exc.output or ''
+      if isinstance(partial, bytes):
+        partial = partial.decode('utf-8', errors='replace')
+      return -1, f'{partial}\nTimed out after {timeout}s'.strip()
 
 
 class OpenAISession(AgentSession):
@@ -677,7 +759,8 @@ class OpenAISession(AgentSession):
         stopped_mid_reasoning=bool(res.get('stopped_mid_reasoning')),
     )
 
-  def run_verifier_cmd(self, command: str,
-                       timeout: int = 180) -> tuple[int, str]:
+  def run_verifier_cmd(
+      self, command: str,
+      timeout: int = DEFAULT_VERIFIER_TIMEOUT) -> tuple[int, str]:
     assert self._sandbox is not None
     return self._sandbox.run_host_verifier_cmd(command, timeout=timeout)

@@ -788,3 +788,122 @@ def test_agy_sdk_session_mocked_streaming(tmp_path):
   }]
   assert isinstance(events[0], backends.ThinkingDeltaEvent)
   assert isinstance(events[1], backends.ToolCallEvent)
+
+
+def test_normalize_agy_model_and_thinking():
+  assert backends.normalize_agy_model_and_thinking(
+      'gemini-4-hydrogen-medium') == ('gemini-4-hydrogen', 'medium')
+  assert backends.normalize_agy_model_and_thinking(
+      'gemini-4-hydrogen-medium', 'high') == ('gemini-4-hydrogen', 'high')
+  assert backends.normalize_agy_model_and_thinking(
+      'gemini-4-hydrogen', 'low') == ('gemini-4-hydrogen', 'low')
+  assert backends.normalize_agy_model_and_thinking('gemini-4-hydrogen') == (
+      'gemini-4-hydrogen', None)
+
+
+def test_agy_sdk_session_thinking_level_and_step_usage_fallback(tmp_path):
+  fake_step_type = types.SimpleNamespace(UNKNOWN='UNKNOWN',
+                                         TOOL_CALL='TOOL_CALL',
+                                         TEXT_RESPONSE='TEXT_RESPONSE')
+  fake_step_status = types.SimpleNamespace(DONE='DONE', ERROR='ERROR')
+  fake_builtin = types.SimpleNamespace(
+      VIEW_FILE=types.SimpleNamespace(value='view_file'),
+      LIST_DIR=types.SimpleNamespace(value='list_directory'),
+      SEARCH_DIR=types.SimpleNamespace(value='search_directory'),
+      FIND_FILE=types.SimpleNamespace(value='find_file'),
+      CREATE_FILE=types.SimpleNamespace(value='create_file'),
+      EDIT_FILE=types.SimpleNamespace(value='edit_file'),
+      RUN_COMMAND=types.SimpleNamespace(value='run_command'),
+      ASK_QUESTION=types.SimpleNamespace(value='ask_question'),
+  )
+  fake_agy_types = types.SimpleNamespace(
+      StepType=fake_step_type,
+      StepStatus=fake_step_status,
+      BuiltinTools=fake_builtin,
+      CapabilitiesConfig=lambda **kw: types.SimpleNamespace(**kw),
+      ThinkingLevel=lambda v: f'THINK:{v}',
+      GenerationConfig=lambda **kw: types.SimpleNamespace(**kw),
+      ModelEntry=lambda **kw: types.SimpleNamespace(**kw),
+      ModelConfig=lambda **kw: types.SimpleNamespace(**kw),
+      GeminiConfig=lambda **kw: types.SimpleNamespace(**kw),
+  )
+  fake_policy = types.SimpleNamespace(
+      deny=lambda *a, **kw: ('deny', a, kw),
+      allow_all=lambda: ('allow_all',),
+  )
+
+  async def _receive_steps():
+    yield types.SimpleNamespace(
+        type=fake_step_type.TEXT_RESPONSE,
+        status=fake_step_status.DONE,
+        thinking_delta='',
+        tool_calls=[],
+        error=None,
+        usage_metadata=types.SimpleNamespace(
+            prompt_token_count=200,
+            cached_content_token_count=50,
+            candidates_token_count=30,
+            thoughts_token_count=70,
+            total_token_count=300,
+        ),
+    )
+
+  mock_conv = MagicMock()
+  mock_conv.send = AsyncMock()
+  mock_conv.receive_steps.return_value = _receive_steps()
+  type(mock_conv).last_response = PropertyMock(return_value='OK')
+  # Simulate empty conversation.last_turn_usage so per-step fallback triggers.
+  type(mock_conv).last_turn_usage = PropertyMock(return_value=None)
+
+  mock_agent = MagicMock()
+  mock_agent.conversation = mock_conv
+  mock_agent_cm = MagicMock()
+  mock_agent_cm.__aenter__ = AsyncMock(return_value=mock_agent)
+  mock_agent_cm.__aexit__ = AsyncMock(return_value=None)
+
+  fake_agy_mod = types.ModuleType('google.antigravity')
+  fake_agy_mod.Agent = MagicMock(return_value=mock_agent_cm)
+  fake_agy_mod.LocalAgentConfig = MagicMock()
+  fake_agy_mod.types = fake_agy_types
+  fake_hooks_mod = types.ModuleType('google.antigravity.hooks')
+  fake_hooks_mod.policy = fake_policy
+
+  with patch.dict(
+      sys.modules,
+      {
+          'google.antigravity': fake_agy_mod,
+          'google.antigravity.hooks': fake_hooks_mod,
+      },
+  ):
+
+    async def _run():
+      session = backends.AgySdkSession(
+          workspace_dir=tmp_path,
+          log_dir=tmp_path,
+          model='gemini-4-hydrogen-medium',
+          api_key='fake-key',
+      )
+      async with session:
+        return await session.send('Hi')
+
+    res = asyncio.run(_run())
+
+  cfg_kwargs = fake_agy_mod.LocalAgentConfig.call_args.kwargs
+  assert 'model' not in cfg_kwargs
+  assert cfg_kwargs['gemini_config'].models.default.name == 'gemini-4-hydrogen'
+  assert (cfg_kwargs['gemini_config'].models.default.generation.thinking_level
+          == 'THINK:medium')
+  assert res.usage == {
+      'prompt_tokens': 200,
+      'completion_tokens': 100,
+      'total_tokens': 300,
+      'cached_tokens': 50,
+      'reasoning_tokens': 70,
+  }
+
+
+def test_agy_sdk_run_verifier_cmd_catches_timeout(tmp_path):
+  session = backends.AgySdkSession(workspace_dir=tmp_path, log_dir=tmp_path)
+  rc, out = session.run_verifier_cmd('echo started; sleep 5', timeout=1)
+  assert rc == -1
+  assert 'Timed out after 1s' in out
