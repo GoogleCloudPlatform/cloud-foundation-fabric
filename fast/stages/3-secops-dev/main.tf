@@ -96,7 +96,7 @@ module "project" {
       }
     },
     {
-      for group in var.iam_default.editors : "${group}-viewers" => {
+      for group in var.iam_default.viewers : "${group}-viewers" => {
         member = "group:${group}"
         role   = "roles/chronicle.viewer"
       }
