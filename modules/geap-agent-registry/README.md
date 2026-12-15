@@ -104,7 +104,7 @@ module "agent-registry" {
 
 ## Services factory
 
-Services can also be defined in YAML files, one per service, in the folder set in `factories_config.services`. The file name without the `.yaml` extension is the service ID, so it must be 4-63 lowercase letters, digits and hyphens. The file content follows the attributes of the `services` variable, as described in the [service schema](schemas/service.schema.json). Services defined in the variable are merged with those coming from the factory, and replace them in case of duplicate service IDs. As in the variable, `content` file paths are resolved from the working directory of the root module, not from the factory folder. Factory services are checked at plan time against the same rules as the `services` variable.
+Services can also be defined in YAML files, one per service, in the folder (including subdirectories) set in `factories_config.services`. The file name without the `.yaml` extension is the service ID, so it must be 4-63 lowercase letters, digits and hyphens. The file content follows the attributes of the `services` variable, as described in the [service schema](schemas/service.schema.json). Services defined in the variable are merged with those coming from the factory, and replace them in case of duplicate service IDs. As in the variable, `content` file paths are resolved from the working directory of the root module, not from the factory folder. Factory services are checked at plan time against the same rules as the `services` variable.
 
 ```hcl
 module "agent-registry" {

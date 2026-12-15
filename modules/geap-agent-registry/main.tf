@@ -20,8 +20,8 @@ locals {
     coalesce(var.factories_config.services, "-")
   )
   _factory_services = {
-    for f in try(fileset(local._factory_path, "*.yaml"), []) :
-    trimsuffix(f, ".yaml") => yamldecode(
+    for f in try(fileset(local._factory_path, "**/*.yaml"), []) :
+    trimsuffix(basename(f), ".yaml") => yamldecode(
       file("${local._factory_path}/${f}")
     )
   }
@@ -29,12 +29,12 @@ locals {
   _services = merge(
     {
       for k, v in local._factory_services : k => {
-        content      = try(tostring(v.content), null)
+        content      = try(v.content, null)
         description  = try(v.description, null)
         display_name = try(v.display_name, null)
         location     = try(v.location, null)
         protocol     = try(v.protocol, null)
-        type         = coalesce(try(v.type, null), "endpoint")
+        type         = try(v.type != null ? v.type : "endpoint", "endpoint")
         url          = try(v.url, null)
       }
     },
@@ -76,8 +76,10 @@ locals {
         ? local.location
         : lookup(local.ctx.locations, v.location, v.location)
       )
-      protocol = coalesce(
-        v.protocol, v.type == "mcp_server" ? "JSONRPC" : "HTTP_JSON"
+      protocol = (
+        v.protocol == null
+        ? (v.type == "mcp_server" ? "JSONRPC" : "HTTP_JSON")
+        : v.protocol
       )
       spec_type = (
         v.content == null
