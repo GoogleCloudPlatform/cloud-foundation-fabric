@@ -236,6 +236,12 @@ variable "folders" {
     name                = optional(string)
     parent              = optional(string)
     deletion_protection = optional(bool, false)
+    factories_config = optional(object({
+      org_policies           = optional(string)
+      pam_entitlements       = optional(string)
+      scc_mute_configs       = optional(string)
+      scc_sha_custom_modules = optional(string)
+    }), {})
     firewall_policy = optional(object({
       name   = string
       policy = string
@@ -345,6 +351,25 @@ variable "folders" {
         admin_email_recipients     = optional(list(string))
         requester_email_recipients = optional(list(string))
       }))
+    })), {})
+    scc_mute_configs = optional(map(object({
+      description = optional(string)
+      filter      = string
+      location    = optional(string, "global")
+      type        = optional(string, "DYNAMIC")
+    })), {})
+    scc_sha_custom_modules = optional(map(object({
+      description      = optional(string)
+      enablement_state = optional(string, "ENABLED")
+      location         = optional(string, "global")
+      predicate = object({
+        expression = string
+      })
+      recommendation = string
+      resource_selector = object({
+        resource_types = list(string)
+      })
+      severity = string
     })), {})
     tag_bindings = optional(map(string), {})
   }))

@@ -56,7 +56,7 @@
 
 1. **Link Configuration:** Instruct the user to link the final configuration files to the stage directory using the `fast-links.sh` script. They should navigate to `fast/stages/0-org-setup/` and run:
    ```bash
-   ../../fast-links.sh <LOCAL_PATH>
+   ../fast-links.sh <LOCAL_PATH>
    ```
    Explain that they should then copy and run the commands printed by the script to create the links.
    **Note:** If they are not on GCD, they can ignore the provider file linking command printed by the script for the first run.

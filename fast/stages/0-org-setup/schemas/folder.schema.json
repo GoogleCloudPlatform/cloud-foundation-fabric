@@ -392,6 +392,9 @@
         "pam_entitlements": {
           "type": "string"
         },
+        "scc_mute_configs": {
+          "type": "string"
+        },
         "scc_sha_custom_modules": {
           "type": "string"
         }
@@ -675,6 +678,12 @@
     "parent": {
       "type": "string",
       "pattern": "^(?:folders/[0-9]+|organizations/[0-9]+|\\$folder_ids:[a-z0-9_-]+)$"
+    },
+    "scc_mute_configs": {
+      "$ref": "#/$defs/scc_mute_configs"
+    },
+    "scc_sha_custom_modules": {
+      "$ref": "#/$defs/scc_sha_custom_modules"
     },
     "tag_bindings": {
       "$ref": "#/$defs/tag_bindings"
@@ -1590,6 +1599,105 @@
             "privileged_access"
           ],
           "additionalProperties": false
+        }
+      }
+    },
+    "scc_mute_configs": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z]([a-z0-9-]*[a-z0-9])?$": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "filter"
+          ],
+          "properties": {
+            "description": {
+              "type": "string"
+            },
+            "filter": {
+              "type": "string"
+            },
+            "location": {
+              "type": "string",
+              "default": "global"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "DYNAMIC",
+                "STATIC"
+              ],
+              "default": "DYNAMIC"
+            }
+          }
+        }
+      }
+    },
+    "scc_sha_custom_modules": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z][a-zA-Z0-9_]*$": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "predicate",
+            "recommendation",
+            "resource_selector",
+            "severity"
+          ],
+          "properties": {
+            "description": {
+              "type": "string"
+            },
+            "enablement_state": {
+              "type": "string",
+              "enum": [
+                "ENABLED",
+                "DISABLED"
+              ],
+              "default": "ENABLED"
+            },
+            "location": {
+              "type": "string",
+              "default": "global"
+            },
+            "predicate": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "expression"
+              ],
+              "properties": {
+                "expression": {
+                  "type": "string"
+                }
+              }
+            },
+            "recommendation": {
+              "type": "string"
+            },
+            "resource_selector": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "resource_types"
+              ],
+              "properties": {
+                "resource_types": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "severity": {
+              "type": "string"
+            }
+          }
         }
       }
     },

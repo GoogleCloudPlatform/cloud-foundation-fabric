@@ -144,26 +144,27 @@ module "projects" {
   default_service_account = try(each.value.default_service_account, "keep")
   # Exclude factories that are either:
   # a) Handled in parallel by calling specific modules (e.g., aspect_types, data_catalog_taxonomy)
-  # b) Handled in the projects-iam call to leverage expanded context (e.g., org_policies, pam_entitlements)
+  # b) Handled in the projects-iam call to leverage expanded context (e.g., org_policies, pam_entitlements, scc_mute_configs)
   factories_config = {
     for k, v in each.value.factories_config : k => try(pathexpand(
       var.factories_config.basepath == null || startswith(v, "/") || startswith(v, ".")
       ? v :
       "${var.factories_config.basepath}/${v}"
     ), null)
-    if !contains(["aspect_types", "data_catalog_taxonomy", "org_policies", "pam_entitlements"], k)
+    if !contains(["aspect_types", "data_catalog_taxonomy", "org_policies", "pam_entitlements", "scc_mute_configs"], k)
   }
   kms_autokeys = try(each.value.kms.autokeys, {})
   labels = merge(
     each.value.labels, var.data_merges.labels
   )
-  lien_reason           = try(each.value.lien_reason, null)
-  log_scopes            = try(each.value.log_scopes, null)
-  logging_exclusions    = try(each.value.logging_exclusions, {})
-  logging_metrics       = try(each.value.logging_metrics, null)
-  logging_sinks         = try(each.value.logging_sinks, {})
-  notification_channels = try(each.value.notification_channels, null)
-  quotas                = each.value.quotas
+  lien_reason            = try(each.value.lien_reason, null)
+  log_scopes             = try(each.value.log_scopes, null)
+  logging_exclusions     = try(each.value.logging_exclusions, {})
+  logging_metrics        = try(each.value.logging_metrics, null)
+  logging_sinks          = try(each.value.logging_sinks, {})
+  notification_channels  = try(each.value.notification_channels, null)
+  quotas                 = each.value.quotas
+  scc_sha_custom_modules = each.value.scc_sha_custom_modules
   # Most service agent permissions must be granted in this first pass
   # to ensure dependencies (like CMEK or Shared VPC) work correctly.
   # We disable grant_service_agent_editor here because the authoritative
@@ -246,7 +247,7 @@ module "projects-iam" {
       ? v :
       "${var.factories_config.basepath}/${v}"
     ), null)
-    if contains(["org_policies", "pam_entitlements"], k)
+    if contains(["org_policies", "pam_entitlements", "scc_mute_configs"], k)
   }
   iam                           = lookup(each.value, "iam", {})
   iam_bindings                  = lookup(each.value, "iam_bindings", {})
@@ -265,6 +266,7 @@ module "projects-iam" {
     each.value, "model_armor_templates", {}
   )
   pam_entitlements = try(each.value.pam_entitlements, {})
+  scc_mute_configs = each.value.scc_mute_configs
   # The second pass handles the authoritative cloudservices editor binding.
   # We disable primary agents creation and default roles here because they
   # are already handled in the first pass, avoiding duplicate resource errors.

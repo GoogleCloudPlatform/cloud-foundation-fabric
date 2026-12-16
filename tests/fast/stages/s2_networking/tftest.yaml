@@ -17,6 +17,7 @@ module: fast/stages/2-networking
 tests:
   # peering is renamed to simple so as to trigger tflint
   simple:
+  minimal:
   dns_delegations:
     inventory:
       - dns_delegations.yaml

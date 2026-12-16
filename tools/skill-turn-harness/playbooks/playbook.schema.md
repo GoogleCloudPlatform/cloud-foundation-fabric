@@ -7,6 +7,9 @@
 *additional properties: false*
 
 - ⁺**name**: *string*
+- **skill**: *string*
+- **network**: *string*
+  <br>*default: offline*, *enum: ['offline', 'live']*
 - **agent_model**: *string*
 - **evaluator_model**: *string*
 - **tmpdir**: *object*
@@ -17,6 +20,14 @@
   <br>*default: 60*
 - **env**: *array*
   - items: *string*
+- **rubric**: *object*
+  <br>*additional properties: false*
+  - **checkable_criteria**: *array*
+    - items: *string*
+  - **shallow_tells**: *array*
+    - items: *string*
+  - **broken_tells**: *array*
+    - items: *string*
 - **steps**: *array*
   - items: *object*
     <br>*additional properties: false*
@@ -27,7 +38,7 @@
   - **initial_user_input**: *string*
   - ⁺**context**: *string*
   - **max_turns**: *integer*
-    <br>*default: 10*
+    <br>*default: 30*
   - ⁺**success_criteria**: *object*
     <br>*additional properties: false*
     - **llm_checks**: *array*
@@ -42,5 +53,7 @@
     - **tool_calls_contain**: *object*
       - **`.*`**: *array*
         - items: *string*
+    - **verify_commands**: *array*
+      - items: *string*
 
 ## Definitions

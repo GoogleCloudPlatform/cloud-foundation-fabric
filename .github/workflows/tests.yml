@@ -82,35 +82,27 @@ jobs:
           tofu_version: ${{ env.TERRAFORM_VERSION }}
           tofu_wrapper: false
 
-      - name: Build lockfile and fetch providers
+      - name: Fetch providers using committed lockfile
         shell: bash
         run: |
           mkdir -p ${{ env.TF_PLUGIN_CACHE_DIR }}
           echo 'plugin_cache_dir = "${{ env.TF_PLUGIN_CACHE_DIR }}"' | tee -a /home/runner/.terraformrc
           echo 'disable_checkpoint = true' | tee -a /home/runner/.terraformrc
-          sed -i -e 's/>=\(.*# tftest\)/=\1/g' tools/lockfile/versions.tf tools/lockfile/versions.tofu
 
           # change terraform version to the one that is running
           sed -i "s/required_version = .\*$/required_version = \">= ${TERRAFORM_VERSION}\"/g" \
             tools/lockfile/versions.tf
 
+          cp "tools/lockfile/${{ matrix.flavour }}.lock.hcl" tools/lockfile/.terraform.lock.hcl
           cd tools/lockfile
-          ${{ matrix.flavour }} init -upgrade=true
+          ${{ matrix.flavour }} init -input=false -lockfile=readonly
 
       - name: Upload Terraform provider cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.TF_PLUGIN_CACHE_DIR }}
           # yamllint disable-line rule:line-length
-          key: ${{ runner.os }}-${{ matrix.flavour }}-${{ env.TERRAFORM_VERSION }}-${{ hashFiles('tools/lockfile/.terraform.lock.hcl') }}
-
-      - name: Upload lockfile
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: lockfile-${{ runner.os }}-${{ matrix.flavour }}-${{ env.TERRAFORM_VERSION }}
-          path: tools/lockfile/.terraform.lock.hcl
-          overwrite: true
-          include-hidden-files: true
+          key: ${{ runner.os }}-${{ matrix.flavour }}-${{ env.TERRAFORM_VERSION }}-${{ hashFiles(format('tools/lockfile/{0}.lock.hcl', matrix.flavour)) }}
 
   examples-project-templates:
     runs-on: ubuntu-latest

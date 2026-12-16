@@ -21,6 +21,7 @@
   - ["Tenants" dataset (TBD)](#tenants-dataset-tbd)
   - [Enabling Optional Features](#enabling-optional-features)
     - [SCC Custom SHA Modules](#scc-custom-sha-modules)
+    - [SCC Mute Configurations](#scc-mute-configurations)
     - [Observability](#observability)
 - [Detailed configuration](#detailed-configuration)
   - [Context interpolation](#context-interpolation)
@@ -387,6 +388,10 @@ iam_by_principals:
   $iam_principals:service_accounts/iac-0/iac-org-rw:
     - roles/securitycentermanagement.customModulesEditor
 ```
+
+#### SCC Mute Configurations
+
+To manage organization-level Security Command Center mute configurations from this stage (rather than centrally from `2-security`), create YAML files under `organization/scc-mute-configs/` (or inline `scc_mute_configs` in `organization/.config.yaml`) and grant `roles/securitycenter.muteConfigsEditor` to `$iam_principals:service_accounts/iac-0/iac-org-rw` (and `roles/securitycenter.muteConfigsViewer` to `iac-org-ro`). Do not manage the same mute configuration from both `0-org-setup` and `2-security`.
 
 #### Observability
 

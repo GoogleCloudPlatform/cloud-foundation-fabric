@@ -1006,21 +1006,25 @@ values:
     bucket: ft0-prod-iac-core-0-iac-stage-state
     force_destroy: false
     name: 1-vpcsc/
+    rapid_cache_config: []
     timeouts: null
   module.factory.module.buckets["iac-0/iac-stage-state"].google_storage_managed_folder.folder["2-networking/"]:
     bucket: ft0-prod-iac-core-0-iac-stage-state
     force_destroy: false
     name: 2-networking/
+    rapid_cache_config: []
     timeouts: null
   module.factory.module.buckets["iac-0/iac-stage-state"].google_storage_managed_folder.folder["2-project-factory/"]:
     bucket: ft0-prod-iac-core-0-iac-stage-state
     force_destroy: false
     name: 2-project-factory/
+    rapid_cache_config: []
     timeouts: null
   module.factory.module.buckets["iac-0/iac-stage-state"].google_storage_managed_folder.folder["2-security/"]:
     bucket: ft0-prod-iac-core-0-iac-stage-state
     force_destroy: false
     name: 2-security/
+    rapid_cache_config: []
     timeouts: null
   ? module.factory.module.buckets["iac-0/iac-stage-state"].google_storage_managed_folder_iam_binding.authoritative["1-vpcsc/$custom_roles:storage_viewer"]
   : bucket: ft0-prod-iac-core-0-iac-stage-state
@@ -4596,6 +4600,8 @@ values:
         deny_all: null
         enforce: null
         parameters: null
+        values:
+        - denied_values: null
     timeouts: null
   module.organization-iam[0].google_org_policy_policy.default["compute.restrictDedicatedInterconnectUsage"]:
     dry_run_spec: []
@@ -4610,6 +4616,8 @@ values:
         deny_all: null
         enforce: null
         parameters: null
+        values:
+        - denied_values: null
     timeouts: null
   module.organization-iam[0].google_org_policy_policy.default["compute.restrictLoadBalancerCreationForTypes"]:
     dry_run_spec: []
@@ -4642,6 +4650,8 @@ values:
         deny_all: null
         enforce: null
         parameters: null
+        values:
+        - denied_values: null
     timeouts: null
   module.organization-iam[0].google_org_policy_policy.default["compute.restrictSharedVpcHostProjects"]:
     dry_run_spec: []
@@ -4656,6 +4666,8 @@ values:
         deny_all: null
         enforce: null
         parameters: null
+        values:
+        - denied_values: null
     timeouts: null
   module.organization-iam[0].google_org_policy_policy.default["compute.restrictVpcPeering"]:
     dry_run_spec: []
@@ -6050,6 +6062,8 @@ values:
         deny_all: null
         enforce: null
         parameters: null
+        values:
+        - denied_values: null
       - allow_all: null
         condition:
         - description: null
@@ -6061,6 +6075,8 @@ values:
         deny_all: null
         enforce: null
         parameters: null
+        values:
+        - denied_values: null
     timeouts: null
   module.organization-iam[0].google_org_policy_policy.default["gcp.restrictNonCmekServices"]:
     dry_run_spec: []
@@ -6916,6 +6932,18 @@ values:
     - serviceAccount:iac-org-ro@ft0-prod-iac-core-0.iam.gserviceaccount.com
     org_id: '1234567890'
     role: roles/resourcemanager.tagViewer
+  module.organization-iam[0].google_organization_iam_binding.authoritative["roles/securitycenter.muteConfigsEditor"]:
+    condition: []
+    members:
+    - serviceAccount:iac-security-rw@ft0-prod-iac-core-0.iam.gserviceaccount.com
+    org_id: '1234567890'
+    role: roles/securitycenter.muteConfigsEditor
+  module.organization-iam[0].google_organization_iam_binding.authoritative["roles/securitycenter.muteConfigsViewer"]:
+    condition: []
+    members:
+    - serviceAccount:iac-security-ro@ft0-prod-iac-core-0.iam.gserviceaccount.com
+    org_id: '1234567890'
+    role: roles/securitycenter.muteConfigsViewer
   ? module.organization-iam[0].google_organization_iam_binding.authoritative["roles/securitycentermanagement.customModulesEditor"]
   : condition: []
     members:
@@ -8451,7 +8479,7 @@ counts:
   google_org_policy_custom_constraint: 86
   google_org_policy_policy: 161
   google_organization_iam_audit_config: 1
-  google_organization_iam_binding: 43
+  google_organization_iam_binding: 45
   google_organization_iam_custom_role: 16
   google_project: 3
   google_project_iam_binding: 64
@@ -8474,7 +8502,7 @@ counts:
   google_tags_tag_value_iam_binding: 4
   local_file: 9
   modules: 54
-  resources: 657
+  resources: 659
   terraform_data: 4
 
 outputs:

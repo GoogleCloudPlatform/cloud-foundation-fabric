@@ -719,6 +719,25 @@ variable "projects" {
       annotations          = optional(map(string))
       ignore_safety_checks = optional(string)
     })), {})
+    scc_mute_configs = optional(map(object({
+      description = optional(string)
+      filter      = string
+      location    = optional(string, "global")
+      type        = optional(string, "DYNAMIC")
+    })), {})
+    scc_sha_custom_modules = optional(map(object({
+      description      = optional(string)
+      enablement_state = optional(string, "ENABLED")
+      location         = optional(string, "global")
+      predicate = object({
+        expression = string
+      })
+      recommendation = string
+      resource_selector = object({
+        resource_types = list(string)
+      })
+      severity = string
+    })), {})
     service_accounts = optional(map(object({
       description  = optional(string)
       display_name = optional(string)
