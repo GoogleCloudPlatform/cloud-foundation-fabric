@@ -125,6 +125,19 @@ variable "cloud_armor_policy" {
   }
 }
 
+variable "cloud_armor_tier" {
+  description = "Cloud Armor tier for the project. Only usable if compute API has been enabled."
+  type        = string
+  default     = null
+  validation {
+    condition = var.cloud_armor_tier == null || contains(
+      ["CA_ENTERPRISE_ANNUAL", "CA_ENTERPRISE_PAYGO", "CA_STANDARD"],
+      coalesce(var.cloud_armor_tier, "-")
+    )
+    error_message = "Invalid Cloud Armor tier."
+  }
+}
+
 variable "compute_metadata" {
   description = "Optional compute metadata key/values. Only usable if compute API has been enabled."
   type        = map(string)
