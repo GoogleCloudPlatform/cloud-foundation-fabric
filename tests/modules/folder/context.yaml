@@ -254,6 +254,31 @@ values:
     timeouts: null
     types:
     - AGENT_MANAGEMENT
+  google_scc_management_folder_security_health_analytics_custom_module.scc_folder_custom_module["testCustomModule"]:
+    custom_config:
+    - custom_output: []
+      description: Test custom module
+      predicate:
+      - description: null
+        expression: resource.name.startsWith("organizations/1234567890")
+        location: null
+        title: null
+      recommendation: Fix test finding
+      resource_selector:
+      - resource_types:
+        - cloudkms.googleapis.com/CryptoKey
+      severity: MEDIUM
+    display_name: testCustomModule
+    enablement_state: ENABLED
+    location: europe-west8
+    timeouts: null
+  google_scc_v2_folder_mute_config.scc_mute_configs["mute-folder-test"]:
+    description: Mute test findings
+    filter: resource.parent="organizations/1234567890"
+    location: europe-west8
+    mute_config_id: mute-folder-test
+    timeouts: null
+    type: DYNAMIC
   google_tags_tag_binding.binding["bar"]:
     tag_value: tagValues/1234567891
     timeouts: null
@@ -281,9 +306,11 @@ counts:
   google_resource_manager_boundary: 1
   google_resource_manager_boundary_config: 1
   google_resource_manager_capability_config: 1
+  google_scc_management_folder_security_health_analytics_custom_module: 1
+  google_scc_v2_folder_mute_config: 1
   google_tags_tag_binding: 3
   modules: 0
-  resources: 27
+  resources: 29
 
 outputs:
   asset_search_results: {}
@@ -294,6 +321,7 @@ outputs:
   id: __missing__
   name: Test Context
   organization_policies_ids: __missing__
-  scc_custom_sha_modules_ids: {}
+  scc_custom_sha_modules_ids: __missing__
+  scc_mute_configs: __missing__
   service_agents: {}
   sink_writer_identities: __missing__

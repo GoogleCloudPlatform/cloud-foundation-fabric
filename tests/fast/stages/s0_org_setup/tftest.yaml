@@ -45,3 +45,8 @@ tests:
       - model-armor.yaml
     extra_dirs:
       - ../../../tests/fast/stages/s0_org_setup/data-model-armor
+  scc-mute-configs:
+    inventory:
+      - scc-mute-configs.yaml
+    extra_dirs:
+      - ../../../tests/fast/stages/s0_org_setup/data-scc-mute-configs

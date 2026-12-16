@@ -45,4 +45,5 @@ module "gcp_vpn" {
   aws_vpc_cidr_block = "10.0.0.0/16"
   shared_secret      = "test123456"
 }
-# tftest modules=4 resources=36
+# Skipped in CI to avoid fetching hashicorp/aws (~600 MB) on every test run.
+# tftest skip

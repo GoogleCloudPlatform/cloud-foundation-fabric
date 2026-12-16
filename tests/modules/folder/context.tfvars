@@ -24,6 +24,9 @@ context = {
     mysa    = "serviceAccount:test@test-project.iam.gserviceaccount.com"
     myuser  = "user:test-user@example.com"
   }
+  locations = {
+    default = "europe-west8"
+  }
   project_numbers = {
     test = "1234567890"
   }
@@ -221,5 +224,26 @@ capability_configs = {
     display_name       = "Prod Agent Registry"
     boundaries         = ["prod-agents"]
     management_project = "$project_numbers:test"
+  }
+}
+scc_mute_configs = {
+  mute-folder-test = {
+    description = "Mute test findings"
+    filter      = "resource.parent=\"organizations/$${organization.id}\""
+    location    = "$locations:default"
+  }
+}
+scc_sha_custom_modules = {
+  testCustomModule = {
+    description    = "Test custom module"
+    location       = "$locations:default"
+    recommendation = "Fix test finding"
+    severity       = "MEDIUM"
+    predicate = {
+      expression = "resource.name.startsWith(\"organizations/$${organization.id}\")"
+    }
+    resource_selector = {
+      resource_types = ["cloudkms.googleapis.com/CryptoKey"]
+    }
   }
 }
