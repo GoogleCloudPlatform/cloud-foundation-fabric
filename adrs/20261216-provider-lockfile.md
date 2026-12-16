@@ -1,6 +1,6 @@
 # Commit a provider lockfile for testing
 
-**authors:** [Julio](https://github.com/juliocc) \
+**authors:** [Julio](https://github.com/juliocc), Gemini (Neon) \
 **date:** 16 December 2026
 
 ## Status
