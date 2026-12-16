@@ -14,7 +14,6 @@ Draft
   - [Commit separate test harness lockfiles for Terraform and OpenTofu](#commit-separate-test-harness-lockfiles-for-terraform-and-opentofu)
   - [Remove custom version pinning and upgrade flags](#remove-custom-version-pinning-and-upgrade-flags)
   - [Generate lockfiles from tools/versions.py](#generate-lockfiles-from-toolsversionspy)
-  - [Use readonly lockfiles in tftest](#use-readonly-lockfiles-in-tftest)
 - [Maintainer workflow](#maintainer-workflow)
 - [Rollout plan](#rollout-plan)
 - [Consequences](#consequences)
@@ -59,11 +58,14 @@ Committing these lockfiles pins exact versions and cryptographic hashes (`h1:` a
 We replace the `sed` pinning workaround with native lockfile enforcement:
 
 - remove the `sed` rewrite steps from `.github/workflows/tests.yml` and `.github/actions/fabric-tests/action.yml`
-- remove the `# tftest` comments from `FABRIC_VERSIONS_TEMPLATE` in `tools/versions.py` and from generated `versions.tf` and `versions.tofu` files
+- remove the `# tftest` comments from `FABRIC_VERSIONS_TEMPLATE` in `tools/versions.py`, `default-versions.*`, and generated `versions.tf` and `versions.tofu` files in a dedicated follow-up pull request
 - change `setup-tf-providers` in `.github/workflows/tests.yml` from `init -upgrade=true` to `init -lockfile=readonly` using the committed lockfile for each flavour
-- change `tests/fixtures.py` from `tf.setup(..., upgrade=True)` to `tf.setup(..., upgrade=False, lockfile="readonly")` (supported in `tftest>=2.1.0`)
+- change `tests/fixtures.py` from `tf.setup(..., upgrade=True)` to `tf.setup(..., upgrade=False)` and verify after `tf.setup()` that every provider in the test lockfile matches the committed lockfile
+- mark `modules/net-vpn-ha/recipe-vpn-aws-gcp` as `# tftest skip` so CI does not download the ~600 MB `hashicorp/aws` provider on every run
 
-With `upgrade=False` and a committed lockfile in the repository, local runs of `pytest` and `tools/generate_plan_summary.py` automatically use the exact same provider versions as CI without any manual pinning workarounds.
+`tests/fixtures.py` uses `upgrade=False` rather than `lockfile="readonly"` because each test copies the superset lockfile from `tools/lockfile/` into a single module directory. Under `-lockfile=readonly`, Terraform and OpenTofu fail when pruning unused providers from that copy. With `upgrade=False`, `init` still honors the locked versions, verifies checksums, and prunes unused providers; the post-`tf.setup()` check ensures no unlisted or mismatched provider slips in.
+
+With `upgrade=False` and committed lockfiles in the repository, local runs of `pytest` and `tools/generate_plan_summary.py` automatically use the exact same provider versions as CI without any manual pinning workarounds.
 
 ### Generate lockfiles from tools/versions.py
 
@@ -71,18 +73,14 @@ We extend `tools/versions.py` to manage `tools/lockfile/terraform.lock.hcl` and 
 
 Specifically, `tools/versions.py` will:
 
-- add a `--update-lockfile` flag to regenerate the lockfiles on demand
-- also regenerate the lockfiles automatically whenever `--provider-min-version` is passed, while leaving them untouched on release-only runs (`--fabric-release`)
-- temporarily pin `google` and `google-beta` in `tools/lockfile/` to `= {provider_min_version}` while running `providers lock`, then restore `tools/lockfile/versions.tf` and `tools/lockfile/versions.tofu`
+- add a `--update-lockfile` flag to regenerate `tools/lockfile/terraform.lock.hcl` and `tools/lockfile/tofu.lock.hcl` on demand
+- also regenerate both lockfiles cleanly whenever `--provider-min-version` is passed, while leaving them untouched on release-only runs (`--fabric-release`)
+- run `providers lock` in a temporary copy of `tools/lockfile/` with `google` and `google-beta` pinned to `= {provider_min_version}`, so `tools/lockfile/versions.tf` and `tools/lockfile/versions.tofu` are never edited in place
 - include hashes for the supported CI and developer platforms (`-platform=linux_amd64`, `-platform=darwin_arm64`, `-platform=darwin_amd64`, `-platform=linux_arm64`), because `init -lockfile=readonly` needs each platform's `h1:` hash when loading unpacked providers from `TF_PLUGIN_CACHE_DIR`
 
 The temporary `= {provider_min_version}` pin is needed because `tools/lockfile/versions.tf` keeps a range constraint (`>= 8.12.0, < 9.0.0`) like every other `versions.tf` in the repository. Without that temporary pin, `terraform providers lock` would resolve and lock the newest `8.x` minor release rather than the declared minimum version (`8.12.0`), changing what Fabric tests against.
 
 `tools/lockfile/default-versions_override.tf` stays separate from `tools/lockfile/versions.tf` so `tools/versions.py` can continue overwriting all `versions.tf` files from `FABRIC_VERSIONS_TEMPLATE` without clobbering non-Google providers.
-
-### Use readonly lockfiles in tftest
-
-`tftest>=2.1.0` supports the `lockfile` parameter (`-lockfile=<mode>`). Bumping `tftest>=2.1.0` in `tests/requirements.txt` lets `tests/fixtures.py` pass `lockfile="readonly"` explicitly instead of relying on `TF_CLI_ARGS_init`.
 
 ## Maintainer workflow
 
@@ -102,9 +100,8 @@ To cut a release without changing provider versions, run `uv run tools/versions.
 
 ## Rollout plan
 
-1. Bump `tftest>=2.1.0` in `tests/requirements.txt`.
-2. Implement the `tools/versions.py`, `tests/fixtures.py`, `.github/workflows/tests.yml`, and `.github/actions/fabric-tests/action.yml` changes, commit `tools/lockfile/terraform.lock.hcl` and `tools/lockfile/tofu.lock.hcl`, and verify all CI jobs pass.
-3. Remove `# tftest` comments from `versions.tf` and `versions.tofu` across the repository.
+1. Implement the `tools/versions.py`, `tests/fixtures.py`, `.github/workflows/tests.yml`, and `.github/actions/fabric-tests/action.yml` changes, mark `modules/net-vpn-ha/recipe-vpn-aws-gcp` as `# tftest skip`, commit `tools/lockfile/terraform.lock.hcl` and `tools/lockfile/tofu.lock.hcl`, and verify all CI jobs pass.
+2. In a separate follow-up pull request, remove `# tftest` comments from `FABRIC_VERSIONS_TEMPLATE`, `default-versions.*`, and all `versions.tf` and `versions.tofu` files together so `tools/versions.py` parsing stays consistent.
 
 ## Consequences
 

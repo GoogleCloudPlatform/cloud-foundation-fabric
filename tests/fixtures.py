@@ -17,6 +17,7 @@ import collections
 import contextlib
 import glob
 import os
+import re
 import shutil
 import tempfile
 import time
@@ -27,7 +28,50 @@ import tftest
 import yaml
 
 _REPO_ROOT = Path(__file__).parents[1]
+_LOCKFILE_PROVIDER_RE = re.compile(
+    r'provider\s+"([^"]+)"\s*\{[^}]*?version\s*=\s*"([^"]+)"',
+    re.DOTALL,
+)
 PlanSummary = collections.namedtuple('PlanSummary', 'values counts outputs')
+
+
+def _lockfile_for_binary(binary):
+  """Return the committed lockfile path matching the terraform/tofu binary."""
+  flavour = 'tofu' if Path(binary).name == 'tofu' else 'terraform'
+  lockfile = _REPO_ROOT / 'tools' / 'lockfile' / f'{flavour}.lock.hcl'
+  if lockfile.exists():
+    return lockfile
+  return _REPO_ROOT / 'tools' / 'lockfile' / '.terraform.lock.hcl'
+
+
+def _parse_lockfile_providers(lockfile_path):
+  """Extract a {provider_address: version} mapping from a lockfile."""
+  return dict(
+      _LOCKFILE_PROVIDER_RE.findall(lockfile_path.read_text(encoding='utf-8')))
+
+
+def _verify_lockfile_providers(test_path, binary):
+  """Fail if init introduced any provider not matching the committed lockfile.
+
+  Tests copy the superset lockfile from tools/lockfile/ and run init with
+  upgrade=False (since -lockfile=readonly fails when pruning unused providers).
+  This check catches any unlisted or version-mismatched provider added by init.
+  """
+  committed = _lockfile_for_binary(binary)
+  actual = test_path / '.terraform.lock.hcl'
+  if not committed.exists() or not actual.exists():
+    return
+  allowed = _parse_lockfile_providers(committed)
+  used = _parse_lockfile_providers(actual)
+  unexpected = {
+      name: ver for name, ver in used.items() if allowed.get(name) != ver
+  }
+  if unexpected:
+    details = ', '.join(f'{k} ({v})' for k, v in sorted(unexpected.items()))
+    raise AssertionError(
+        f'Providers not matching {committed.relative_to(_REPO_ROOT)}: '
+        f'{details}. Add missing providers to tools/lockfile/ and run '
+        'tools/versions.py --update-lockfile.')
 
 
 @contextlib.contextmanager
@@ -63,7 +107,8 @@ def _prepare_root_module(path):
     # recursively (which happens if followed via symlinks=False)
     if (path / 'fabric').is_symlink():
       (tmp_path / 'fabric').symlink_to((path / 'fabric').readlink())
-    lockfile = _REPO_ROOT / 'tools' / 'lockfile' / '.terraform.lock.hcl'
+    binary = os.environ.get('TERRAFORM', 'terraform')
+    lockfile = _lockfile_for_binary(binary)
     if lockfile.exists():
       shutil.copy(lockfile, tmp_path / '.terraform.lock.hcl')
 
@@ -115,7 +160,8 @@ def plan_summary(module_path, basedir, tf_var_files=None, extra_files=None,
     extra_dirs = [
         (module_path / dirname).resolve() for dirname in extra_dirs or []
     ]
-    tf.setup(extra_files=extra_files, upgrade=True, workspace_name=workspace)
+    tf.setup(extra_files=extra_files, upgrade=False, workspace_name=workspace)
+    _verify_lockfile_providers(test_path, binary)
     for extra_dir in extra_dirs:
       os.symlink(extra_dir, tf.tfdir / extra_dir.name)
     tf_var_files = [(basedir / x).resolve() for x in tf_var_files or []]
@@ -371,7 +417,8 @@ def e2e_validator(module_path, extra_files, tf_var_files, basedir=None):
     extra_files = [(module_path / filename).resolve()
                    for x in extra_files or []
                    for filename in glob.glob(x, root_dir=module_path)]
-    tf.setup(extra_files=extra_files, upgrade=True)
+    tf.setup(extra_files=extra_files, upgrade=False)
+    _verify_lockfile_providers(test_path, binary)
     tf_var_files = [(basedir / x).resolve() for x in tf_var_files or []]
 
     # we need only prefix variable to run the example test, all the other are passed in terraform.tfvars file
@@ -486,7 +533,8 @@ def e2e_tfvars_path():
 
       if 'TFTEST_E2E_SETUP_TFVARS_PATH' in os.environ:
         tf_vars_file = os.environ["TFTEST_E2E_SETUP_TFVARS_PATH"]
-      tf.setup(upgrade=True)
+      tf.setup(upgrade=False)
+      _verify_lockfile_providers(test_path, binary)
       tf.apply(tf_vars=tf_vars, tf_var_file=tf_vars_file)
       yield test_path / "e2e_tests.tfvars"
       tf.destroy(tf_vars=tf_vars, tf_var_file=tf_vars_file)

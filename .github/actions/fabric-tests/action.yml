@@ -57,24 +57,12 @@ runs:
         echo 'disable_checkpoint = true' \
           | tee -a /home/runner/.terraformrc
         mkdir -p ${TF_PLUGIN_CACHE_DIR}
-    - name: Download lockfile
-      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-      with:
-        name: lockfile-${{ runner.os }}-${{ inputs.TERRAFORM_FLAVOUR  }}-${{ inputs.TERRAFORM_VERSION }}
-        path: tools/lockfile
     - name: Download Terraform provider cache
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.TF_PLUGIN_CACHE_DIR }}
         # yamllint disable-line rule:line-length
-        key: ${{ runner.os }}-${{ inputs.TERRAFORM_FLAVOUR  }}-${{ inputs.TERRAFORM_VERSION }}-${{ hashFiles('tools/lockfile/.terraform.lock.hcl') }}
-    # avoid conflicts with user-installed providers on local machines
-    - name: Pin provider versions
-      shell: bash
-      run: |
-        for f in $(find . -name versions.tf  -o -name versions.tofu); do
-          sed -i 's/>=\(.*# tftest\)/=\1/g' $f;
-        done
+        key: ${{ runner.os }}-${{ inputs.TERRAFORM_FLAVOUR }}-${{ inputs.TERRAFORM_VERSION }}-${{ hashFiles(format('tools/lockfile/{0}.lock.hcl', inputs.TERRAFORM_FLAVOUR)) }}
     - name: Install Python Dependencies
       shell: bash
       run: |
