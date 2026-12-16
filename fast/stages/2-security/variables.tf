@@ -52,6 +52,7 @@ variable "factories_config" {
       folders                 = optional(string, "folders")
       keyrings                = optional(string, "keyrings")
       projects                = optional(string, "projects")
+      scc_mute_configs        = optional(string, "scc-mute-configs")
       security_policies       = optional(string, "security-policies")
     }), {})
   })

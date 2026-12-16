@@ -21,6 +21,7 @@ The following diagram illustrates the high-level design of resources implemented
   - [Cloud KMS](#cloud-kms)
   - [Certificate Authority Service (CAS)](#certificate-authority-service-cas)
   - [Hierarchical Security Policies](#hierarchical-security-policies)
+  - [Security Command Center Mute Configurations](#security-command-center-mute-configurations)
 - [Files](#files)
 - [Variables](#variables)
 - [Outputs](#outputs)
@@ -215,6 +216,26 @@ iam_by_principals:
     - $custom_roles:org_security_policy_viewer
 ```
 
+### Security Command Center Mute Configurations
+
+Security Command Center (SCC) v2 mute configurations across the organization, folders, and projects can be managed centrally from this stage by placing YAML files under `scc-mute-configs/` (empty by default, so deployments without SCC enabled create no resources).
+
+```yaml
+# yaml-language-server: $schema=../../../schemas/scc-mute-config.schema.json
+
+mute-fast-automation:
+  parent: $folder_ids:organization
+  description: Mute expected findings on FAST automation service accounts
+  filter: resource.parent="organizations/${organization.id}"
+  location: $locations:scc
+  type: DYNAMIC
+```
+
+- Each entry specifies a `parent` targeting the organization (`$folder_ids:organization` or `organizations/<id>`), a folder (`$folder_ids:<key>` or `folders/<id>`), or a project (`$project_ids:<key>` or `projects/<id>`).
+- Use `mute_config_id` when two rules targeting different parents need the same SCC mute config ID under distinct YAML keys.
+- `location` defaults to `global` and supports `$locations:` context references for regional SCC endpoints. `filter` supports `templatestring` interpolation via `context.condition_vars` (`organization`, `folder_ids`, `project_ids`, `projects`, `iam_principals`).
+- The `0-org-setup` stage grants `roles/securitycenter.muteConfigsEditor` to `iac-security-rw` and `roles/securitycenter.muteConfigsViewer` to `iac-security-ro` at the organization level. Do not manage the same mute configuration from both `2-security` and `0-org-setup` or `2-project-factory`.
+
 <!-- TFDOC OPTS files:1 show_extra:1 exclude:2-security-providers.tf -->
 <!-- BEGIN TFDOC -->
 ## Files
@@ -224,6 +245,7 @@ iam_by_principals:
 | [factory-cas.tf](./factory-cas.tf) | None | <code>certificate-authority-service</code> |  |
 | [factory-keyrings.tf](./factory-keyrings.tf) | None | <code>kms</code> |  |
 | [factory-projects.tf](./factory-projects.tf) | None | <code>project-factory</code> |  |
+| [factory-scc-mute-configs.tf](./factory-scc-mute-configs.tf) | Security Command Center mute configurations factory. | <code>folder</code> · <code>organization</code> · <code>project</code> |  |
 | [factory-security-policies.tf](./factory-security-policies.tf) | Security policies factory. | <code>net-cloud-armor</code> |  |
 | [main.tf](./main.tf) | Module-level locals and resources. |  |  |
 | [outputs.tf](./outputs.tf) | Module outputs. |  | <code>google_storage_bucket_object</code> · <code>local_file</code> |

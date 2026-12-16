@@ -5,7 +5,7 @@
 
 ## Status
 
-Proposed. Serves as the staged design and implementation plan for SCC support across `modules/organization`, `modules/folder`, `modules/project`, `modules/project-factory`, and FAST (`0-org-setup`, `2-security`).
+Approved. Stages 1 and 2 are implemented in [#4509](https://github.com/GoogleCloudPlatform/cloud-foundation-fabric/pull/4509); Stage 3 will be tackled in a follow-up PR.
 
 ## Context
 
@@ -76,15 +76,14 @@ Applying the dual-interface ownership principle from [20261029-hierarchy-binding
 
 ### Stage 2 — FAST Integration
 
-*(Exact YAML schema, IAM role granularity, and optional default mute-rule dataset entries are **candidates** to be settled when opening Stage 2.)*
-
 1. **`fast/stages/0-org-setup`:**
-   - Wire `factories_config.scc_mute_configs` (and inline `scc_mute_configs` if supported on `organization/.config.yaml`) on `module.organization-iam` (Pass 2), mirroring `scc_sha_custom_modules` as an optional factory path.
-   - Candidate: define the opt-in org-level SCC IAM grant(s) for the `2-security` stage service account (e.g., `roles/securitycenter.muteConfigsAdmin` or a narrow custom/predefined role vs. `roles/securitycenter.admin`) so `2-security` can manage mute rules across org, folders, and projects without over-granting by default.
+   - Wire `factories_config.scc_mute_configs` and inline `scc_mute_configs` on `module.organization-iam` (Pass 2), wire inline `scc_sha_custom_modules` on `module.organization` (Pass 1), update `organization.schema.json`, and mirror `scc-mute-config.schema.json` into `0-org-setup/schemas/` (tracked in `tools/duplicate-diff.py`).
+   - Grant least-privilege mute-config predefined roles at the organization level by default in `datasets/{classic,classic-gcd,hardened}/organization/.config.yaml`: `roles/securitycenter.muteConfigsEditor` on `iac-security-rw` and `roles/securitycenter.muteConfigsViewer` on `iac-security-ro`.
 2. **`fast/stages/2-security`:**
-   - Add `factories_config.paths.scc_mute_configs` (defaulting to an empty/optional path so deployments without SCC enabled are unaffected) and `factory-scc-mute-configs.tf` dispatching by `parent` to `modules/organization`, `modules/folder` (`folder_create = false`), and `modules/project` (`project_reuse`), passing `context.locations` and `context.condition_vars` (`organization`, `folder_ids`, `project_ids`, `iam_principals`).
-   - Add single-copy schema `fast/stages/2-security/schemas/scc-mute-config.schema.json` and tests.
-   - Candidate: consider whether `2-security` should also offer opt-in starter mute rule templates for known FAST false positives (e.g., FAST stage automation service accounts).
+   - Add `factories_config.paths.scc_mute_configs` (default `"scc-mute-configs"`, empty in shipped datasets so deployments without SCC enabled create no resources) and `factory-scc-mute-configs.tf` using a rule-centric YAML layout where each rule declares `parent` (and optional `mute_config_id` override when distinct parents reuse the same ID).
+   - Group rules by raw static `parent` key (avoiding unknown `for_each` keys when targeting folders created within `2-security`) and dispatch to `modules/organization`, `modules/folder` (`folder_create = false`), and `modules/project` (`project_reuse = { use_data_source = false, attributes = ... }`), passing `context.locations` and `context.condition_vars` (`organization`, `folder_ids`, `project_ids`, `projects`, `iam_principals`).
+   - Add single-copy schema `fast/stages/2-security/schemas/scc-mute-config.schema.json` and FAST plan tests for both `0-org-setup` and `2-security`.
+   - Candidate (deferred): optional starter mute rule templates for known FAST false positives (e.g., FAST stage automation service accounts).
 
 ### Stage 3 — Missing Shape 1 SCC Features
 

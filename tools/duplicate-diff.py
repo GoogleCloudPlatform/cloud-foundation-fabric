@@ -125,6 +125,7 @@ duplicates = [
         "fast/stages/2-security/schemas/project.schema.json",
     ],
     [
+        "fast/stages/0-org-setup/schemas/scc-mute-config.schema.json",
         "modules/folder/schemas/scc-mute-config.schema.json",
         "modules/project/schemas/scc-mute-config.schema.json",
         "modules/organization/schemas/scc-mute-config.schema.json",
