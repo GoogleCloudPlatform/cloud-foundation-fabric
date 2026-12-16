@@ -63,7 +63,8 @@
                 "ASYMMETRIC_SIGN",
                 "ASYMMETRIC_DECRYPT",
                 "RAW_ENCRYPT_DECRYPT",
-                "MAC"
+                "MAC",
+                "KEY_ENCAPSULATION"
               ]
             },
             "skip_initial_version_creation": {

@@ -187,7 +187,7 @@
           - **iam_bindings**: *reference([iam_bindings](#refs-iam_bindings))*
           - **iam_bindings_additive**: *reference([iam_bindings_additive](#refs-iam_bindings_additive))*
           - **purpose**: *string*
-            <br>*default: ENCRYPT_DECRYPT*, *enum: ['CRYPTO_KEY_PURPOSE_UNSPECIFIED', 'ENCRYPT_DECRYPT', 'ASYMMETRIC_SIGN', 'ASYMMETRIC_DECRYPT', 'RAW_ENCRYPT_DECRYPT', 'MAC']*
+            <br>*default: ENCRYPT_DECRYPT*, *enum: ['CRYPTO_KEY_PURPOSE_UNSPECIFIED', 'ENCRYPT_DECRYPT', 'ASYMMETRIC_SIGN', 'ASYMMETRIC_DECRYPT', 'RAW_ENCRYPT_DECRYPT', 'MAC', 'KEY_ENCAPSULATION']*
           - **version_template**: *object*
             <br>*additional properties: false*
             - ⁺**algorithm**: *string*

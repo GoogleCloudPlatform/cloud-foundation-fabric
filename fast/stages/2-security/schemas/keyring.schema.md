@@ -24,7 +24,7 @@
       - **`^[a-z][a-z0-9_-]{0,62}$`**: *string*
         <br>*pattern: ^[a-z0-9_-]{0,63}$*
     - **purpose**: *string*
-      <br>*default: ENCRYPT_DECRYPT*, *enum: ['CRYPTO_KEY_PURPOSE_UNSPECIFIED', 'ENCRYPT_DECRYPT', 'ASYMMETRIC_SIGN', 'ASYMMETRIC_DECRYPT', 'RAW_ENCRYPT_DECRYPT', 'MAC']*
+      <br>*default: ENCRYPT_DECRYPT*, *enum: ['CRYPTO_KEY_PURPOSE_UNSPECIFIED', 'ENCRYPT_DECRYPT', 'ASYMMETRIC_SIGN', 'ASYMMETRIC_DECRYPT', 'RAW_ENCRYPT_DECRYPT', 'MAC', 'KEY_ENCAPSULATION']*
     - **skip_initial_version_creation**: *boolean*
     - **version_template**: *object*
       <br>*additional properties: false*
