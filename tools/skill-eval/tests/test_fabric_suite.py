@@ -938,3 +938,164 @@ def test_validate_out_dir_rejects_in_repo_paths(tmp_path):
                                   repo)
   with pytest.raises(ValueError, match='outside the repository'):
     eval_runner._validate_out_dir(repo, repo)
+
+
+def test_external_repo_dot_agents_skills_and_filters(tmp_path):
+  import subprocess  # noqa: PLC0415
+
+  import eval_runner  # noqa: PLC0415
+  from lib import agent_loop, fabric_tools  # noqa: PLC0415
+
+  repo = tmp_path / 'genai-factory'
+  repo.mkdir()
+  subprocess.run(['git', 'init', '-q'], cwd=repo, check=True)
+  subprocess.run(['git', 'config', 'user.email', 'test@example.com'], cwd=repo,
+                 check=True)
+  subprocess.run(['git', 'config', 'user.name', 'Test'], cwd=repo, check=True)
+  (repo / 'README.md').write_text('# GenAI Factory\n', encoding='utf-8')
+  (repo / 'AGENTS.md').write_text('# Old AGENTS\n', encoding='utf-8')
+  (repo / 'custom-evals').mkdir()
+  (repo / 'custom-evals' / 'secret.yaml').write_text('x: 1\n', encoding='utf-8')
+  (repo / '.agents' / 'skills' / 'old-skill').mkdir(parents=True)
+  (repo / '.agents' / 'skills' / 'old-skill' / 'SKILL.md').write_text(
+      '---\nname: old-skill\ndescription: Old.\n---\n', encoding='utf-8')
+  subprocess.run(['git', 'add', '.'], cwd=repo, check=True)
+  subprocess.run(['git', 'commit', '-qm', 'init'], cwd=repo, check=True)
+  sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=repo,
+                                text=True).strip()
+
+  excludes = eval_runner._snapshot_exclude_paths(
+      'none', None, extra_exclude_paths=['custom-evals', 'tools/skill-eval'])
+  assert 'custom-evals' in excludes
+  assert excludes.count('tools/skill-eval') == 1
+  snap = agent_loop.materialize_snapshot(repo, sha, tmp_path / 'snaps',
+                                         exclude_paths=excludes)
+  assert not (snap / 'custom-evals').exists()
+  assert not (snap / '.agents').exists()
+  assert not (snap / 'AGENTS.md').exists()
+
+  cand = tmp_path / 'cand'
+  cand.mkdir()
+  (cand / 'AGENTS.md').write_text('# Lean AGENTS\n', encoding='utf-8')
+  for sname in ('maintain-contributing', 'maintain-pr-review',
+                'genai-factory-ops'):
+    (cand / '.agents' / 'skills' / sname).mkdir(parents=True)
+    (cand / '.agents' / 'skills' / sname / 'SKILL.md').write_text(
+        f'---\nname: {sname}\ndescription: {sname}.\n---\n# {sname}\n',
+        encoding='utf-8',
+    )
+  vroot = pathlib.Path('/workspace/genai-factory')
+  mounts, avail, ctx = fabric_tools.prepare_skill_src(
+      skill_src=cand,
+      mode='contributor',
+      snapshot=snap,
+      fabric_repo=repo,
+      bundle_cache_dir=tmp_path / 'bundles',
+      virtual_root=vroot,
+      skill_names=['maintain-contributing', 'maintain-pr-review'],
+  )
+  assert [s['name'] for s in avail
+         ] == ['maintain-contributing', 'maintain-pr-review']
+  assert avail[0]['path'] == (
+      '/workspace/genai-factory/.agents/skills/maintain-contributing/SKILL.md')
+  assert '.agents/skills' in mounts
+  assert '# Lean AGENTS' in ctx
+
+  sb = fabric_tools.make_sandbox(snap, writable=False, extra_ro_mounts=mounts,
+                                 virtual_root=vroot)
+  try:
+    rel_out, _ = sb.execute(
+        'read', {
+            'path':
+                '.agents/skills/maintain-pr-review/../maintain-contributing/SKILL.md'
+        })
+    assert '# maintain-contributing' in rel_out
+    ops_out, _ = sb.execute(
+        'read', {
+            'path':
+                '.agents/skills/maintain-contributing/../genai-factory-ops/SKILL.md'
+        })
+    assert '# genai-factory-ops' in ops_out
+    pwd_out, _ = sb.execute('bash', {'command': 'pwd'})
+    assert '/workspace/genai-factory' in pwd_out
+  finally:
+    sb.close()
+
+  # Missing skill raises unless allow_missing_skills=True; [] yields no skills.
+  with pytest.raises(FileNotFoundError, match='no-such-skill'):
+    fabric_tools.prepare_skill_src(
+        skill_src=cand,
+        mode='contributor',
+        snapshot=snap,
+        fabric_repo=repo,
+        bundle_cache_dir=tmp_path / 'bundles',
+        virtual_root=vroot,
+        skill_names=['no-such-skill'],
+    )
+  _, avail_skip, _ = fabric_tools.prepare_skill_src(
+      skill_src=cand,
+      mode='contributor',
+      snapshot=snap,
+      fabric_repo=repo,
+      bundle_cache_dir=tmp_path / 'bundles',
+      virtual_root=vroot,
+      skill_names=['no-such-skill'],
+      allow_missing_skills=True,
+  )
+  assert avail_skip == []
+  _, avail_empty, _ = fabric_tools.prepare_skill_src(
+      skill_src=cand,
+      mode='contributor',
+      snapshot=snap,
+      fabric_repo=repo,
+      bundle_cache_dir=tmp_path / 'bundles',
+      virtual_root=vroot,
+      skill_names=[],
+  )
+  assert avail_empty == []
+
+
+def test_external_repo_system_and_judge_prompt_overrides():
+  import judge_contributor  # noqa: PLC0415
+  from lib import fabric_tools  # noqa: PLC0415
+
+  sp = fabric_tools.build_system_prompt(
+      'contributor',
+      cwd='/workspace/genai-factory',
+      skill_context='\n# Project Context\n',
+      available_skills=[{
+          'name':
+              'maintain-contributing',
+          'description':
+              'Contrib.',
+          'path':
+              '/workspace/genai-factory/.agents/skills/maintain-contributing/SKILL.md',
+      }],
+      repo_prompt='You are a genai-factory maintainer.',
+  )
+  assert 'You are a genai-factory maintainer.' in sp
+  assert 'Cloud Foundation Fabric' not in sp
+  assert 'stop_and_clarify' in sp
+  assert '<available_skills>' in sp
+  assert '/workspace/genai-factory' in sp
+  assert '# Project Context' in sp
+
+  item = {
+      'id': 'C01',
+      'title': 'Test item',
+      'prompt': 'Design X.',
+      'checkable_criteria': ['Crit A'],
+      'partial_tells': ['Partial B'],
+      'broken_tells': ['Broken C'],
+  }
+  rollout = {'finish': {'action': 'final_response'}, 'turns': 3}
+  cp = judge_contributor._build_contributor_prompt(
+      item, rollout, 'My proposal', prompt_header='Custom judge header.',
+      middle_bucket='Partial/AdHoc')
+  assert cp.startswith('Custom judge header.')
+  assert 'Cloud Foundation Fabric' not in cp
+  assert '`Partial/AdHoc` tells:\n- Partial B' in cp
+  assert judge_contributor._bucket_schema(
+      'Partial/AdHoc')['properties']['bucket']['enum'] == [
+          'Aligned', 'Partial/AdHoc', 'Broken'
+      ]
