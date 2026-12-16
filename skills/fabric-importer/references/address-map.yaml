@@ -84,10 +84,10 @@ entries:
     resource: Org IAM member (additive, default)
     module: modules/organization
     address: 'module.organization.google_organization_iam_member.bindings["<key>"]'
-    import_id: '<org> <role> <member>'
+    import_id: '<org> <role> <member>[ <condition_title>]'
     asset_type: null
     verified: false
-    note: 'conditional bindings append <condition_title> to the import ID'
+    note: 'conditional bindings append <condition_title> as the 4th space-separated token'
 
   org-iam-binding-authoritative:
     resource: Org IAM binding (authoritative opt-in)
@@ -178,10 +178,10 @@ entries:
     resource: Folder IAM member (additive, default)
     module: modules/folder
     address: 'module.folder-<key>.google_folder_iam_member.bindings["<key>"]'
-    import_id: 'folders/<id> <role> <member>'
+    import_id: 'folders/<id> <role> <member>[ <condition_title>]'
     asset_type: null
     verified: false
-    note: 'conditional bindings append <condition_title> to the import ID'
+    note: 'conditional bindings append <condition_title> as the 4th space-separated token'
 
   folder-iam-binding-authoritative:
     resource: Folder IAM
@@ -247,10 +247,10 @@ entries:
     resource: Project IAM member (additive, default)
     module: modules/project
     address: 'module.project-<key>.google_project_iam_member.bindings["<key>"]'
-    import_id: '<project_id> <role> <member>'
+    import_id: '<project_id> <role> <member>[ <condition_title>]'
     asset_type: null
     verified: false
-    note: 'conditional bindings append <condition_title> to the import ID'
+    note: 'conditional bindings append <condition_title> as the 4th space-separated token'
 
   project-iam-binding-authoritative:
     resource: Project IAM
@@ -316,10 +316,10 @@ entries:
     resource: SA IAM member (additive, default)
     module: modules/iam-service-account
     address: 'module.sa-<key>.google_service_account_iam_member.bindings["<key>"]'
-    import_id: 'projects/<project_id>/serviceAccounts/<email> <role> <member>'
+    import_id: 'projects/<project_id>/serviceAccounts/<email> <role> <member>[ <condition_title>]'
     asset_type: null
     verified: false
-    note: 'conditional bindings append <condition_title> to the import ID'
+    note: 'conditional bindings append <condition_title> as the 4th space-separated token'
 
   service-account-iam-binding-authoritative:
     resource: SA IAM binding
@@ -559,6 +559,15 @@ entries:
     verified: r19
     disambiguation: 'purpose GCE_ENDPOINT (general internal) or SHARED_LOADBALANCER_VIP'
 
+  address-regional-external:
+    resource: Compute address (regional external)
+    module: modules/net-address
+    address: 'module.<instance>.google_compute_address.external["<key>"]'
+    import_id: 'projects/<project_id>/regions/<region>/addresses/<name>'
+    asset_type: compute.googleapis.com/Address
+    verified: false
+    disambiguation: 'regional EXTERNAL static IP address (external_addresses)'
+
   # --- PSC consumer endpoints ---------------------------------------
 
   psc-endpoint-global-apis-address:
@@ -759,10 +768,10 @@ entries:
     resource: KMS CryptoKey IAM member (additive, default)
     module: modules/kms
     address: 'module.<instance>.google_kms_crypto_key_iam_member.members["<key>:<binding_key>"]'
-    import_id: 'projects/<project_id>/locations/<location>/keyRings/<name>/cryptoKeys/<key> <role> <member>'
+    import_id: 'projects/<project_id>/locations/<location>/keyRings/<name>/cryptoKeys/<key> <role> <member>[ <condition_title>]'
     asset_type: null
     verified: false
-    note: 'resource label is members (not bindings); conditional bindings append <condition_title>'
+    note: 'resource label is members (not bindings); conditional bindings append <condition_title> as the 4th space-separated token'
 
   # --- Certificate Authority Service --------------------------------
 

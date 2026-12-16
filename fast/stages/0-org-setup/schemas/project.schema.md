@@ -28,6 +28,7 @@
       - **title**: *string*
       - **description**: *string*
       - **location**: *string*
+- **auto_create_network**: *boolean*
 - **automation**: *object*
   <br>*additional properties: false*
   - **prefix**: *string*

@@ -283,8 +283,8 @@ Ready-made examples aligned with FAST stages are provided in
 single-scope reference and `import-manifest.multi-domain.yaml` the per-scope
 multi-domain one.
 
-### 2. Enumerate the Denominator (`inventory.json`)
-The enumeration script queries Cloud Asset Inventory (CAI) and service APIs to construct the exact denominator of all matching live assets:
+### 2. Enumerate the Denominator (`inventory.json` + `snapshot.json`)
+The enumeration script queries Cloud Asset Inventory (CAI) and service APIs to construct the exact denominator of all matching live assets, and automatically persists the already-fetched raw payloads in a sibling `snapshot.json` (override with `--snapshot-out`) so Step 4 mapping reads live attributes locally first and only calls service APIs when CAI omits a required field:
 ```bash
 uv run scripts/inventory.py collect --manifest import-manifest.yaml --out inventory.json
 ```
@@ -390,7 +390,7 @@ to the current working directory.
 | `inventory.py survey` | Enumerate everything in scope, to draft a manifest from | `--scope` (required), `--out`, `--verbose`, `--include-deleted`, `--include-auto-generated`, `--include-logging-defaults`, `--include-pam-grants` |
 | `manifest_init.py` | Draft a manifest from a survey (Mode B) | `--survey` (required), `--scope` (required), `--out` |
 | `manifest_from_state.py` | Infer a manifest from existing `.tfstate` (Mode A) | `--state` (1+, required), `--out` (`-` for stdout), `--force` to overwrite an existing manifest |
-| `inventory.py collect` | Build the denominator from CAI | `--manifest` (required), `--out`, `--verbose`, `--include-deleted`, `--include-auto-generated`, `--include-logging-defaults`, `--include-pam-grants`, `--verify-search-parity` |
+| `inventory.py collect` | Build the denominator (`inventory.json`) and attribute sidecar (`snapshot.json`) | `--manifest` (required), `--out`, `--snapshot-out`, `--verbose`, `--include-deleted`, `--include-auto-generated`, `--include-logging-defaults`, `--include-pam-grants`, `--verify-search-parity` |
 | `coverage.py` | Gate 1 — completeness | `--inventory` (required), `--workspace` (required), `--coverage-map`, `--waivers`, `--require-signed-waivers`, `--allow-empty-inventory`, `--worklist-out` |
 | `verify_plan.py` | Gate 2 — plan convergence | positional plan JSON (default stdin), `--rules`, `--allow-empty-plan` |
 | `integrity.py` | Print the frozen-tools provenance digest | `--verbose` for per-file digests |

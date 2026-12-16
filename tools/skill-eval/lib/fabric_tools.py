@@ -875,6 +875,7 @@ def prepare_skill_src(
     bundle_cache_dir: Path,
     virtual_root: Path,
     release_tag: str | None = None,
+    skill_names: list[str] | tuple[str, ...] | None = None,
 ) -> tuple[dict[str, Path], list[dict], str]:
   """Prepare `pi`-style read-only skill mounts, `<available_skills>`, and `AGENTS.md`.
 
@@ -917,27 +918,44 @@ def prepare_skill_src(
 
   if mode == 'user':
     consumer_dirs: list[tuple[str, Path]] = []
-    manifest_file = src_root / 'agents-cli-extension.yaml'
-    if manifest_file.is_file():
-      doc = yaml.safe_load(manifest_file.read_text(encoding='utf-8')) or {}
-      for sname, entry in sorted((doc.get('skills') or {}).items()):
-        rel = entry.get('path') if isinstance(entry, dict) else None
-        if not rel:
-          continue
-        sdir = (src_root / rel).resolve()
-        if (sdir / 'SKILL.md').is_file():
-          consumer_dirs.append((sname, sdir))
-    if not consumer_dirs:
-      for candidate in (
-          skills_root / 'fabric-builder',
-          skills_root / 'fabric-factories',
-          skills_root / 'fabric' / 'fabric-builder',
-          skills_root / 'fabric' / 'fabric-factories',
-      ):
-        if (candidate / 'SKILL.md').is_file():
-          fm = parse_skill_frontmatter(candidate / 'SKILL.md')
-          consumer_dirs.append((str(fm.get('name') or
-                                    candidate.name), candidate.resolve()))
+    if skill_names:
+      for wanted in skill_names:
+        found_dir = None
+        for cand in (
+            skills_root / wanted,
+            skills_root / 'fabric' / wanted,
+            skills_root / 'fast' / wanted,
+        ):
+          if (cand / 'SKILL.md').is_file():
+            found_dir = cand.resolve()
+            break
+        if found_dir is None:
+          raise FileNotFoundError(
+              f'Requested skill {wanted!r} not found under {skills_root}')
+        fm = parse_skill_frontmatter(found_dir / 'SKILL.md')
+        consumer_dirs.append((str(fm.get('name') or wanted), found_dir))
+    else:
+      manifest_file = src_root / 'agents-cli-extension.yaml'
+      if manifest_file.is_file():
+        doc = yaml.safe_load(manifest_file.read_text(encoding='utf-8')) or {}
+        for sname, entry in sorted((doc.get('skills') or {}).items()):
+          rel = entry.get('path') if isinstance(entry, dict) else None
+          if not rel:
+            continue
+          sdir = (src_root / rel).resolve()
+          if (sdir / 'SKILL.md').is_file():
+            consumer_dirs.append((sname, sdir))
+      if not consumer_dirs:
+        for candidate in (
+            skills_root / 'fabric-builder',
+            skills_root / 'fabric-factories',
+            skills_root / 'fabric' / 'fabric-builder',
+            skills_root / 'fabric' / 'fabric-factories',
+        ):
+          if (candidate / 'SKILL.md').is_file():
+            fm = parse_skill_frontmatter(candidate / 'SKILL.md')
+            consumer_dirs.append((str(fm.get('name') or
+                                      candidate.name), candidate.resolve()))
     seen: set[str] = set()
     for sname, sdir in consumer_dirs:
       if sname in seen:

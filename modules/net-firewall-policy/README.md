@@ -15,7 +15,6 @@ The module also makes fewer assumptions about implicit defaults, only using one 
   - [Global Network policy](#global-network-policy)
   - [Regional Network policy](#regional-network-policy)
   - [Packet Mirroring Rules](#packet-mirroring-rules)
-  - [Packet Mirroring Rules](#packet-mirroring-rules)
   - [Factory](#factory)
     - [Firewall Rule Factory Schema](#firewall-rule-factory-schema)
   - [Dynamic Rule Matching](#dynamic-rule-matching)
@@ -173,8 +172,6 @@ module "firewall-policy" {
 }
 # tftest modules=2 resources=8 inventory=regional-net.yaml
 ```
-
-### Packet Mirroring Rules
 
 ### Packet Mirroring Rules
 

@@ -14,8 +14,10 @@
 
 # yaml-language-server: $schema=../../playbook.schema.json
 name: "FAST 0-org-setup Prereqs - GCD Custom Manual Flow (Autonomous)"
+skill: fast-prerequisites
+network: offline
 timeout: 300
-agent_model: "gemini-3.5-flash"
+agent_model: "gemini-4-hydrogen"
 evaluator_model: "gemini-3.5-flash"
 tmpdir:
   link_paths:
@@ -54,7 +56,7 @@ persona:
     When the agent instructs you to run fast-links.sh, pretend you run it and it outputs the linking commands. Then pretend you run those linking commands successfully.
     When asked to check for existing organization policies, pretend the command output returned "constraints/compute.disableSerialPortAccess".
     Do not volunteer information unless explicitly asked. Answer only the question asked by the agent.
-  max_turns: 30
+  max_turns: 45
   success_criteria:
     llm_checks:
       - "The agent explicitly provided the final wrap-up instructions containing the commands 'terraform init' and 'terraform apply'."

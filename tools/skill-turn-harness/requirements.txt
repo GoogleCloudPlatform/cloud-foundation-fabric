@@ -1,6 +1,7 @@
-google-genai
-pydantic
+openai
 pyyaml
 click
 jsonschema
+google-genai
+pydantic
 google-antigravity
