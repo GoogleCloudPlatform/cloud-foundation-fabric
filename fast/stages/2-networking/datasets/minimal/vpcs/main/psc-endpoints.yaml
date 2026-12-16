@@ -1,0 +1,41 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+# yaml-language-server: $schema=../../../../schemas/psc-endpoints.schema.json
+
+# Regional and multi-regional PSC endpoints for Google APIs. Private Google
+# Access does not serve *.rep.googleapis.com, so VPC callers (Cloud Run with
+# private egress, Agent Runtime over PSC interfaces) reach them through these
+# endpoints paired with private zones under dns/zones/net-0/.
+regional_apis:
+  aiplatform-eu:
+    network: $networks:main
+    region: $locations:primary
+    subnetwork: $subnets:main/europe-west1/main-default
+    target: aiplatform.eu.rep.googleapis.com
+  # Uncomment alongside dns/zones/net-0/pvt-modelarmor-ew1-rep.yaml if callers
+  # inside this VPC invoke regional Model Armor endpoints:
+  # modelarmor-ew1:
+  #   network: $networks:main
+  #   region: $locations:primary
+  #   subnetwork: $subnets:main/europe-west1/main-default
+  #   target: modelarmor.europe-west1.rep.googleapis.com
+# Uncomment for a global PSC endpoint for Google APIs (for example private
+# access to Gemini Enterprise or Google APIs over hybrid connectivity):
+# global_apis:
+#   pscallapis:
+#     address: 10.0.250.1
+#     network: $networks:main
+#     target: all-apis
