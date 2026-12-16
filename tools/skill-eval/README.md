@@ -10,6 +10,7 @@ For interactive multi-turn FAST skill playbooks driven through the Antigravity P
 - [Host prerequisites](#host-prerequisites)
 - [Running an evaluation arm](#running-an-evaluation-arm)
 - [Running a skills A/B comparison](#running-a-skills-ab-comparison)
+- [Running against external repositories](#running-against-external-repositories)
 - [Grading and pairing](#grading-and-pairing)
 - [Unit tests](#unit-tests)
 
@@ -105,6 +106,10 @@ for rev in "$BASE_REV" "$CAND_REV"; do
     --items all
 done
 ```
+
+## Running against external repositories
+
+To reuse this runner without cloning it into another repository, keep the target suite under the target repository (for example `<repo>/tools/skill-eval/suite/manifest.yaml`) and pass `--repo` (alias for `--fabric-repo`) and `--manifest`. Optional manifest fields let the suite customize repo identity without adding repo-specific branches to this runner: `repo` (`name`, `upstream_url`, `default_local_path`, `master_commit`), `exclude_paths` (appended to the snapshot strip list so suites never leak), `skills` (honored in contributor mode across both `skills/` and `.agents/skills/` layouts), `provider_version`, and `system_prompt` (relative file replacing the Fabric header while keeping tool schemas, `<available_skills>`, and `stop_and_clarify` injected by the runner). Pass `--allow-missing-skills` when running an older baseline commit that predates the manifest's contributor skills, and pass `--prompt-file` to `judge_contributor.py` to replace the built-in Fabric rubric header (defaulting the middle bucket to `Partial/AdHoc`, overridable via `--middle-bucket`).
 
 ## Grading and pairing
 
