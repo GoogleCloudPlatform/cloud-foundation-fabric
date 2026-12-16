@@ -49,11 +49,11 @@ terraform {{
   required_providers {{
     google = {{
       source  = "hashicorp/google"
-      version = ">= {provider_min_version}, < {provider_max_version}" # tftest
+      version = ">= {provider_min_version}, < {provider_max_version}"
     }}
     google-beta = {{
       source  = "hashicorp/google-beta"
-      version = ">= {provider_min_version}, < {provider_max_version}" # tftest
+      version = ">= {provider_min_version}, < {provider_max_version}"
     }}
   }}
   provider_meta "google" {{
