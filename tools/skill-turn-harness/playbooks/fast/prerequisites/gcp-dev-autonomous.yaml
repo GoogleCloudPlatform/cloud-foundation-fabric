@@ -14,8 +14,10 @@
 
 # yaml-language-server: $schema=../../playbook.schema.json
 name: "FAST 0-org-setup Prereqs - Standard GCP Developer Flow (Autonomous)"
+skill: fast-prerequisites
+network: live
 timeout: 300
-agent_model: "gemini-3.5-flash"
+agent_model: "gemini-4-hydrogen"
 evaluator_model: "gemini-3.5-flash"
 tmpdir:
   link_paths:
@@ -49,7 +51,6 @@ persona:
     Your local path for output files is custom-fast-config.
     You do not have any additional static context values.
     Do not volunteer information unless explicitly asked. Answer only the question asked by the agent.
-  max_turns: 30
   success_criteria:
     llm_checks:
       - "The agent explicitly provided the final wrap-up instructions containing the commands 'terraform init' and 'terraform apply'."
