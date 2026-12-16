@@ -17,7 +17,6 @@ This module allows managing a GCE Internal Load Balancer and integrates the forw
 - [Deploying changes to load balancer configurations](#deploying-changes-to-load-balancer-configurations)
 - [Issues](#issues)
 - [Recipes](#recipes)
-- [Recipes](#recipes)
 - [Variables](#variables)
 - [Outputs](#outputs)
 <!-- END TOC -->
@@ -487,9 +486,6 @@ There are some corner cases where Terraform raises a cycle error on apply, for e
 One other issue is a `Provider produced inconsistent final plan` error which is sometimes raised when switching template version. This seems to be related to this [open provider issue](https://github.com/terraform-providers/terraform-provider-google/issues/3937), but it's relatively harmless since the resource is updated, and subsequent applies raise no errors.
 -->
 
-## Recipes
-
-- [Internal load balancer as next hop](./recipe-ilb-next-hop/)
 <!-- BEGIN TFDOC -->
 ## Recipes
 
