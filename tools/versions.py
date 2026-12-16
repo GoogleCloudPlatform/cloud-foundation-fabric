@@ -91,10 +91,6 @@ def process_file(template, file_path, context):
 
 def generate_lockfile(root_path, engine, provider_min_version, quiet=False):
   binary = ENGINE_BINARIES[engine]
-  if not shutil.which(binary):
-    raise click.ClickException(
-        f"{binary} binary not found in PATH; required to update lockfiles")
-
   lockfile_dir = root_path / "tools" / "lockfile"
   target_lockfile = lockfile_dir / f"{binary}.lock.hcl"
   if not quiet:
@@ -109,16 +105,25 @@ def generate_lockfile(root_path, engine, provider_min_version, quiet=False):
     )
     for ver_file in (tmp_dir / "versions.tf", tmp_dir / "versions.tofu"):
       if ver_file.exists():
-        pinned = re.sub(
-            r'version\s*=\s*">=[^"]+"',
+        pinned, count = re.subn(
+            r'\bversion\s*=\s*">=[^"]+"',
             f'version = "= {provider_min_version}"',
             ver_file.read_text(encoding="utf-8"),
         )
+        if count != 2:
+          raise RuntimeError(
+              f"Expected 2 provider version constraints in {ver_file.name}, "
+              f"replaced {count}")
         ver_file.write_text(pinned, encoding="utf-8")
 
     cmd = [binary, "providers", "lock"]
     cmd.extend(f"-platform={p}" for p in LOCKFILE_PLATFORMS)
-    subprocess.run(cmd, cwd=tmp_dir, check=True)
+    subprocess.run(
+        cmd,
+        cwd=tmp_dir,
+        check=True,
+        stdout=subprocess.DEVNULL if quiet else None,
+    )
     shutil.copy(tmp_dir / ".terraform.lock.hcl", target_lockfile)
 
 

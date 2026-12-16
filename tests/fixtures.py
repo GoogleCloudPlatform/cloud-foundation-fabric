@@ -37,11 +37,8 @@ PlanSummary = collections.namedtuple('PlanSummary', 'values counts outputs')
 
 def _lockfile_for_binary(binary):
   """Return the committed lockfile path matching the terraform/tofu binary."""
-  flavour = 'tofu' if Path(binary).name == 'tofu' else 'terraform'
-  lockfile = _REPO_ROOT / 'tools' / 'lockfile' / f'{flavour}.lock.hcl'
-  if lockfile.exists():
-    return lockfile
-  return _REPO_ROOT / 'tools' / 'lockfile' / '.terraform.lock.hcl'
+  flavour = 'tofu' if Path(binary).stem.startswith('tofu') else 'terraform'
+  return _REPO_ROOT / 'tools' / 'lockfile' / f'{flavour}.lock.hcl'
 
 
 def _parse_lockfile_providers(lockfile_path):
@@ -59,7 +56,10 @@ def _verify_lockfile_providers(test_path, binary):
   """
   committed = _lockfile_for_binary(binary)
   actual = test_path / '.terraform.lock.hcl'
-  if not committed.exists() or not actual.exists():
+  if not committed.exists():
+    raise RuntimeError(
+        f'Committed lockfile missing: {committed.relative_to(_REPO_ROOT)}')
+  if not actual.exists():
     return
   allowed = _parse_lockfile_providers(committed)
   used = _parse_lockfile_providers(actual)
@@ -68,7 +68,7 @@ def _verify_lockfile_providers(test_path, binary):
   }
   if unexpected:
     details = ', '.join(f'{k} ({v})' for k, v in sorted(unexpected.items()))
-    raise AssertionError(
+    raise RuntimeError(
         f'Providers not matching {committed.relative_to(_REPO_ROOT)}: '
         f'{details}. Add missing providers to tools/lockfile/ and run '
         'tools/versions.py --update-lockfile.')

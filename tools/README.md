@@ -25,7 +25,7 @@ Tools to run testing sandboxes, parse plans, and simulate/evaluate agent behavio
 Tools for version management, GCP service definitions, and release automation.
 
 - **[changelog.py](./changelog.py)**: Automates the generation and maintenance of the `CHANGELOG.md` based on Git diffs and version changes.
-- **[versions.py](./versions.py)**: Synchronizes required engine and provider version constraints across standard provider configuration files in the repository.
+- **[versions.py](./versions.py)**: Synchronizes required engine and provider version constraints across standard provider configuration files and regenerates `tools/lockfile/{terraform,tofu}.lock.hcl`.
 - **[build_service_agents.py](./build_service_agents.py)**: Parses the official Google Cloud documentation to build a structured representation of GCP service agents and their properties.
 - **[state_iam.py](./state_iam.py)**: Parses and displays authoritative IAM binding configurations directly from a local Terraform state file.
 

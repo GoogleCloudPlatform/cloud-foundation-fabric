@@ -116,4 +116,4 @@ Trade-offs:
 
 - provider-bump pull requests include diffs in `tools/lockfile/terraform.lock.hcl` and `tools/lockfile/tofu.lock.hcl`
 - adding a new provider to any test requires adding it to `tools/lockfile/` and regenerating the lockfiles before CI passes (whereas today unlisted providers are downloaded on demand)
-- maintainers updating lockfiles via `tools/versions.py` need both `terraform` and `tofu` available (or can run separate flags if only updating one)
+- maintainers updating lockfiles via `tools/versions.py` need both `terraform` and `tofu` available
