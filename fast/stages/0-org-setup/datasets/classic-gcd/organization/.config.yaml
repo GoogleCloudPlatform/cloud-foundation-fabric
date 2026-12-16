@@ -103,11 +103,13 @@ iam_by_principals:
     - roles/cloudasset.viewer
     - roles/compute.orgSecurityPolicyAdmin
     - roles/compute.orgSecurityResourceAdmin
+    - roles/securitycenter.muteConfigsEditor
   $iam_principals:service_accounts/iac-0/iac-security-ro:
     # uncomment for cooperative VPC-SC configurations
     # - roles/accesscontextmanager.policyReader
     - roles/cloudasset.viewer
     - $custom_roles:org_security_policy_viewer
+    - roles/securitycenter.muteConfigsViewer
   $iam_principals:service_accounts/iac-0/iac-vpcsc-rw:
     - roles/accesscontextmanager.policyAdmin
     - roles/cloudasset.viewer

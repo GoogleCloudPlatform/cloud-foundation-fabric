@@ -390,6 +390,33 @@ values:
     timeouts: null
     types:
     - AGENT_MANAGEMENT
+  ? google_scc_management_organization_security_health_analytics_custom_module.scc_organization_custom_module["testCustomModule"]
+  : custom_config:
+    - custom_output: []
+      description: Test custom module
+      predicate:
+      - description: null
+        expression: resource.name.startsWith("organizations/1234567890")
+        location: null
+        title: null
+      recommendation: Fix test finding
+      resource_selector:
+      - resource_types:
+        - cloudkms.googleapis.com/CryptoKey
+      severity: MEDIUM
+    display_name: testCustomModule
+    enablement_state: ENABLED
+    location: europe-west8
+    organization: '1234567890'
+    timeouts: null
+  google_scc_v2_organization_mute_config.scc_mute_configs["mute-org-test"]:
+    description: Mute test findings
+    filter: resource.parent="organizations/1234567890"
+    location: europe-west8
+    mute_config_id: mute-org-test
+    organization: '1234567890'
+    timeouts: null
+    type: DYNAMIC
   google_storage_bucket_iam_member.storage_sinks_binding["test-storage"]:
     bucket: test-prod-logs-audit-0
     condition: []
@@ -500,6 +527,8 @@ counts:
   google_resource_manager_boundary: 1
   google_resource_manager_boundary_config: 1
   google_resource_manager_capability_config: 1
+  google_scc_management_organization_security_health_analytics_custom_module: 1
+  google_scc_v2_organization_mute_config: 1
   google_storage_bucket_iam_member: 1
   google_tags_tag_binding: 1
   google_tags_tag_key_iam_binding: 4
@@ -507,7 +536,7 @@ counts:
   google_tags_tag_value_iam_binding: 4
   google_tags_tag_value_iam_member: 2
   modules: 0
-  resources: 47
+  resources: 49
 
 outputs:
   access_levels: __missing__
@@ -525,8 +554,8 @@ outputs:
   network_tag_values: {}
   organization_id: organizations/1234567890
   organization_policies_ids: __missing__
-  scc_custom_sha_modules_ids: {}
-  scc_mute_configs: {}
+  scc_custom_sha_modules_ids: __missing__
+  scc_mute_configs: __missing__
   scim_tenants: {}
   service_agents: {}
   sink_writer_identities: __missing__

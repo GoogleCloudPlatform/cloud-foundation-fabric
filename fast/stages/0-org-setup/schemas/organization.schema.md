@@ -147,6 +147,8 @@
           - **location**: *string*
           - **title**: *string*
 - **pam_entitlements**: *reference([pam_entitlements](#refs-pam_entitlements))*
+- **scc_mute_configs**: *reference([scc_mute_configs](#refs-scc_mute_configs))*
+- **scc_sha_custom_modules**: *reference([scc_sha_custom_modules](#refs-scc_sha_custom_modules))*
 - **service_agents_config**: *object*
   <br>*additional properties: false*
   - **create_agents**: *boolean*
@@ -357,3 +359,31 @@
   - **attributes_type**: *string*
     <br>*enum: ['AZURE_AD_GROUPS_MAIL', 'AZURE_AD_GROUPS_ID']*
   - **query_filter**: *string*
+- **scc_mute_configs**<a name="refs-scc_mute_configs"></a>: *object*
+  <br>*additional properties: false*
+  - **`^[a-z]([a-z0-9-]*[a-z0-9])?$`**: *object*
+    <br>*additional properties: false*
+    - **description**: *string*
+    - ⁺**filter**: *string*
+    - **location**: *string*
+      <br>*default: global*
+    - **type**: *string*
+      <br>*default: DYNAMIC*, *enum: ['DYNAMIC', 'STATIC']*
+- **scc_sha_custom_modules**<a name="refs-scc_sha_custom_modules"></a>: *object*
+  <br>*additional properties: false*
+  - **`^[a-z][a-zA-Z0-9_]*$`**: *object*
+    <br>*additional properties: false*
+    - **description**: *string*
+    - **enablement_state**: *string*
+      <br>*default: ENABLED*, *enum: ['ENABLED', 'DISABLED']*
+    - **location**: *string*
+      <br>*default: global*
+    - ⁺**predicate**: *object*
+      <br>*additional properties: false*
+      - ⁺**expression**: *string*
+    - ⁺**recommendation**: *string*
+    - ⁺**resource_selector**: *object*
+      <br>*additional properties: false*
+      - ⁺**resource_types**: *array*
+        - items: *string*
+    - ⁺**severity**: *string*

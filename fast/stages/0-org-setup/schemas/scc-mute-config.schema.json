@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SCC Mute Configurations",
+  "type": "object",
+  "additionalProperties": false,
+  "patternProperties": {
+    "^[a-z]([a-z0-9-]*[a-z0-9])?$": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "filter"
+      ],
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "filter": {
+          "type": "string"
+        },
+        "location": {
+          "type": "string",
+          "default": "global"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "DYNAMIC",
+            "STATIC"
+          ],
+          "default": "DYNAMIC"
+        }
+      }
+    }
+  }
+}

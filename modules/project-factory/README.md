@@ -47,6 +47,7 @@ The code is meant to be executed by a high level service account with powerful p
   - [IAM condition variables](#iam-condition-variables)
 - [Service agent grants outside the project](#service-agent-grants-outside-the-project)
 - [Model Armor floor settings and templates](#model-armor-floor-settings-and-templates)
+- [Security Command Center](#security-command-center)
 - [Example](#example)
 - [Files](#files)
 - [Variables](#variables)
@@ -544,6 +545,109 @@ model_armor_templates:
       data_residency_compliant: true
       enforcement_type: INSPECT_AND_BLOCK
 # tftest-file id=ma-1 path=data/projects/ai-app-0.yaml schema=project.schema.json
+```
+
+## Security Command Center
+
+Folders and projects support both inline `scc_mute_configs` and `scc_sha_custom_modules` maps as well as their corresponding `factories_config` paths, passed through to the [folder](../folder/) and [project](../project/) modules. Both support regional `location` values (resolved via `context.locations`, defaulting to `global`) and `templatestring` interpolation via `context.condition_vars`. Mute configurations run in Pass 2 so expanded `condition_vars` (such as `projects` and `folder_ids`) are available in `filter`.
+
+```hcl
+module "project-factory" {
+  source = "./fabric/modules/project-factory"
+  context = {
+    condition_vars = {
+      organization = {
+        id = "1234567890"
+      }
+    }
+    locations = {
+      scc = "eu"
+    }
+  }
+  data_defaults = {
+    billing_account = "012345-67890A-ABCDEF"
+    locations = {
+      storage = "eu"
+    }
+    prefix = "foo"
+  }
+  factories_config = {
+    basepath = "data"
+  }
+}
+# tftest files=scc-0,scc-1,scc-2,scc-3 inventory=scc.yaml
+```
+
+```yaml
+parent: folders/1234567890
+name: Security workloads
+factories_config:
+  scc_mute_configs: factories/scc-mute-configs
+  scc_sha_custom_modules: factories/scc-sha-custom-modules
+scc_mute_configs:
+  mute-folder-inline:
+    description: Mute folder findings inline
+    filter: resource.parent="organizations/${organization.id}"
+    location: $locations:scc
+scc_sha_custom_modules:
+  folderInlineModule:
+    description: Folder inline SHA custom module
+    location: $locations:scc
+    predicate:
+      expression: resource.name.startsWith("organizations/${organization.id}")
+    recommendation: Fix folder finding
+    resource_selector:
+      resource_types:
+        - cloudkms.googleapis.com/CryptoKey
+    severity: MEDIUM
+# tftest-file id=scc-0 path=data/folders/sec/.config.yaml schema=folder.schema.json
+```
+
+```yaml
+parent: $folder_ids:sec
+factories_config:
+  scc_mute_configs: factories/scc-mute-configs
+  scc_sha_custom_modules: factories/scc-sha-custom-modules
+scc_mute_configs:
+  mute-project-inline:
+    description: Mute project findings inline
+    filter: resource.project_display_name="${projects["sec-app-0"]}"
+    location: $locations:scc
+scc_sha_custom_modules:
+  projectInlineModule:
+    description: Project inline SHA custom module
+    location: $locations:scc
+    predicate:
+      expression: resource.name.startsWith("organizations/${organization.id}")
+    recommendation: Fix project finding
+    resource_selector:
+      resource_types:
+        - cloudkms.googleapis.com/CryptoKey
+    severity: HIGH
+# tftest-file id=scc-1 path=data/projects/sec-app-0.yaml schema=project.schema.json
+```
+
+```yaml
+mute-factory:
+  description: Mute findings from factory
+  filter: severity="LOW"
+  location: $locations:scc
+  type: STATIC
+# tftest-file id=scc-2 path=data/factories/scc-mute-configs/mute-factory.yaml
+```
+
+```yaml
+factoryCustomModule:
+  description: Factory SHA custom module
+  location: $locations:scc
+  predicate:
+    expression: resource.rotationPeriod > duration("2592000s")
+  recommendation: Set key rotation period
+  resource_selector:
+    resource_types:
+      - cloudkms.googleapis.com/CryptoKey
+  severity: MEDIUM
+# tftest-file id=scc-3 path=data/factories/scc-sha-custom-modules/factoryCustomModule.yaml
 ```
 
 ## Example

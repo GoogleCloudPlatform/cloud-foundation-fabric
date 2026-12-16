@@ -1145,7 +1145,7 @@ module "project" {
   prefix          = var.prefix
   parent          = var.folder_id
   scc_mute_configs = {
-    muteHighSeverity = {
+    mute-high-severity = {
       description = "Mute high severity findings"
       filter      = "severity=\"HIGH\""
       type        = "DYNAMIC"
@@ -1176,8 +1176,8 @@ module "project" {
 ```
 
 ```yaml
-# tftest-file id=mute-config-1 path=data/scc_mute_configs/muteHighSeverity.yaml schema=scc-mute-config.schema.json
-muteHighSeverity:
+# tftest-file id=mute-config-1 path=data/scc_mute_configs/mute-high-severity.yaml schema=scc-mute-config.schema.json
+mute-high-severity:
   description: "Mute high severity findings"
   filter: "severity=\"HIGH\""
   type: "DYNAMIC"
@@ -2713,7 +2713,7 @@ module "project" {
 | [project_reuse](variables.tf#L344) | Reuse existing project if not null. If name and number are not passed in, a data source is used. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
 | [quotas](variables-quotas.tf#L17) | Service quota configuration. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [scc_mute_configs](variables-scc.tf#L17) | SCC mute configurations keyed by name. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [scc_sha_custom_modules](variables-scc.tf#L28) | SCC custom modules keyed by module name. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [scc_sha_custom_modules](variables-scc.tf#L29) | SCC custom modules keyed by module name. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [service_agents_config](variables.tf#L364) | Automatic service agent configuration options. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [service_agents_folder_bindings](variables-iam.tf#L134) | Additive IAM bindings for this project's service agents on external folders, in key => binding format. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [service_agents_project_bindings](variables-iam.tf#L150) | Additive IAM bindings for this project's service agents on external projects, in key => binding format. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
@@ -2755,14 +2755,15 @@ module "project" {
 | [quota_configs](outputs.tf#L185) | Quota configurations. |  |
 | [quotas](outputs.tf#L196) | Quota resources. |  |
 | [scc_custom_sha_modules_ids](outputs.tf#L201) | Map of SCC CUSTOM SHA MODULES => ID in the project. |  |
-| [service_agents](outputs.tf#L206) | List of all (active) service agents for this project. |  |
-| [services](outputs.tf#L217) | Service APIs to enable in the project. |  |
-| [sink_writer_identities](outputs.tf#L226) | Writer identities created for each sink. |  |
-| [tag_keys](outputs.tf#L233) | Tag key resources. |  |
-| [tag_values](outputs.tf#L242) | Tag value resources. |  |
-| [workload_identity_pool_ids](outputs.tf#L250) | Workload identity provider ids. |  |
-| [workload_identity_provider_ids](outputs.tf#L257) | Workload identity provider attributes. |  |
-| [workload_identity_providers](outputs.tf#L265) | Workload identity provider attributes. |  |
+| [scc_mute_configs](outputs.tf#L206) | SCC mute configurations. |  |
+| [service_agents](outputs.tf#L211) | List of all (active) service agents for this project. |  |
+| [services](outputs.tf#L222) | Service APIs to enable in the project. |  |
+| [sink_writer_identities](outputs.tf#L231) | Writer identities created for each sink. |  |
+| [tag_keys](outputs.tf#L238) | Tag key resources. |  |
+| [tag_values](outputs.tf#L247) | Tag value resources. |  |
+| [workload_identity_pool_ids](outputs.tf#L255) | Workload identity provider ids. |  |
+| [workload_identity_provider_ids](outputs.tf#L262) | Workload identity provider attributes. |  |
+| [workload_identity_providers](outputs.tf#L270) | Workload identity provider attributes. |  |
 
 ## Fixtures
 
