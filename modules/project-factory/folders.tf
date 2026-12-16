@@ -70,6 +70,7 @@ module "folder-1" {
     if contains(["scc_sha_custom_modules"], k)
   }
   pam_entitlements        = lookup(each.value, "pam_entitlements", {})
+  scc_sha_custom_modules  = lookup(each.value, "scc_sha_custom_modules", {})
   assured_workload_config = lookup(each.value, "assured_workload_config", null)
   logging_settings = anytrue([
     try(each.value.logging.storage_location, null) != null,
@@ -96,7 +97,7 @@ module "folder-1-iam" {
       ? v :
       "${var.factories_config.basepath}/${v}"
     ), null)
-    if contains(["pam_entitlements", "org_policies"], k)
+    if contains(["pam_entitlements", "org_policies", "scc_mute_configs"], k)
   }
   autokey_config                = lookup(each.value, "autokey_config", null)
   cloud_armor_policy            = lookup(each.value, "cloud_armor_policy", null)
@@ -112,6 +113,7 @@ module "folder-1-iam" {
   logging_data_access           = lookup(each.value, "data_access_logs", {})
   logging_sinks                 = try(each.value.logging.sinks, {})
   model_armor_floor_setting     = lookup(each.value, "model_armor_floor_setting", null)
+  scc_mute_configs              = lookup(each.value, "scc_mute_configs", {})
   tag_bindings                  = lookup(each.value, "tag_bindings", {})
   context = merge(local.ctx, {
     condition_vars = merge(
@@ -163,6 +165,7 @@ module "folder-2" {
     if contains(["scc_sha_custom_modules"], k)
   }
   pam_entitlements        = lookup(each.value, "pam_entitlements", {})
+  scc_sha_custom_modules  = lookup(each.value, "scc_sha_custom_modules", {})
   assured_workload_config = lookup(each.value, "assured_workload_config", null)
   logging_settings = anytrue([
     try(each.value.logging.storage_location, null) != null,
@@ -194,7 +197,7 @@ module "folder-2-iam" {
       ? v :
       "${var.factories_config.basepath}/${v}"
     ), null)
-    if contains(["pam_entitlements", "org_policies"], k)
+    if contains(["pam_entitlements", "org_policies", "scc_mute_configs"], k)
   }
   autokey_config                = lookup(each.value, "autokey_config", null)
   cloud_armor_policy            = lookup(each.value, "cloud_armor_policy", null)
@@ -210,6 +213,7 @@ module "folder-2-iam" {
   logging_data_access           = lookup(each.value, "data_access_logs", {})
   logging_sinks                 = try(each.value.logging.sinks, {})
   model_armor_floor_setting     = lookup(each.value, "model_armor_floor_setting", null)
+  scc_mute_configs              = lookup(each.value, "scc_mute_configs", {})
   tag_bindings                  = lookup(each.value, "tag_bindings", {})
   context = merge(local.ctx, {
     folder_ids = merge(local.ctx.folder_ids, {
@@ -264,6 +268,7 @@ module "folder-3" {
     if contains(["scc_sha_custom_modules"], k)
   }
   pam_entitlements        = lookup(each.value, "pam_entitlements", {})
+  scc_sha_custom_modules  = lookup(each.value, "scc_sha_custom_modules", {})
   assured_workload_config = lookup(each.value, "assured_workload_config", null)
   logging_settings = anytrue([
     try(each.value.logging.storage_location, null) != null,
@@ -295,7 +300,7 @@ module "folder-3-iam" {
       ? v :
       "${var.factories_config.basepath}/${v}"
     ), null)
-    if contains(["pam_entitlements", "org_policies"], k)
+    if contains(["pam_entitlements", "org_policies", "scc_mute_configs"], k)
   }
   autokey_config                = lookup(each.value, "autokey_config", null)
   cloud_armor_policy            = lookup(each.value, "cloud_armor_policy", null)
@@ -311,6 +316,7 @@ module "folder-3-iam" {
   logging_data_access           = lookup(each.value, "data_access_logs", {})
   logging_sinks                 = try(each.value.logging.sinks, {})
   model_armor_floor_setting     = lookup(each.value, "model_armor_floor_setting", null)
+  scc_mute_configs              = lookup(each.value, "scc_mute_configs", {})
   tag_bindings                  = lookup(each.value, "tag_bindings", {})
   context = merge(local.ctx, {
     folder_ids = merge(local.ctx.folder_ids, {
@@ -365,6 +371,7 @@ module "folder-4" {
     if contains(["scc_sha_custom_modules"], k)
   }
   pam_entitlements        = lookup(each.value, "pam_entitlements", {})
+  scc_sha_custom_modules  = lookup(each.value, "scc_sha_custom_modules", {})
   assured_workload_config = lookup(each.value, "assured_workload_config", null)
   logging_settings = anytrue([
     try(each.value.logging.storage_location, null) != null,
@@ -396,7 +403,7 @@ module "folder-4-iam" {
       ? v :
       "${var.factories_config.basepath}/${v}"
     ), null)
-    if contains(["pam_entitlements", "org_policies"], k)
+    if contains(["pam_entitlements", "org_policies", "scc_mute_configs"], k)
   }
   autokey_config                = lookup(each.value, "autokey_config", null)
   cloud_armor_policy            = lookup(each.value, "cloud_armor_policy", null)
@@ -411,6 +418,7 @@ module "folder-4-iam" {
   logging_data_access           = lookup(each.value, "data_access_logs", {})
   logging_sinks                 = try(each.value.logging.sinks, {})
   model_armor_floor_setting     = lookup(each.value, "model_armor_floor_setting", null)
+  scc_mute_configs              = lookup(each.value, "scc_mute_configs", {})
   tag_bindings                  = lookup(each.value, "tag_bindings", {})
   iam_deny_policies             = lookup(each.value, "iam_deny_policies", {})
   context = merge(local.ctx, {

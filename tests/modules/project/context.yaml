@@ -404,6 +404,35 @@ values:
     timeouts: null
     types:
     - AGENT_MANAGEMENT
+  google_scc_management_project_security_health_analytics_custom_module.scc_project_custom_module["testCustomModule"]:
+    custom_config:
+    - custom_output: []
+      description: Test custom module
+      predicate:
+      - description: null
+        expression: resource.name.startsWith("organizations/1234567890")
+        location: null
+        title: null
+      recommendation: Fix test finding
+      resource_selector:
+      - resource_types:
+        - cloudkms.googleapis.com/CryptoKey
+      severity: MEDIUM
+    deletion_policy: DELETE
+    display_name: testCustomModule
+    enablement_state: ENABLED
+    location: europe-west8
+    project: my-project
+    timeouts: null
+  google_scc_v2_project_mute_config.scc_mute_configs["mute-project-test"]:
+    deletion_policy: DELETE
+    description: Mute test findings
+    filter: resource.parent="organizations/1234567890"
+    location: europe-west8
+    mute_config_id: mute-project-test
+    project: my-project
+    timeouts: null
+    type: DYNAMIC
   google_tags_tag_binding.binding["bar"]:
     tag_value: tagValues/1234567891
     timeouts: null
@@ -520,13 +549,15 @@ counts:
   google_project_service: 1
   google_pubsub_topic_iam_member: 1
   google_resource_manager_capability_config: 2
+  google_scc_management_project_security_health_analytics_custom_module: 1
+  google_scc_v2_project_mute_config: 1
   google_tags_tag_binding: 3
   google_tags_tag_key_iam_binding: 4
   google_tags_tag_key_iam_member: 3
   google_tags_tag_value_iam_binding: 4
   google_tags_tag_value_iam_member: 2
   modules: 0
-  resources: 53
+  resources: 55
 
 outputs:
   alert_ids: __missing__
@@ -551,7 +582,8 @@ outputs:
   project_id: my-project
   quota_configs: __missing__
   quotas: __missing__
-  scc_custom_sha_modules_ids: {}
+  scc_custom_sha_modules_ids: __missing__
+  scc_mute_configs: __missing__
   service_agents: __missing__
   services:
   - compute.googleapis.com

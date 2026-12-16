@@ -179,7 +179,9 @@ locals {
         )
         : local.data_defaults.defaults.project_reuse
       )
-      quotas = try(v.quotas, {})
+      quotas                 = try(v.quotas, {})
+      scc_mute_configs       = try(v.scc_mute_configs, {})
+      scc_sha_custom_modules = try(v.scc_sha_custom_modules, {})
       service_encryption_key_ids = coalesce( # type: map(list(string))
         local.data_defaults.overrides.service_encryption_key_ids,
         try(v.service_encryption_key_ids, null),
