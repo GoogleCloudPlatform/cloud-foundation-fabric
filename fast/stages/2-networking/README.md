@@ -67,6 +67,7 @@ It currently implements the following:
 - **Hub and spoke (w/ NVA as NCC Router Appliance)**: Environment-based VPCs attached to two NCC hubs, with multi-region NVAs peering via BGP with Cloud Routers as Router Appliance spokes; traffic inspection without load balancers or static routes, with regional affinity and cross-region failover ([dataset](./datasets/hub-and-spokes-nva-ncc/))
 - **Hub and spoke (w/ VPC Peering)**: Environment-based VPCs interconnected through VPC peering, resulting in full isolation between spokes ([dataset](./datasets/hub-and-spokes-peerings/))
 - **Hub and spoke (w/ VPN)**: Environment-based VPCs interconnected through HA VPN, with full routing line-of-sight between spokes ([dataset](./datasets/hub-and-spokes-vpns/))
+- **Minimal**: Single Shared VPC in one host project directly under the `Networking` folder, with Private Google Access DNS, a regional Private Service Connect endpoint and commented templates for Cloud NAT, HA VPN and DNS forwarding ([dataset](./datasets/minimal/))
 
 ### Defaults file
 

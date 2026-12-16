@@ -1,0 +1,59 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# yaml-language-server: $schema=../../../../schemas/vpc.schema.json
+
+project_id: $project_ids:net-0
+name: main-0
+delete_default_routes_on_create: true
+create_googleapis_routes:
+  private: true
+  restricted: true
+mtu: 1500
+routes:
+  default:
+    dest_range: 0.0.0.0/0
+    next_hop_type: "gateway"
+    next_hop: "default-internet-gateway"
+# Uncomment nat_config when private VPC workloads (such as Cloud Run with
+# ALL_TRAFFIC Direct VPC egress or agents egressing through Agent Gateway)
+# require outbound access to non-Google public internet endpoints:
+# nat_config:
+#   nat-primary:
+#     region: $locations:primary
+# Uncomment routers when enabling the HA VPN in vpcs/main/vpns/onprem.yaml:
+# routers:
+#   hybrid-connectivity-router:
+#     region: $locations:primary
+#     asn: 64514
+#     # Custom route advertisements for Cloud DNS and Google APIs (optional):
+#     custom_advertise:
+#       all_subnets: true
+#       ip_ranges:
+#         # Cloud DNS forwarding query source range
+#         "35.199.192.0/19": "cloud-dns-resolver"
+#         # Private Google Access routes
+#         "199.36.153.8/30": "private-googleapis-com"
+#         "199.36.153.4/30": "restricted-googleapis-com"
+#         # Include when pscallapis is enabled in psc-endpoints.yaml
+#         "10.0.250.1/32": "psc-all-apis"
+# Uncomment dns_policy to enable Cloud DNS logging and inbound forwarding
+# (for on-premises resolvers querying private zones in this VPC):
+# dns_policy:
+#   inbound: true
+#   logging: true
+# factory-vpns.tf does not skip null YAML documents; remove this line together
+# with uncommenting vpcs/main/vpns/onprem.yaml and the routers block above.
+factories_config:
+  vpns: "none"
