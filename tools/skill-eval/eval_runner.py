@@ -75,21 +75,30 @@ def _validate_out_dir(out_dir: Path, *repo_dirs: Path) -> Path:
   return resolved
 
 
-def _snapshot_exclude_paths(skill_context: str,
-                            skill_src: Path | None) -> list[str]:
+def _snapshot_exclude_paths(
+    skill_context: str,
+    skill_src: Path | None,
+    extra_exclude_paths: list[str] | tuple[str, ...] | None = None,
+) -> list[str]:
   """Return repo-relative paths to strip from every materialized snapshot.
 
-  Always strips `tools/skill-eval` and `tools/skill-turn-harness` so evaluation
-  suites, fixtures, and verifiers can never leak into a mounted workspace when
-  evaluating commits that contain the harness itself. Additionally strips
-  `skills/`, `AGENTS.md`, `GEMINI.md`, `agents-cli-extension.yaml`, `.agents`,
-  and `.claude` when running bare (`none`) or overlaying `--skill-src`. Legacy
+  Always strips `tools/skill-eval`, `tools/skill-turn-harness`, and any
+  manifest-declared `exclude_paths` so evaluation suites, fixtures, and
+  verifiers can never leak into a mounted workspace when evaluating commits
+  that contain the harness or suite itself. Additionally strips `skills/`,
+  `AGENTS.md`, `GEMINI.md`, `agents-cli-extension.yaml`, `.agents`, and
+  `.claude` when running bare (`none`) or overlaying `--skill-src`. Legacy
   `--skill-context fabric` keeps snapshot skill files intact so it can inline
   them directly.
   """
   paths = list(SNAPSHOT_ALWAYS_EXCLUDE_PATHS)
+  for rel in (extra_exclude_paths or ()):
+    if rel and rel not in paths:
+      paths.append(rel)
   if skill_src is not None or skill_context == 'none':
-    paths.extend(SNAPSHOT_SKILL_EXCLUDE_PATHS)
+    for rel in SNAPSHOT_SKILL_EXCLUDE_PATHS:
+      if rel not in paths:
+        paths.append(rel)
   return paths
 
 
@@ -159,7 +168,8 @@ def _resolve_commit_sha(fabric_repo: Path, ref: str) -> str:
 def _load_all_items(manifest_path: Path) -> tuple[dict, list[dict]]:
   manifest = yaml.safe_load(manifest_path.read_text(encoding='utf-8'))
   base = manifest_path.parent
-  default_commit = (manifest.get('fabric_repo') or {}).get('master_commit')
+  repo_cfg = manifest.get('repo') or manifest.get('fabric_repo') or {}
+  default_commit = repo_cfg.get('master_commit')
   default_skills = manifest.get('skills')
   all_items = []
   for slice_name, cfg in manifest['slices'].items():
@@ -212,6 +222,7 @@ def _prepare_item_workspace(
     schema_index: provider_schema.ProviderSchemaIndex | None = None,
     extra_ro_mounts: dict[str, Path] | None = None,
     agents_md_path: Path | None = None,
+    contributor_virtual_root: Path = Path('/workspace/cloud-foundation-fabric'),
 ) -> pi_tools.WorkspaceSandbox:
   """Prepare the directory and bubblewrap sandbox for one item."""
   if work_dir.exists():
@@ -224,7 +235,7 @@ def _prepare_item_workspace(
         writable=False,
         extra_ro_mounts=extra_ro_mounts,
         schema_index=schema_index,
-        virtual_root=Path('/workspace/cloud-foundation-fabric'),
+        virtual_root=contributor_virtual_root,
     )
 
   if mode == 'contributor_editable':
@@ -245,7 +256,7 @@ def _prepare_item_workspace(
         readonly_prefixes=item.get('readonly_paths', []),
         extra_ro_mounts=extra_ro_mounts,
         schema_index=schema_index,
-        virtual_root=Path('/workspace/cloud-foundation-fabric'),
+        virtual_root=contributor_virtual_root,
     )
 
   # User-surface mode: empty writable workspace (optionally seeded from
@@ -301,8 +312,10 @@ def main():
   parser = argparse.ArgumentParser(
       description='Run frozen Cloud Foundation Fabric skill evaluation suite.')
   parser.add_argument('--manifest', default=default_manifest)
-  parser.add_argument('--fabric-repo', default=None,
-                      help='Override cloud-foundation-fabric repo path.')
+  parser.add_argument(
+      '--fabric-repo', '--repo', dest='fabric_repo', default=None,
+      help='Override target git repository path (default: current Fabric repo '
+      'or manifest repo.default_local_path).')
   parser.add_argument('--base-url', default='http://127.0.0.1:8000/v1')
   parser.add_argument('--api-key',
                       default=os.environ.get('OPENAI_API_KEY', 'local'))
@@ -314,9 +327,13 @@ def main():
                       default='none')
   parser.add_argument(
       '--skill-src', default=None,
-      help='Path to a Fabric checkout (with skills/ and optional AGENTS.md) '
-      'or skills/ directory to mount via pi-style <available_skills> instead '
-      'of snapshot legacy skills.')
+      help='Path to a repo checkout (with skills/ or .agents/skills/ and '
+      'optional AGENTS.md) or skills directory to mount via pi-style '
+      '<available_skills> instead of snapshot skills.')
+  parser.add_argument(
+      '--allow-missing-skills', action='store_true',
+      help='Skip manifest-declared contributor skills missing from '
+      '--skill-src (useful when running older baseline commits).')
   parser.add_argument('--max-turns', type=int, default=100)
   parser.add_argument(
       '--max-nudges', type=int, default=3,
@@ -350,9 +367,9 @@ def main():
       'to reach --max-tokens inside it, or a cap-out is recorded as a timeout '
       'error.')
   parser.add_argument(
-      '--provider-version', default='8.10.0',
-      help='Offline google/google-beta schema version the frozen items were '
-      'built against (default: 8.10.0).')
+      '--provider-version', default=None,
+      help='Offline google/google-beta schema version (defaults to manifest '
+      'provider_version or 8.10.0).')
   parser.add_argument('--resume', action='store_true',
                       help='Reuse existing runs/<ID>.json files in --out-dir.')
   parser.add_argument(
@@ -390,16 +407,32 @@ def main():
     print(f'No items matched --items={args.items}', file=sys.stderr)
     sys.exit(2)
 
+  repo_cfg = manifest.get('repo') or manifest.get('fabric_repo') or {}
   if args.fabric_repo:
     fabric_repo = Path(args.fabric_repo).expanduser().resolve()
-  elif (REPO_ROOT / '.git').exists():
+  elif not manifest.get('repo') and (REPO_ROOT / '.git').exists():
     fabric_repo = REPO_ROOT
+  elif repo_cfg.get('default_local_path'):
+    fabric_repo = Path(repo_cfg['default_local_path']).expanduser().resolve()
   else:
-    fabric_repo = Path(
-        manifest['fabric_repo']['default_local_path']).expanduser().resolve()
-  if not (fabric_repo / '.git').exists():
-    print(f'Fabric git repo not found at {fabric_repo}', file=sys.stderr)
+    print(
+        'Target git repo not specified (pass --repo or set '
+        'repo.default_local_path in manifest).', file=sys.stderr)
     sys.exit(2)
+  if not (fabric_repo / '.git').exists():
+    print(f'Target git repo not found at {fabric_repo}', file=sys.stderr)
+    sys.exit(2)
+  repo_name = (
+      repo_cfg.get('name') or
+      (fabric_repo.name if manifest.get('repo') else 'cloud-foundation-fabric'))
+  contrib_vroot = Path('/workspace') / repo_name
+  repo_prompt = None
+  if manifest.get('system_prompt'):
+    sp_path = (manifest_path.parent / manifest['system_prompt']).resolve()
+    if not sp_path.is_file():
+      print(f'Manifest system_prompt not found: {sp_path}', file=sys.stderr)
+      sys.exit(2)
+    repo_prompt = sp_path.read_text(encoding='utf-8')
 
   try:
     out_dir = _validate_out_dir(Path(args.out_dir), REPO_ROOT, fabric_repo)
@@ -439,7 +472,11 @@ def main():
     if raw_ref not in resolved_refs:
       resolved_refs[raw_ref] = _resolve_commit_sha(fabric_repo, raw_ref)
   commits = sorted(set(resolved_refs.values()))
-  exclude_paths = _snapshot_exclude_paths(args.skill_context, skill_src_path)
+  exclude_paths = _snapshot_exclude_paths(
+      args.skill_context,
+      skill_src_path,
+      extra_exclude_paths=manifest.get('exclude_paths'),
+  )
   print(f'Selected {len(selected)} items across {len(commits)} pinned commits.')
   snapshots = {}
   for sha in commits:
@@ -448,11 +485,11 @@ def main():
         fabric_repo, sha, snap_dir, exclude_paths=exclude_paths)
     print('ok')
 
-  print(
-      f'Loading offline provider schema index '
-      f'({args.provider_version or "auto"}) ...', end=' ', flush=True)
-  schema_index = provider_schema.ProviderSchemaIndex(
-      version=args.provider_version)
+  provider_version = (args.provider_version or
+                      manifest.get('provider_version') or '8.10.0')
+  print(f'Loading offline provider schema index ({provider_version}) ...',
+        end=' ', flush=True)
+  schema_index = provider_schema.ProviderSchemaIndex(version=provider_version)
   print(f'ok ({schema_index.version})')
 
   if args.dry_run:
@@ -464,8 +501,7 @@ def main():
       sha = resolved_refs[raw_ref]
       skill_note = ''
       if skill_src_path is not None:
-        vroot = (Path('/workspace') if mode == 'user' else
-                 Path('/workspace/cloud-foundation-fabric'))
+        vroot = Path('/workspace') if mode == 'user' else contrib_vroot
         _, avail, agents_ctx = fabric_tools.prepare_skill_src(
             skill_src=skill_src_path,
             mode=mode,
@@ -474,6 +510,7 @@ def main():
             bundle_cache_dir=skill_cache_dir / sha[:12],
             virtual_root=vroot,
             skill_names=it.get('_skill_names'),
+            allow_missing_skills=args.allow_missing_skills,
         )
         snames = ','.join(s['name'] for s in avail)
         skill_note = f', skills=[{snames}], agents_md={bool(agents_ctx)}'
@@ -572,8 +609,7 @@ def main():
     sha = resolved_refs[raw_ref]
     snapshot = snapshots[sha]
     work_dir = ws_root / item_id
-    vroot = (Path('/workspace')
-             if mode == 'user' else Path('/workspace/cloud-foundation-fabric'))
+    vroot = Path('/workspace') if mode == 'user' else contrib_vroot
 
     extra_ro_mounts: dict[str, Path] | None = None
     available_skills: list[dict] | None = None
@@ -589,6 +625,7 @@ def main():
                 bundle_cache_dir=skill_cache_dir / sha[:12],
                 virtual_root=vroot,
                 skill_names=it.get('_skill_names'),
+                allow_missing_skills=args.allow_missing_skills,
             ))
     elif args.skill_context == 'fabric':
       skill_ctx = _build_skill_context(
@@ -602,12 +639,14 @@ def main():
         schema_index=schema_index,
         extra_ro_mounts=extra_ro_mounts,
         agents_md_path=agents_md_src,
+        contributor_virtual_root=contrib_vroot,
     )
     sys_prompt = fabric_tools.build_system_prompt(
         mode,
         cwd=str(sandbox.virtual_root),
         skill_context=skill_ctx,
         available_skills=available_skills,
+        repo_prompt=repo_prompt,
     )
     tools = fabric_tools.tool_schemas(writable=(mode != 'contributor'))
 

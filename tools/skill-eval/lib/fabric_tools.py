@@ -876,6 +876,7 @@ def prepare_skill_src(
     virtual_root: Path,
     release_tag: str | None = None,
     skill_names: list[str] | tuple[str, ...] | None = None,
+    allow_missing_skills: bool = False,
 ) -> tuple[dict[str, Path], list[dict], str]:
   """Prepare `pi`-style read-only skill mounts, `<available_skills>`, and `AGENTS.md`.
 
@@ -898,8 +899,15 @@ def prepare_skill_src(
   src_root = Path(skill_src).expanduser().resolve()
   if not src_root.is_dir():
     raise FileNotFoundError(f'--skill-src directory not found: {src_root}')
-  skills_root = src_root / 'skills' if (src_root /
-                                        'skills').is_dir() else src_root
+  if (src_root / 'skills').is_dir():
+    skills_root = src_root / 'skills'
+    skills_rel = 'skills'
+  elif (src_root / '.agents' / 'skills').is_dir():
+    skills_root = src_root / '.agents' / 'skills'
+    skills_rel = '.agents/skills'
+  else:
+    skills_root = src_root
+    skills_rel = 'skills'
   project_doc_path = None
   for doc_name in ('AGENTS.md', 'GEMINI.md'):
     cand = src_root / doc_name
@@ -991,28 +999,48 @@ def prepare_skill_src(
     return extra_ro_mounts, available_skills, ''
 
   # Contributor / PR review / contributor_editable mode.
-  extra_ro_mounts['skills'] = skills_root.resolve()
   if mode == 'contributor' and project_doc_path is not None:
     extra_ro_mounts[project_doc_path.name] = project_doc_path.resolve()
-  # Flat prefix-grouped layout: repo-facing skills under skills/cff-*/.
-  discovered = [(child.name, child.resolve())
-                for child in sorted(skills_root.iterdir())
-                if child.is_dir() and child.name.startswith('cff-') and
-                (child / 'SKILL.md').is_file()]
-  if not discovered:
-    # Four-bucket layout: skills/{contributor,maintainer}/*/.
-    discovered = _discover_bucket_skills(skills_root,
-                                         ('contributor', 'maintainer'))
-  if not discovered:
-    # Legacy layout: skills/contributing/ and skills/maintenance/*/
-    legacy_contrib = skills_root / 'contributing'
-    if (legacy_contrib / 'SKILL.md').is_file():
-      discovered.append(('contributing', legacy_contrib.resolve()))
-    discovered.extend(_discover_bucket_skills(skills_root, ('maintenance',)))
-  if not discovered:
-    for child in sorted(skills_root.iterdir()):
-      if child.is_dir() and (child / 'SKILL.md').is_file():
-        discovered.append((child.name, child.resolve()))
+  discovered: list[tuple[str, Path]] = []
+  if skill_names is not None:
+    for wanted in skill_names:
+      found_pair = None
+      for rel_cand, cand in (
+          (wanted, skills_root / wanted),
+          (f'contributor/{wanted}', skills_root / 'contributor' / wanted),
+          (f'maintainer/{wanted}', skills_root / 'maintainer' / wanted),
+      ):
+        if (cand / 'SKILL.md').is_file():
+          found_pair = (rel_cand, cand.resolve())
+          break
+      if found_pair is None:
+        if allow_missing_skills:
+          continue
+        raise FileNotFoundError(
+            f'Requested skill {wanted!r} not found under {skills_root}')
+      discovered.append(found_pair)
+  else:
+    # Flat prefix-grouped layout: repo-facing skills under skills/cff-*/.
+    discovered = [(child.name, child.resolve())
+                  for child in sorted(skills_root.iterdir())
+                  if child.is_dir() and child.name.startswith('cff-') and
+                  (child / 'SKILL.md').is_file()]
+    if not discovered:
+      # Four-bucket layout: skills/{contributor,maintainer}/*/.
+      discovered = _discover_bucket_skills(skills_root,
+                                           ('contributor', 'maintainer'))
+    if not discovered:
+      # Legacy layout: skills/contributing/ and skills/maintenance/*/
+      legacy_contrib = skills_root / 'contributing'
+      if (legacy_contrib / 'SKILL.md').is_file():
+        discovered.append(('contributing', legacy_contrib.resolve()))
+      discovered.extend(_discover_bucket_skills(skills_root, ('maintenance',)))
+    if not discovered:
+      for child in sorted(skills_root.iterdir()):
+        if child.is_dir() and (child / 'SKILL.md').is_file():
+          discovered.append((child.name, child.resolve()))
+  if skills_root != src_root or discovered:
+    extra_ro_mounts[skills_rel] = skills_root.resolve()
   for rel_dir, sdir in discovered:
     fm = parse_skill_frontmatter(sdir / 'SKILL.md')
     name = str(fm.get('name') or sdir.name)
@@ -1020,7 +1048,7 @@ def prepare_skill_src(
     available_skills.append({
         'name': name,
         'description': desc,
-        'path': str(virtual_root / 'skills' / rel_dir / 'SKILL.md'),
+        'path': str(virtual_root / skills_rel / rel_dir / 'SKILL.md'),
     })
 
   agents_ctx = ''
@@ -1066,6 +1094,7 @@ def build_system_prompt(
     skill_context: str = '',
     available_skills: list[dict] | None = None,
     prompt_style: str = 'standard',
+    repo_prompt: str | None = None,
 ) -> str:
   """Build a pi-aligned system prompt for Fabric contributor or user modes."""
   writable = mode != 'contributor'
@@ -1082,6 +1111,24 @@ def build_system_prompt(
       '- provider_schema: Inspect offline Terraform hashicorp/google and hashicorp/google-beta resource schemas and upstream doc notes',
       '- stop_and_clarify: Stop and explain missing requirements, contradictions, unsupported features, or scope/boundary conflicts',
   ])
+
+  if repo_prompt is not None:
+    prompt = (repo_prompt.rstrip() + '\n\nAvailable tools:\n' +
+              '\n'.join(tool_lines) + '\n')
+    if available_skills:
+      prompt += (
+          '\n- Check <available_skills> first: when a listed skill matches '
+          'your task, use read to load its SKILL.md and then read only the '
+          'relative reference files inside it that apply to your task '
+          '(resolving relative paths against the parent directory of '
+          'SKILL.md).\n')
+    if cwd:
+      prompt += f'\nCurrent working directory: {cwd}\n'
+    if available_skills:
+      prompt += format_available_skills_block(available_skills)
+    if skill_context:
+      prompt += skill_context
+    return prompt
 
   if mode == 'user':
     bash_suffix = (' and for running terraform fmt, terraform init -upgrade, '
