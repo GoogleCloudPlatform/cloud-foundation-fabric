@@ -16,7 +16,6 @@
 
 resource "google_cloud_run_v2_worker_pool" "default_unmanaged" {
   count               = var.type == "WORKERPOOL" && !var.managed_revision ? 1 : 0
-  provider            = google-beta
   project             = local.project_id
   location            = local.location
   name                = var.name
