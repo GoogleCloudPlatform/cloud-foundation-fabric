@@ -103,14 +103,12 @@ locals {
 }
 
 resource "google_compute_shared_vpc_host_project" "shared_vpc_host" {
-  provider   = google-beta
   count      = local.svpc_host_config.enabled ? 1 : 0
   project    = local.project.project_id
   depends_on = [google_project_service.project_services]
 }
 
 resource "google_compute_shared_vpc_service_project" "service_projects" {
-  provider = google-beta
   for_each = toset(local.svpc_host_config.service_projects)
   host_project = lookup(
     local.ctx.project_ids,
@@ -122,8 +120,7 @@ resource "google_compute_shared_vpc_service_project" "service_projects" {
 }
 
 resource "google_compute_shared_vpc_service_project" "shared_vpc_service" {
-  provider = google-beta
-  count    = var.shared_vpc_service_config.host_project != null ? 1 : 0
+  count = var.shared_vpc_service_config.host_project != null ? 1 : 0
   host_project = lookup(
     local.ctx.project_ids,
     var.shared_vpc_service_config.host_project,

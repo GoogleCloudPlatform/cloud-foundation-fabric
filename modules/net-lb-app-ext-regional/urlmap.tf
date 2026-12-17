@@ -23,7 +23,6 @@ locals {
 }
 
 resource "google_compute_region_url_map" "default" {
-  provider    = google-beta
   project     = local.project_id
   name        = var.name
   region      = local.region

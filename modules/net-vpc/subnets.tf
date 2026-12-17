@@ -389,7 +389,6 @@ resource "google_compute_subnetwork_iam_member" "bindings" {
 }
 
 resource "google_compute_network_attachment" "default" {
-  provider    = google-beta
   for_each    = var.network_attachments
   project     = local.project_id
   region      = google_compute_subnetwork.subnetwork[each.value.subnet].region

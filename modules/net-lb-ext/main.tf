@@ -48,7 +48,6 @@ moved {
 
 resource "google_compute_forwarding_rule" "default" {
   for_each    = var.forwarding_rules_config
-  provider    = google-beta
   project     = local.project_id
   region      = local.region
   name        = coalesce(each.value.name, each.key == "" ? var.name : "${var.name}-${each.key}")
