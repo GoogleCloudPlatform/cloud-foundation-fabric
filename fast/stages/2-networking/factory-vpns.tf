@@ -42,13 +42,17 @@ locals {
     ]...),
     {}
   )
+  _vpns_decoded = {
+    for k, v in local._vpns_files : k => yamldecode(file(v.path))
+  }
   _vpns_preprocess = {
-    for k, v in local._vpns_files : k => merge(
-      yamldecode(file(v.path)),
+    for k, v in local._vpns_decoded : k => merge(
+      v,
       {
-        vpc_name = v.vpc_key
+        vpc_name = local._vpns_files[k].vpc_key
       }
     )
+    if v != null
   }
   ctx_gateways = { for k, v in google_compute_ha_vpn_gateway.default : k => v.id }
   vpns = {
