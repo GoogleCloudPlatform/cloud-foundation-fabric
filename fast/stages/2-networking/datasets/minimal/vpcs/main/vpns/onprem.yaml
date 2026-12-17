@@ -14,9 +14,8 @@
 
 ---
 # Optional HA VPN connection to on-premises. To enable:
-# 1. Remove factories_config.vpns: "none" in ../.config.yaml.
-# 2. Uncomment routers.hybrid-connectivity-router in ../.config.yaml.
-# 3. Uncomment the block below and replace peer IP, ASNs, BGP ranges and
+# 1. Uncomment routers.hybrid-connectivity-router in ../.config.yaml.
+# 2. Uncomment the block below and replace peer IP, ASNs, BGP ranges and
 #    shared secrets (or omit shared_secret.value to let Terraform generate one).
 
 # yaml-language-server: $schema=../../../../../schemas/vpn.schema.json
