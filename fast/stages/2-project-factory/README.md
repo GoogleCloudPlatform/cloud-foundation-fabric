@@ -346,6 +346,12 @@ services:
   # enable all services used by service accounts in this project
 ```
 
+Generated provider files intentionally set only `impersonate_service_account` (no `billing_project` or `user_project_override`). Client-based APIs (such as Discovery Engine or Cloud DLP) check API enablement and quota against the impersonated service account's home project by default, returning `403 SERVICE_DISABLED` if the API is only enabled on the target project:
+
+- Enable the required APIs in the controlling project (preferred for centralized control), or use a dedicated controlling project per team or domain.
+- Or create the automation service accounts inside the target project itself so their home project matches the workload APIs.
+- Or override at runtime with `USER_PROJECT_OVERRIDE=true` and `GOOGLE_BILLING_PROJECT=<project-id>` (see [`modules/ai-applications`](../../../modules/ai-applications/README.md)), granting `roles/serviceusage.serviceUsageConsumer` on that project to both read-write and read-only service accounts (otherwise reads fail with `403 USER_PROJECT_DENIED`). Local ADC settings (`gcloud auth application-default set-quota-project` and `GOOGLE_CLOUD_QUOTA_PROJECT`) do not apply to impersonated service account calls or CI/WIF.
+
 Once a controlling project is in place, it can be used in any other project declaration to host service accounts and bucket for automation. The service accounts can be used in IAM bindings in the same file by referring to their name via substitutions, as shown here.
 
 ```yaml
