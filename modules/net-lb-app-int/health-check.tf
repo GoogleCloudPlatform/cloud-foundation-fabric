@@ -17,7 +17,6 @@
 # tfdoc:file:description Health check resources.
 
 resource "google_compute_health_check" "default" {
-  provider = google-beta
   for_each = { for k, v in var.health_check_configs : k => v if !try(v.is_regional, false) }
   project = (
     each.value.project_id == null
@@ -113,7 +112,6 @@ resource "google_compute_health_check" "default" {
 }
 
 resource "google_compute_region_health_check" "default" {
-  provider = google-beta
   for_each = { for k, v in var.health_check_configs : k => v if try(v.is_regional, false) }
   project = (
     each.value.project_id == null

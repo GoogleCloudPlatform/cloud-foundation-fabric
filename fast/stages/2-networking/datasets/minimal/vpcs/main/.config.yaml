@@ -53,7 +53,3 @@ routes:
 # dns_policy:
 #   inbound: true
 #   logging: true
-# factory-vpns.tf does not skip null YAML documents; remove this line together
-# with uncommenting vpcs/main/vpns/onprem.yaml and the routers block above.
-factories_config:
-  vpns: "none"

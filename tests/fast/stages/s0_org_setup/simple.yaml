@@ -947,8 +947,10 @@ values:
     condition:
     - description: null
       expression: "api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly([\n\
-        \  'roles/compute.networkUser', 'roles/composer.sharedVpcAgent',\n  'roles/container.hostServiceAgentUser',\
-        \ 'roles/vpcaccess.user'\n])\n"
+        \  'roles/composer.sharedVpcAgent',\n  'roles/compute.networkUser',\n  'roles/compute.networkViewer',\n\
+        \  'roles/container.hostServiceAgentUser',\n  'roles/dns.peer',\n  'roles/dns.reader',\n\
+        \  'roles/networkconnectivity.consumerNetworkAdmin',\n  'roles/vpcaccess.user'\n\
+        ])\n"
       title: Project factory delegated IAM grant.
     members:
     - serviceAccount:iac-pf-rw@ft0-prod-iac-core-0.iam.gserviceaccount.com

@@ -49,7 +49,6 @@ locals {
 resource "google_dataplex_lake" "lake" {
   name     = "${local.prefix}${var.name}"
   location = var.region
-  provider = google-beta
   project  = var.project_id
 }
 
@@ -64,7 +63,6 @@ resource "google_dataplex_lake_iam_binding" "binding" {
 
 resource "google_dataplex_zone" "zone" {
   for_each = var.zones
-  provider = google-beta
   project  = var.project_id
   name     = each.key
   location = var.region
@@ -98,7 +96,6 @@ resource "google_dataplex_asset" "asset" {
   }
   name     = each.value.asset_name
   location = var.region
-  provider = google-beta
 
   lake          = google_dataplex_lake.lake.name
   dataplex_zone = google_dataplex_zone.zone[each.value.zone_name].name

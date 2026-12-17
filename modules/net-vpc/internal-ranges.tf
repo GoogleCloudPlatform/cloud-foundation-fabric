@@ -63,7 +63,6 @@ locals {
 }
 
 resource "google_network_connectivity_internal_range" "internal_range" {
-  provider    = google-beta
   for_each    = local.internal_ranges
   project     = local.project_id
   name        = each.value.name

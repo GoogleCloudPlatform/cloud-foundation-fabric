@@ -35,7 +35,6 @@ resource "google_compute_global_address" "global" {
 }
 
 resource "google_compute_address" "external" {
-  provider           = google-beta
   for_each           = var.external_addresses
   project            = local.project_id
   name               = coalesce(each.value.name, each.key)

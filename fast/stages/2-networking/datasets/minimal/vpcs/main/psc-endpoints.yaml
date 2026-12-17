@@ -25,6 +25,7 @@ regional_apis:
     region: $locations:primary
     subnetwork: $subnets:main/europe-west1/main-default
     target: aiplatform.eu.rep.googleapis.com
+    global_access: true
   # Uncomment alongside dns/zones/net-0/pvt-modelarmor-ew1-rep.yaml if callers
   # inside this VPC invoke regional Model Armor endpoints:
   # modelarmor-ew1:
@@ -32,6 +33,7 @@ regional_apis:
   #   region: $locations:primary
   #   subnetwork: $subnets:main/europe-west1/main-default
   #   target: modelarmor.europe-west1.rep.googleapis.com
+  #   global_access: true
 # Uncomment for a global PSC endpoint for Google APIs (for example private
 # access to Gemini Enterprise or Google APIs over hybrid connectivity):
 # global_apis:

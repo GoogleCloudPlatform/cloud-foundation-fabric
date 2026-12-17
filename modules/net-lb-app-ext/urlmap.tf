@@ -24,7 +24,6 @@ locals {
 }
 
 resource "google_compute_url_map" "default" {
-  provider    = google-beta
   project     = local.project_id
   name        = var.name
   description = var.urlmap_config.description

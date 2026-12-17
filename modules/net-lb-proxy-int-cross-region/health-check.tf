@@ -29,7 +29,6 @@ locals {
 }
 
 resource "google_compute_health_check" "default" {
-  provider            = google-beta
   count               = local.hc != null ? 1 : 0
   project             = local.project_id
   name                = coalesce(local.hc.name, var.name)

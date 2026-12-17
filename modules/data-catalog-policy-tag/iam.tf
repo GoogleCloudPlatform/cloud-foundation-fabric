@@ -80,7 +80,6 @@ locals {
 }
 
 resource "google_data_catalog_taxonomy_iam_binding" "authoritative" {
-  provider = google-beta
   for_each = local.iam
   taxonomy = google_data_catalog_taxonomy.default.id
   role     = lookup(local.ctx.custom_roles, each.key, each.key)
@@ -91,7 +90,6 @@ resource "google_data_catalog_taxonomy_iam_binding" "authoritative" {
 }
 
 resource "google_data_catalog_taxonomy_iam_binding" "bindings" {
-  provider = google-beta
   for_each = local.iam_bindings
   taxonomy = google_data_catalog_taxonomy.default.id
   role     = lookup(local.ctx.custom_roles, each.value.role, each.value.role)
@@ -112,7 +110,6 @@ resource "google_data_catalog_taxonomy_iam_binding" "bindings" {
 }
 
 resource "google_data_catalog_taxonomy_iam_member" "bindings" {
-  provider = google-beta
   for_each = local.iam_bindings_additive
   taxonomy = google_data_catalog_taxonomy.default.id
   role     = lookup(local.ctx.custom_roles, each.value.role, each.value.role)
@@ -130,7 +127,6 @@ resource "google_data_catalog_taxonomy_iam_member" "bindings" {
 }
 
 resource "google_data_catalog_policy_tag_iam_binding" "authoritative" {
-  provider = google-beta
   for_each = {
     for v in local.tags_iam : "${v.tag}.${v.role}" => v
   }
@@ -143,7 +139,6 @@ resource "google_data_catalog_policy_tag_iam_binding" "authoritative" {
 }
 
 resource "google_data_catalog_policy_tag_iam_binding" "bindings" {
-  provider   = google-beta
   for_each   = local.tags_iam_bindings
   policy_tag = google_data_catalog_policy_tag.default[each.value.tag].name
   role       = lookup(local.ctx.custom_roles, each.value.role, each.value.role)
@@ -164,7 +159,6 @@ resource "google_data_catalog_policy_tag_iam_binding" "bindings" {
 }
 
 resource "google_data_catalog_policy_tag_iam_member" "bindings" {
-  provider   = google-beta
   for_each   = local.tags_iam_bindings_additive
   policy_tag = google_data_catalog_policy_tag.default[each.value.tag].name
   role       = lookup(local.ctx.custom_roles, each.value.role, each.value.role)

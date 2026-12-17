@@ -15,7 +15,6 @@
  */
 
 resource "google_dataform_repository" "default" {
-  provider        = google-beta
   project         = var.project_id
   name            = var.name
   region          = var.region
