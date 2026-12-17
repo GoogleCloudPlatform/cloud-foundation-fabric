@@ -598,7 +598,8 @@
                             "ASYMMETRIC_SIGN",
                             "ASYMMETRIC_DECRYPT",
                             "RAW_ENCRYPT_DECRYPT",
-                            "MAC"
+                            "MAC",
+                            "KEY_ENCAPSULATION"
                           ]
                         },
                         "version_template": {
