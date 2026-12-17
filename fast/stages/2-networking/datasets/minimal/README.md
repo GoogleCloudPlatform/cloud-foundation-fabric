@@ -10,7 +10,7 @@ This dataset provisions a single Shared VPC in one host project directly under t
 - one regional managed proxy-only subnet: `main-proxy` (`10.20.0.0/24` in `europe-west1`) for internal application and proxy load balancers and Secure Web Proxy
 - one baseline VPC firewall rule: `ingress-default-main-deny` at priority `65535` to log unmatched ingress
 - one Cloud DNS response policy: `googleapis`, bound to `main-0`, mapping `accounts.google.com.` to `private.googleapis.com.` and bypassing `*.rep.googleapis.com.` so exact private zones answer regional API lookups
-- one regional Private Service Connect endpoint: `aiplatform-eu` for `aiplatform.eu.rep.googleapis.com`, backed by a private DNS zone in [`dns/zones/net-0/pvt-aiplatform-eu-rep.yaml`](./dns/zones/net-0/pvt-aiplatform-eu-rep.yaml)
+- one regional Private Service Connect endpoint: `aiplatform-eu` for `aiplatform.eu.rep.googleapis.com` with `global_access: true`, backed by a private DNS zone in [`dns/zones/net-0/pvt-aiplatform-eu-rep.yaml`](./dns/zones/net-0/pvt-aiplatform-eu-rep.yaml)
 
 ## Optional commented blocks
 
@@ -19,7 +19,7 @@ The dataset ships ready-to-uncomment templates for common greenfield extensions 
 - Cloud NAT (`nat_config`) in [`vpcs/main/.config.yaml`](./vpcs/main/.config.yaml) for private workloads or agents egressing to non-Google public internet endpoints
 - HA VPN to on-premises in [`vpcs/main/vpns/onprem.yaml`](./vpcs/main/vpns/onprem.yaml) paired with `routers.hybrid-connectivity-router` (including commented `custom_advertise` ranges for `35.199.192.0/19`, `199.36.153.8/30`, `199.36.153.4/30` and `10.0.250.1/32`) in [`vpcs/main/.config.yaml`](./vpcs/main/.config.yaml)
 - DNS forwarding to on-premises in [`dns/zones/net-0/fwd-onprem.yaml`](./dns/zones/net-0/fwd-onprem.yaml) and `dns_policy` (`inbound: true`, `logging: true`) in [`vpcs/main/.config.yaml`](./vpcs/main/.config.yaml)
-- regional Model Armor PSC endpoint (`modelarmor-ew1`) in [`vpcs/main/psc-endpoints.yaml`](./vpcs/main/psc-endpoints.yaml) and [`dns/zones/net-0/pvt-modelarmor-ew1-rep.yaml`](./dns/zones/net-0/pvt-modelarmor-ew1-rep.yaml)
+- regional Model Armor PSC endpoint (`modelarmor-ew1`, with `global_access: true`) in [`vpcs/main/psc-endpoints.yaml`](./vpcs/main/psc-endpoints.yaml) and [`dns/zones/net-0/pvt-modelarmor-ew1-rep.yaml`](./dns/zones/net-0/pvt-modelarmor-ew1-rep.yaml)
 - global `all-apis` PSC endpoint (`pscallapis` at `10.0.250.1`) in [`vpcs/main/psc-endpoints.yaml`](./vpcs/main/psc-endpoints.yaml)
 - IAP SSH (`35.235.240.0/20`) and Google Cloud health check ingress rules in [`vpcs/main/firewall-rules/default-ingress.yaml`](./vpcs/main/firewall-rules/default-ingress.yaml)
 - VPC Service Controls cooperative configuration in [`defaults.yaml`](./defaults.yaml)

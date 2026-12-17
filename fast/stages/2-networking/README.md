@@ -232,6 +232,7 @@ regional_apis:
     region: $locations:primary
     subnetwork: $subnets:hub/europe-west1/hub-default
     target: aiplatform.eu.rep.googleapis.com
+    global_access: true
 ```
 
 ```yaml
@@ -247,7 +248,9 @@ recordsets:
       - $addresses:hub/regional_apis/aiplatform-eu
 ```
 
-When configuring PSC `network_attachments` in a VPC's `.config.yaml`, `automatic_connection: true` (`ACCEPT_AUTOMATIC`) rejects `producer_reject_lists` when managed service producers retain connected endpoints after teardown. Keep `automatic_connection: false` (`ACCEPT_MANUAL`, the default) where teardown control matters.
+Regional PSC endpoints (`regional_apis`) default to `REGIONAL` access. Set `global_access: true` when pairing one with a VPC-wide private DNS zone accessed from other regions, as changing it later replaces the endpoint.
+
+Keep `automatic_connection: false` (`ACCEPT_MANUAL`, the default) on PSC `network_attachments` when you need connection controls (`ACCEPT_AUTOMATIC` rejects `producer_reject_lists`). Because `producer_reject_lists` only blocks new connections and does not disconnect existing producer endpoints, place PSC interface attachments in workload service projects to isolate host VPC teardown.
 
 ### DNS
 
