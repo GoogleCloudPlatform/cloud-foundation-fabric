@@ -32,7 +32,6 @@ locals {
 }
 
 resource "google_artifact_registry_repository" "registry" {
-  provider      = google-beta
   project       = local.project_id
   location      = local.location
   description   = var.description
