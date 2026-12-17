@@ -10,7 +10,7 @@ This dataset provisions a single Shared VPC in one host project directly under t
 - one regional managed proxy-only subnet: `main-proxy` (`10.20.0.0/24` in `europe-west1`) for internal application and proxy load balancers and Secure Web Proxy
 - one baseline VPC firewall rule: `ingress-default-main-deny` at priority `65535` to log unmatched ingress
 - one Cloud DNS response policy: `googleapis`, bound to `main-0`, mapping `accounts.google.com.` to `private.googleapis.com.` and bypassing `*.rep.googleapis.com.` so exact private zones answer regional API lookups
-- one regional Private Service Connect endpoint: `aiplatform-eu` for `aiplatform.eu.rep.googleapis.com` with `global_access: true` (so callers in extra regions can reach the VPC-wide private DNS zone without replacing the endpoint later), backed by a private DNS zone in [`dns/zones/net-0/pvt-aiplatform-eu-rep.yaml`](./dns/zones/net-0/pvt-aiplatform-eu-rep.yaml)
+- one regional Private Service Connect endpoint: `aiplatform-eu` for `aiplatform.eu.rep.googleapis.com` with `global_access: true`, backed by a private DNS zone in [`dns/zones/net-0/pvt-aiplatform-eu-rep.yaml`](./dns/zones/net-0/pvt-aiplatform-eu-rep.yaml)
 
 ## Optional commented blocks
 

@@ -248,9 +248,9 @@ recordsets:
       - $addresses:hub/regional_apis/aiplatform-eu
 ```
 
-In [`net-psc-endpoint`](../../../modules/net-psc-endpoint/), omitting `global_access` on `regional_apis` defaults `access_type` to `REGIONAL`. When a regional PSC endpoint is paired with a VPC-wide private Cloud DNS zone (or accessed across regions in a multi-region Shared VPC), callers in other regions time out unless `global_access: true` (`access_type = "GLOBAL"`) is set. Because `access_type` forces replacement (`ForceNew`) on `google_network_connectivity_regional_endpoint`, set `global_access: true` on day one whenever cross-region reachability is expected.
+Regional PSC endpoints (`regional_apis`) default to `REGIONAL` access. Set `global_access: true` when pairing one with a VPC-wide private DNS zone accessed from other regions, as changing it later replaces the endpoint.
 
-When configuring PSC `network_attachments` in a VPC's `.config.yaml`, `automatic_connection: true` (`ACCEPT_AUTOMATIC`) rejects `producer_reject_lists`. Keep `automatic_connection: false` (`ACCEPT_MANUAL`, the default) when you need connection controls, and note that `producer_reject_lists` blocks new connections only: adding a managed producer project to `producer_reject_lists` does not disconnect already `ACCEPTED` endpoints (such as Vertex AI PSC interfaces), so deleting the attachment, subnet, or VPC still fails with HTTP `412` until the producer removes its endpoints or you drop those resources from Terraform state (`terraform state rm`). Keeping PSC interface `network_attachments` inside the workload service project isolates host-VPC teardown from retained producer endpoints. For `ACCEPT_MANUAL` `network_attachments` in a Shared VPC host project used by Vertex AI, enable `aiplatform.googleapis.com` on the host project and grant `roles/compute.networkAdmin` to the host project's own Vertex AI service agent (`service-<host_project_number>@gcp-sa-aiplatform.iam.gserviceaccount.com`).
+Keep `automatic_connection: false` (`ACCEPT_MANUAL`, the default) on PSC `network_attachments` when you need connection controls (`ACCEPT_AUTOMATIC` rejects `producer_reject_lists`). Because `producer_reject_lists` only blocks new connections and does not disconnect existing producer endpoints, place PSC interface attachments in workload service projects to isolate host VPC teardown.
 
 ### DNS
 
