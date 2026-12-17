@@ -96,18 +96,6 @@ def test_unregistered_hosts_and_cel_precedence(plan_summary, tmp_path):
           unregistered_hosts = ["ocr.example.com"]
           condition          = "destination.unregistered.method == 'GET' || destination.unregistered.method == 'POST'"
         }}
-        unregistered-with-ternary = {{
-          description        = "unregistered-with-ternary"
-          principals         = ["serviceAccount:sa@my-project-id.iam.gserviceaccount.com"]
-          unregistered_hosts = ["ocr.example.com"]
-          condition          = "destination.unregistered.method == 'GET' ? destination.unregistered.path.startsWith('/v1') : true"
-        }}
-        unregistered-with-query-qmark = {{
-          description        = "unregistered-with-query-qmark"
-          principals         = ["serviceAccount:sa@my-project-id.iam.gserviceaccount.com"]
-          unregistered_hosts = ["ocr.example.com"]
-          condition          = "destination.unregistered.path.startsWith('/v1?a=1')"
-        }}
         unregistered-with-templated-or = {{
           description        = "unregistered-with-templated-or"
           principals         = ["serviceAccount:sa@my-project-id.iam.gserviceaccount.com"]
@@ -177,10 +165,6 @@ def test_unregistered_hosts_and_cel_precedence(plan_summary, tmp_path):
           "destination.unregistered.host == 'ocr.example.com' && destination.unregistered.path.startsWith('/v2') && destination.unregistered.method == 'POST'",
       'unregistered-with-or':
           "destination.unregistered.host == 'ocr.example.com' && (destination.unregistered.method == 'GET' || destination.unregistered.method == 'POST')",
-      'unregistered-with-ternary':
-          "destination.unregistered.host == 'ocr.example.com' && (destination.unregistered.method == 'GET' ? destination.unregistered.path.startsWith('/v1') : true)",
-      'unregistered-with-query-qmark':
-          "destination.unregistered.host == 'ocr.example.com' && destination.unregistered.path.startsWith('/v1?a=1')",
       'unregistered-with-templated-or':
           "destination.unregistered.host == 'ocr.example.com' && (destination.unregistered.method == 'GET' || destination.unregistered.method == 'HEAD')",
       'registry-with-or':

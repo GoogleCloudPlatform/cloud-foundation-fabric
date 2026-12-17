@@ -116,13 +116,7 @@ locals {
               "destination.unregistered.host in [${join(", ", [for h in rv.unregistered_hosts : "'${h}'"])}]"
             ) : null,
             rv.custom_cel == null ? null : (
-              rv.has_target_shortcut && (
-                strcontains(rv.custom_cel, "||")
-                || (
-                  strcontains(rv.custom_cel, "?")
-                  && strcontains(rv.custom_cel, ":")
-                )
-              )
+              rv.has_target_shortcut && strcontains(rv.custom_cel, "||")
               ? "(${rv.custom_cel})"
               : rv.custom_cel
             )
