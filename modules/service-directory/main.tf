@@ -34,7 +34,6 @@ locals {
 }
 
 resource "google_service_directory_namespace" "default" {
-  provider     = google-beta
   project      = var.project_id
   namespace_id = var.name
   location     = var.location
@@ -42,7 +41,6 @@ resource "google_service_directory_namespace" "default" {
 }
 
 resource "google_service_directory_namespace_iam_binding" "default" {
-  provider = google-beta
   for_each = var.iam
   name     = google_service_directory_namespace.default.name
   role     = each.key
@@ -50,7 +48,6 @@ resource "google_service_directory_namespace_iam_binding" "default" {
 }
 
 resource "google_service_directory_service" "default" {
-  provider   = google-beta
   for_each   = var.services
   namespace  = google_service_directory_namespace.default.id
   service_id = each.key
@@ -58,7 +55,6 @@ resource "google_service_directory_service" "default" {
 }
 
 resource "google_service_directory_service_iam_binding" "default" {
-  provider = google-beta
   for_each = local.iam_keypairs
   name     = google_service_directory_service.default[each.value.name].name
   role     = each.value.role
@@ -68,7 +64,6 @@ resource "google_service_directory_service_iam_binding" "default" {
 }
 
 resource "google_service_directory_endpoint" "default" {
-  provider    = google-beta
   for_each    = local.endpoints
   endpoint_id = each.value.endpoint
   service     = google_service_directory_service.default[each.value.service].id
