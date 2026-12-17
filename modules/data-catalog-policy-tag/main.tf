@@ -51,7 +51,6 @@ locals {
 }
 
 resource "google_data_catalog_taxonomy" "default" {
-  provider               = google-beta
   project                = local.project_id
   region                 = local.location
   display_name           = var.name
@@ -60,7 +59,6 @@ resource "google_data_catalog_taxonomy" "default" {
 }
 
 resource "google_data_catalog_policy_tag" "default" {
-  provider     = google-beta
   for_each     = local.tags
   taxonomy     = google_data_catalog_taxonomy.default.id
   display_name = each.key
