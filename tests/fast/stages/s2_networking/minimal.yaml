@@ -62,7 +62,7 @@ values:
     project: test00-prod-net-0
     region: europe-west1
   module.vpc-psc-endpoints["main"].google_network_connectivity_regional_endpoint.regional_apis["aiplatform-eu"]:
-    access_type: REGIONAL
+    access_type: GLOBAL
     location: europe-west1
     name: aiplatform-eu
     project: test00-prod-net-0
