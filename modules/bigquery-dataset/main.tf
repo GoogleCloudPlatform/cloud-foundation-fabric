@@ -156,7 +156,6 @@ resource "google_bigquery_dataset" "default" {
 
 resource "google_bigquery_dataset_access" "domain" {
   for_each   = var.dataset_access ? {} : local.access_domain
-  provider   = google-beta
   project    = local.project_id
   dataset_id = google_bigquery_dataset.default.dataset_id
   role       = each.value.role
@@ -165,7 +164,6 @@ resource "google_bigquery_dataset_access" "domain" {
 
 resource "google_bigquery_dataset_access" "group_by_email" {
   for_each       = var.dataset_access ? {} : local.access_group
-  provider       = google-beta
   project        = local.project_id
   dataset_id     = google_bigquery_dataset.default.dataset_id
   role           = each.value.role
@@ -174,7 +172,6 @@ resource "google_bigquery_dataset_access" "group_by_email" {
 
 resource "google_bigquery_dataset_access" "special_group" {
   for_each      = var.dataset_access ? {} : local.access_special
-  provider      = google-beta
   project       = local.project_id
   dataset_id    = google_bigquery_dataset.default.dataset_id
   role          = each.value.role
@@ -183,7 +180,6 @@ resource "google_bigquery_dataset_access" "special_group" {
 
 resource "google_bigquery_dataset_access" "user_by_email" {
   for_each      = var.dataset_access ? {} : local.access_user
-  provider      = google-beta
   project       = local.project_id
   dataset_id    = google_bigquery_dataset.default.dataset_id
   role          = each.value.role
@@ -233,7 +229,6 @@ resource "google_bigquery_dataset_access" "authorized_routines" {
 
 
 resource "google_bigquery_table" "default" {
-  provider                     = google-beta
   for_each                     = var.tables
   project                      = local.project_id
   dataset_id                   = google_bigquery_dataset.default.dataset_id

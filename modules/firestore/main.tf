@@ -20,7 +20,6 @@ locals {
 
 resource "google_firestore_database" "firestore_database" {
   count                             = var.database_create ? 1 : 0
-  provider                          = google-beta
   project                           = var.project_id
   name                              = var.database.name
   location_id                       = var.database.location_id
