@@ -36,6 +36,8 @@ curl -s https://raw.githubusercontent.com/hashicorp/terraform-provider-google/v8
 uv run tools/versions.py --provider-min-version <x.y.z> --write-defaults
 ```
 
+This command also regenerates `tools/lockfile/terraform.lock.hcl` and `tools/lockfile/tofu.lock.hcl` (requires both `terraform` and `tofu` in `PATH`). To refresh secondary providers in those lockfiles without bumping `google` or `google-beta`, run `uv run tools/versions.py --update-lockfile`.
+
 ## Branching
 
 - Create a direct branch named `<username>/<feature-name>` off updated `master` (`git checkout master && git pull && git checkout -b <username>/<feature-name>`), or use a fork if you do not have direct push access.
