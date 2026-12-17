@@ -45,7 +45,6 @@ locals {
 }
 
 resource "google_cloudfunctions2_function" "function" {
-  provider     = google-beta
   project      = local.project_id
   location     = local.location
   name         = "${local.prefix}${var.name}"
