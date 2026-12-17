@@ -49,7 +49,7 @@ variable "access_policies" {
         list(string), ["iap.googleapis.com/resources.egressViaIAP"]
       )
       registry           = optional(bool, false)
-      unregistered_hosts = optional(list(string), [])
+      unregistered_hosts = optional(list(string))
     })), {})
   }))
   nullable = false
@@ -79,7 +79,11 @@ variable "access_policies" {
         for rk, rv in v.rules : (
           length(compact([rv.agent_id, rv.endpoint_id, rv.mcp_server_id]))
           + (rv.registry ? 1 : 0)
-          + (length(rv.unregistered_hosts) > 0 ? 1 : 0)
+          + (
+            rv.unregistered_hosts == null
+            ? 0
+            : (length(rv.unregistered_hosts) > 0 ? 1 : 0)
+          )
         ) <= 1
       ]
     ]))
@@ -89,14 +93,31 @@ variable "access_policies" {
   validation {
     condition = alltrue(flatten([
       for k, v in var.access_policies : [
+        for rk, rv in v.rules : (
+          rv.unregistered_hosts == null
+          ? true
+          : length(rv.unregistered_hosts) > 0
+        )
+      ]
+    ]))
+    error_message = "Specify at least one hostname in 'unregistered_hosts', or omit it (set to null) to leave the rule without a host filter."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for k, v in var.access_policies : [
         for rk, rv in v.rules : [
-          for h in rv.unregistered_hosts : can(regex(
-            "^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*$",
-            h
-          ))
+          for h in coalesce(rv.unregistered_hosts, []) : (
+            h == null ? false : (
+              length(h) <= 253 && can(regex(
+                "^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$",
+                h
+              ))
+            )
+          )
         ]
       ]
     ]))
-    error_message = "Each entry in 'unregistered_hosts' must be an exact DNS hostname without scheme, port, path, quotes, spaces, or wildcards."
+    error_message = "Each entry in 'unregistered_hosts' must be an exact DNS hostname (at most 253 characters, labels up to 63 characters) without scheme, port, path, quotes, spaces, or wildcards."
   }
 }

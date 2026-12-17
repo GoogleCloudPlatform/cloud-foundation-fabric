@@ -61,7 +61,11 @@ locals {
           || rv.agent_id != null
           || rv.endpoint_id != null
           || rv.mcp_server_id != null
-          || length(rv.unregistered_hosts) > 0
+          || (
+            rv.unregistered_hosts == null
+            ? false
+            : length(rv.unregistered_hosts) > 0
+          )
         )
         location = (
           rv.location == null
@@ -73,7 +77,10 @@ locals {
           ? null
           : lookup(local.ctx.locations, rv.location, rv.location)
         )
-        unregistered_hosts = distinct(rv.unregistered_hosts)
+        unregistered_hosts = distinct([
+          for h in coalesce(rv.unregistered_hosts, []) :
+          h == null ? "" : lower(h)
+        ])
       })
     }
   }
@@ -109,7 +116,13 @@ locals {
               "destination.unregistered.host in [${join(", ", [for h in rv.unregistered_hosts : "'${h}'"])}]"
             ) : null,
             rv.custom_cel == null ? null : (
-              rv.has_target_shortcut && strcontains(rv.custom_cel, "||")
+              rv.has_target_shortcut && (
+                strcontains(rv.custom_cel, "||")
+                || (
+                  strcontains(rv.custom_cel, "?")
+                  && strcontains(rv.custom_cel, ":")
+                )
+              )
               ? "(${rv.custom_cel})"
               : rv.custom_cel
             )

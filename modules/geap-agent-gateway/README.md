@@ -267,9 +267,9 @@ Each entry in `access_policies` creates a project-level UAP (`google_iam_project
 Inside `rules`, set at most one target shortcut (`agent_id`, `endpoint_id`, `mcp_server_id`, `registry = true`, or `unregistered_hosts`) to automatically build the destination CEL condition:
 
 - `agent_id`, `endpoint_id`, `mcp_server_id`, and `registry = true` match registered services (`destination.agent_registry.*`). Each defaults to the gateway region and accepts an explicit `location` for services registered elsewhere.
-- `unregistered_hosts` matches one or more exact unregistered destination hostnames (`destination.unregistered.host == '...'` for a single host, or `destination.unregistered.host in [...]` for multiple hosts). Callers needing subdomain matching (such as `.endsWith(...)`) should omit shortcuts and set `condition` directly.
+- `unregistered_hosts` matches one or more exact unregistered destination hostnames (`destination.unregistered.host == '...'` for a single host, or `destination.unregistered.host in [...]` for multiple hosts). Entries are lowercased and deduplicated while preserving order. Omit the attribute (or set it to `null`) when not filtering by host; an empty list is rejected so a rule cannot silently become unscoped. Callers needing subdomain matching (such as `.endsWith(...)`) should omit shortcuts and set `condition` directly.
 
-If `condition` is also specified on the same rule, the module combines the shortcut condition and your custom [UAP CEL expression](https://docs.cloud.google.com/gemini-enterprise-agent-platform/govern/policies/cel-attributes-uap) with `&&`, wrapping `condition` in parentheses when it contains `||`.
+If `condition` is also specified on the same rule, the module combines the shortcut condition and your custom [UAP CEL expression](https://docs.cloud.google.com/gemini-enterprise-agent-platform/govern/policies/cel-attributes-uap) with `&&`, wrapping `condition` in parentheses when it contains `||` or a `?:` conditional.
 
 ```hcl
 module "agent-gateway" {
