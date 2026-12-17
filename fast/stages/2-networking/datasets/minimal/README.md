@@ -17,7 +17,7 @@ This dataset provisions a single Shared VPC in one host project directly under t
 The dataset ships ready-to-uncomment templates for common greenfield extensions without provisioning them on day one:
 
 - Cloud NAT (`nat_config`) in [`vpcs/main/.config.yaml`](./vpcs/main/.config.yaml) for private workloads or agents egressing to non-Google public internet endpoints
-- HA VPN to on-premises in [`vpcs/main/vpns/onprem.yaml`](./vpcs/main/vpns/onprem.yaml) paired with `routers.hybrid-connectivity-router` (including commented `custom_advertise` ranges for `35.199.192.0/19`, `199.36.153.8/30`, `199.36.153.4/30` and `10.0.250.1/32`) in [`vpcs/main/.config.yaml`](./vpcs/main/.config.yaml). Remove `factories_config.vpns: "none"` in `.config.yaml` when enabling it, because `factory-vpns.tf` does not skip `null` YAML documents
+- HA VPN to on-premises in [`vpcs/main/vpns/onprem.yaml`](./vpcs/main/vpns/onprem.yaml) paired with `routers.hybrid-connectivity-router` (including commented `custom_advertise` ranges for `35.199.192.0/19`, `199.36.153.8/30`, `199.36.153.4/30` and `10.0.250.1/32`) in [`vpcs/main/.config.yaml`](./vpcs/main/.config.yaml)
 - DNS forwarding to on-premises in [`dns/zones/net-0/fwd-onprem.yaml`](./dns/zones/net-0/fwd-onprem.yaml) and `dns_policy` (`inbound: true`, `logging: true`) in [`vpcs/main/.config.yaml`](./vpcs/main/.config.yaml)
 - regional Model Armor PSC endpoint (`modelarmor-ew1`) in [`vpcs/main/psc-endpoints.yaml`](./vpcs/main/psc-endpoints.yaml) and [`dns/zones/net-0/pvt-modelarmor-ew1-rep.yaml`](./dns/zones/net-0/pvt-modelarmor-ew1-rep.yaml)
 - global `all-apis` PSC endpoint (`pscallapis` at `10.0.250.1`) in [`vpcs/main/psc-endpoints.yaml`](./vpcs/main/psc-endpoints.yaml)
