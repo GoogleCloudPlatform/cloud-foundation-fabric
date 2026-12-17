@@ -126,7 +126,6 @@ resource "google_compute_address" "published_services" {
 }
 
 resource "google_compute_forwarding_rule" "published_services" {
-  provider    = google-beta
   for_each    = var.published_services
   project     = local.project_id
   name        = "${local.prefix}${coalesce(each.value.name, each.key)}"
