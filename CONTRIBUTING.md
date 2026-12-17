@@ -98,6 +98,8 @@ Or just add into your [terraformrc](https://developer.hashicorp.com/terraform/cl
 plugin_cache_dir = "$HOME/.terraform.d/plugin-cache"
 ```
 
+Tests (`pytest` and `tools/generate_plan_summary.py`) use the committed provider lockfiles in `tools/lockfile/terraform.lock.hcl` and `tools/lockfile/tofu.lock.hcl`, so local runs match CI provider versions automatically. If a new test requires a provider that is not in `tools/lockfile/`, add it to `tools/lockfile/default-versions_override.tf` (or `tools/lockfile/main.tf`) and regenerate both lockfiles with `uv run tools/versions.py --update-lockfile`.
+
 ## Developer's handbook
 
 Over the years we have assembled a specific set of design principles and style conventions that allow for better readability and make understanding and changing code more predictable.
