@@ -17,6 +17,7 @@ module: modules/folder
 tests:
   boundaries_unfiltered:
   context:
+  ctx_iam_principals:
   iam_by_principals_additive:
   iam_by_principals_conditional:
   model_armor_nulls:

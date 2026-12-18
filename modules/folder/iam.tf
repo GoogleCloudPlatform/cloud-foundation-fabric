@@ -114,7 +114,7 @@ resource "google_folder_iam_member" "bindings" {
   folder   = local.folder_id
   role     = lookup(local.ctx.custom_roles, each.value.role, each.value.role)
   member = lookup(
-    local.ctx.iam_principals, each.value.member, each.value.member
+    local.ctx_iam_principals, each.value.member, each.value.member
   )
   dynamic "condition" {
     for_each = each.value.condition == null ? [] : [""]
