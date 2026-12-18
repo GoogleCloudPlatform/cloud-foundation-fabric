@@ -106,14 +106,14 @@ services:
 kms:
   keyrings:
     ew1:
-      location: europe-west1
+      location: $locations:primary
       keys:
         storage:
           rotation_period: 7776000s
 log_buckets:
   _Default:
     retention: 90
-    location: europe-west1
+    location: $locations:primary
 service_encryption_key_ids:
   storage.googleapis.com:
     - $kms_keys:iac-0/ew1/storage
