@@ -34,19 +34,28 @@ iam.allowedPolicyMemberDomains:
         expression: |
           resource.matchTag('${organization.id}/org-policies', 'allowed-policy-member-domains-all')
 
-# For Workforce identity use-cases:
-# Switch from the above iam.allowedPolicyMemberDomains to the below iam.managed.allowedPolicyMembers configuration
-# To allow principalSet://iam.googleapis.com/locations/global/workforcePools/WORKFORCE_POOL_ID IAM assignments
+# Optional alternative to iam.allowedPolicyMemberDomains for fine-grained
+# principal and principal-set rules (note that iam.allowedPolicyMemberDomains
+# with is:${organization.customer_id} already admits the organization's
+# Workforce Identity pools):
 
-#iam.managed.allowedPolicyMembers:
-#  rules:
-#    - enforce: false
-#      condition:
-#        title: Allow any member domain
-#        expression: |
-#          resource.matchTag('${organization.id}/org-policies', 'allowed-policy-member-domains-all')
-#    - parameters: '{"allowedMemberSubjects": ["is:${organization.customer_id}"], "allowedPrincipalSets": ["//cloudresourcemanager.googleapis.com/organizations/${organization.id}"]}'
-#      enforce: true
+# iam.managed.allowedPolicyMembers:
+#   rules:
+#     - enforce: false
+#       condition:
+#         title: Allow any member domain
+#         expression: |
+#           resource.matchTag('${organization.id}/org-policies', 'allowed-policy-member-domains-all')
+#     - enforce: true
+#       parameters: |
+#         {
+#           "allowedMemberSubjects": [
+#             "${iam_principals.gcp-organization-admins}"
+#           ],
+#           "allowedPrincipalSets": [
+#             "//cloudresourcemanager.googleapis.com/organizations/${organization.id}"
+#           ]
+#         }
 
 iam.disableAuditLoggingExemption:
   rules:
