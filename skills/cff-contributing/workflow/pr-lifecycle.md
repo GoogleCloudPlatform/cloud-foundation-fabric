@@ -102,7 +102,13 @@ gcloud policy-troubleshoot iam //logging.googleapis.com/projects/<PROJECT_NUMBER
 1. **PII sanitization (strictly mandatory):** Scrub real GCP project IDs, numeric project numbers, personal emails, usernames, and custom sandbox resource names from commits, files, and the PR body; replace with generic placeholders (`my-project`, `123456789012`, `user:tester@example.com`, `test-bucket`). Verify `git status` has no stray `scratch/` files.
 2. **Commit and push:** Stage only the files you changed, commit with a short imperative message, and push your branch.
 3. **PR title:** Short, capitalized, imperative, no trailing dot, **no** Conventional Commits prefixes (`feat:`, `fix:`): for example, `Add native tag bindings support to modules/net-firewall-policy`.
-4. **PR body:** State problem, rationale, change summary, unit tests, and E2E apply/read-back/behavioral results (noting explicitly if E2E or behavioral verification was skipped). Never edit `CHANGELOG.md` — maintainers generate it from PR labels and `upgrade-note` blocks. For any backwards-incompatible variable or YAML schema change, append at the bottom:
+4. **PR body:** State problem, rationale, change summary, unit tests, and E2E apply/read-back/behavioral results (noting explicitly if E2E or behavioral verification was skipped). Never edit `CHANGELOG.md` — maintainers generate it from PR labels and `upgrade-note` blocks.
+   - Keep the body short and direct in plain English with active voice, front-loading what changed and why.
+   - Explain concrete before-and-after behavior naturally when appropriate (what happened before for a given input or action, and what happens now), using varied prose rather than a rigid template.
+   - Avoid generic filler, buzzwords, Unicode em dashes, bold-lead-in bullet walls, and forced triads.
+   - Omit low-level file paths, local variable names, and resource addresses already obvious from the diff.
+
+   For any backwards-incompatible variable or YAML schema change, append at the bottom:
 
 ````markdown
 **Breaking Changes**
