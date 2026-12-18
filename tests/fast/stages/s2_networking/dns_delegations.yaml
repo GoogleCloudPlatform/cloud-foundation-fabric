@@ -62,5 +62,6 @@ values:
     condition: []
     members:
       - serviceAccount:config-plane-dev-rw@fast-config-plane-dev.iam.gserviceaccount.com
+      - serviceAccount:iac-pf-rw@test.iam.gserviceaccount.com
     project: fast-prod-net-core-0
     role: roles/dns.reader

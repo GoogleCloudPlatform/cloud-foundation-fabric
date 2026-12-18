@@ -138,12 +138,11 @@ module "dns-zones" {
   iam           = each.value.iam
   zone_config   = each.value.zone_config
   recordsets    = each.value.recordsets
-  context = {
-    addresses    = local.ctx_all_addresses
-    custom_roles = local.ctx.custom_roles
-    project_ids  = local.ctx_projects.project_ids
-    networks     = local.ctx_vpcs.self_links
-  }
+  context = merge(local.ctx, {
+    addresses   = local.ctx_all_addresses
+    networks    = local.ctx_vpcs.self_links
+    project_ids = local.ctx_projects.project_ids
+  })
   depends_on = [module.vpc-factory]
 }
 
@@ -153,12 +152,11 @@ module "dns-delegations" {
   project_id = local.dns_zones[each.key].project_id
   name       = replace(each.key, "/", "-")
   recordsets = each.value
-  context = {
-    addresses    = local.ctx_all_addresses
-    custom_roles = local.ctx.custom_roles
-    project_ids  = local.ctx_projects.project_ids
-    networks     = local.ctx_vpcs.self_links
-  }
+  context = merge(local.ctx, {
+    addresses   = local.ctx_all_addresses
+    networks    = local.ctx_vpcs.self_links
+    project_ids = local.ctx_projects.project_ids
+  })
   depends_on = [module.dns-zones]
 }
 
@@ -169,10 +167,10 @@ module "dns-response-policies" {
   name       = each.value.name
   networks   = { for n in each.value.networks : n => n }
   rules      = each.value.rules
-  context = {
+  context = merge(local.ctx, {
     addresses   = local.ctx_all_addresses
-    project_ids = local.ctx_projects.project_ids
     networks    = local.ctx_vpcs.self_links
-  }
+    project_ids = local.ctx_projects.project_ids
+  })
   depends_on = [module.vpc-factory]
 }
