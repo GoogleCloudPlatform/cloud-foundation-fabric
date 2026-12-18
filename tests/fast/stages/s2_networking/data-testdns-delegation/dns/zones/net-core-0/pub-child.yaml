@@ -15,3 +15,5 @@ iam:
     - $iam_principals:service_accounts/iac-0/iac-pf-rw
   $custom_roles:dns_resource_record_sets_adder:
     - serviceAccount:config-plane-dev-rw@fast-config-plane-dev.iam.gserviceaccount.com
+  $custom_roles:net-core-0/dnsReader:
+    - $iam_principals:service_accounts/net-core-0/dns-reader

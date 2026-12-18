@@ -168,12 +168,10 @@ module "vlan-attachments" {
   router_config                 = each.value.router_config
   vpn_gateways_ip_range         = try(each.value.vpn_gateways_ip_range, null)
 
-  context = {
-    locations   = local.ctx.locations
-    networks    = local.ctx_vpcs.self_links
-    project_ids = local.ctx_projects.project_ids
-    routers     = local.ctx_routers.names
-  }
+  context = merge(local.ctx, local.ctx_projects, {
+    networks = local.ctx_vpcs.self_links
+    routers  = local.ctx_routers.names
+  })
   depends_on = [module.vpc-factory, google_compute_router_route_policy.default]
 }
 

@@ -123,15 +123,7 @@ module "vpc-factory" {
     basepath = var.factories_config.dataset
     paths    = var.factories_config.paths
   }
-  context = {
-    addresses        = local.ctx.addresses
-    cidr_ranges      = local.ctx.cidr_ranges
-    cidr_ranges_sets = local.ctx.cidr_ranges_sets
-    custom_roles     = local.ctx.custom_roles
-    iam_principals   = local.ctx.iam_principals
-    locations        = local.ctx.locations
-    project_ids      = local.ctx_projects.project_ids
-  }
+  context = merge(local.ctx, local.ctx_projects)
 }
 
 moved {
@@ -150,15 +142,12 @@ module "vpc-routes" {
   name                = each.value.name
   policy_based_routes = try(each.value.policy_based_routes, {})
   routes              = try(each.value.routes, {})
-  context = {
+  context = merge(local.ctx, local.ctx_projects, {
     addresses = merge(
       local.ctx_vpc_addresses,
       local.ctx_nva.ilb_addresses
     )
-    cidr_ranges = local.ctx.cidr_ranges
-    locations   = local.ctx.locations
-    project_ids = local.ctx_projects.project_ids
-  }
+  })
   depends_on = [
     module.projects,
     module.vpc-factory

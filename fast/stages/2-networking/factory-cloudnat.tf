@@ -50,10 +50,7 @@ module "addresses" {
   external_addresses = {
     for i in range(tonumber(each.value.num_nat_ips)) : "${each.value.name}-ip-${i}" => { region = each.value.region }
   }
-  context = merge(local.ctx, {
-    project_ids = local.ctx_projects.project_ids
-    locations   = local.ctx.locations
-  })
+  context = merge(local.ctx, local.ctx_projects)
 }
 
 module "nat" {
@@ -74,11 +71,9 @@ module "nat" {
   router_network            = each.value.router_network
   rules                     = each.value.rules
   type                      = each.value.type
-  context = merge(local.ctx, {
-    addresses   = local.ctx_vpc_addresses
-    project_ids = local.ctx_projects.project_ids
-    networks    = local.ctx_vpcs.self_links
-    locations   = local.ctx.locations
-    subnets     = local.ctx_vpcs.subnets_by_vpc
+  context = merge(local.ctx, local.ctx_projects, {
+    addresses = local.ctx_vpc_addresses
+    networks  = local.ctx_vpcs.self_links
+    subnets   = local.ctx_vpcs.subnets_by_vpc
   })
 }

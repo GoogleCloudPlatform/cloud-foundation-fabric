@@ -75,7 +75,7 @@ locals {
 resource "google_compute_ha_vpn_gateway" "default" {
   for_each = local.vpns
   project = lookup(
-    merge(local.ctx.project_ids, module.projects.project_ids),
+    local.ctx_projects.project_ids,
     replace(each.value.project_id, "$project_ids:", ""),
     each.value.project_id
   )
@@ -113,13 +113,11 @@ module "vpn-ha" {
       )
     }
   }
-  context = {
+  context = merge(local.ctx, local.ctx_projects, {
     addresses    = local.ctx_vpc_addresses
-    locations    = local.ctx.locations
     networks     = local.ctx_vpcs.names
-    project_ids  = local.ctx_projects.project_ids
     routers      = local.ctx_routers.names
     vpn_gateways = local.ctx_gateways
-  }
+  })
   depends_on = [google_compute_router_route_policy.default]
 }
