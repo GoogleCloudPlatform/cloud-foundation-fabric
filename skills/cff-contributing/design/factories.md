@@ -7,7 +7,7 @@ This guide covers designing and maintaining YAML-driven factories in Fabric modu
 Follow the boundary established in the factories ADR ([`adrs/modules/20231106-factories.md`](../../../adrs/modules/20231106-factories.md)):
 
 - **In-module factories** manage multiple repeated child resources that depend on one primary resource owned by the module — for example, `net-vpc` (`subnets_folder`, `internal_ranges_folder`), `net-firewall-policy` (rules), `organization`/`folder`/`project` (org policies, PAM entitlements, custom roles, tags), and `vpc-sc` (access levels, ingress/egress policies, perimeters). Do not add a factory for the primary resource itself inside a single-entity module (for example, `modules/project` does not implement a projects factory).
-- **Pure factories** manage collections of top-level entities from YAML datasets by composing underlying modules (`project-factory`, `net-vpc-factory`) or standalone resource sets (`net-vpc-firewall`, `dataplex-aspect-types`, `data-catalog-tag-template`, `secops-rules`).
+- **Pure factories** manage collections of top-level entities from YAML datasets by composing underlying modules (`project-factory`, `net-vpc-factory`) or standalone resource sets (`net-vpc-firewall`, `dataplex-aspect-types`, `secops-rules`).
 
 ## `factories_config` Interface and Filesystem Conventions
 
