@@ -13,7 +13,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-'''Check YAML files against schemas defined in modelines.'''
+'''Check YAML files and JSON schema definitions.'''
 
 import json
 import os
@@ -62,13 +62,38 @@ def load_schema(uri, base_path):
       return None
 
 
+def check_schema_file(schema_path):
+  """Validate a JSON schema file against its declared metaschema."""
+  try:
+    with open(schema_path, 'r') as f:
+      schema = json.load(f)
+  except json.JSONDecodeError as e:
+    return f"{schema_path}: Invalid JSON - {e}"
+  except Exception as e:
+    return f"{schema_path}: Error processing file - {e}"
+
+  if not isinstance(schema, dict):
+    return f"{schema_path}: Schema Error: schema must be a JSON object"
+
+  validator_cls = jsonschema.validators.validator_for(
+      schema, default=jsonschema.Draft7Validator)
+  try:
+    validator_cls.check_schema(schema)
+  except jsonschema.SchemaError as e:
+    path = '.'.join(str(p) for p in e.absolute_path)
+    loc = f" at '{path}'" if path else ''
+    return f"{schema_path}: Schema Error{loc}: {e.message}"
+  return None
+
+
 @click.command()
 @click.argument('paths', type=str, nargs=-1)
 @click.option('--verbose', is_flag=True,
               help='Print files with no schema definition.')
 def main(paths, verbose):
-  """Validate YAML files against schemas defined in modelines."""
+  """Validate JSON schemas and YAML files against modeline schemas."""
   files_to_check = []
+  schema_files = []
 
   # Collect files
   for path in paths:
@@ -76,12 +101,23 @@ def main(paths, verbose):
     if path.is_file():
       if path.suffix in ('.yaml', '.yml'):
         files_to_check.append(path)
+      elif path.name.endswith('.schema.json'):
+        schema_files.append(path)
     elif path.is_dir():
-      for p in path.rglob('*'):
-        if p.is_file() and p.suffix in ('.yaml', '.yml'):
+      for p in sorted(path.rglob('*')):
+        if not p.is_file() or '.terraform' in p.parts:
+          continue
+        if p.suffix in ('.yaml', '.yml'):
           files_to_check.append(p)
+        elif p.name.endswith('.schema.json'):
+          schema_files.append(p)
 
   errors = []
+
+  for schema_path in schema_files:
+    error = check_schema_file(schema_path)
+    if error:
+      errors.append(error)
 
   for file_path in files_to_check:
     try:
