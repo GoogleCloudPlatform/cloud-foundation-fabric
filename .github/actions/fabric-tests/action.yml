@@ -49,18 +49,23 @@ runs:
         tofu_version: ${{ inputs.TERRAFORM_VERSION }}
         tofu_wrapper: false
 
-    - name: Configure provider cache
+    - name: Configure provider mirror
       shell: bash
       run: |
-        echo 'plugin_cache_dir = "${TF_PLUGIN_CACHE_DIR}"' \
-          | tee -a /home/runner/.terraformrc
-        echo 'disable_checkpoint = true' \
-          | tee -a /home/runner/.terraformrc
-        mkdir -p ${TF_PLUGIN_CACHE_DIR}
+        mkdir -p "${PROVIDER_CACHE_DIR}"
+        cat <<EOF > /home/runner/.terraformrc
+        disable_checkpoint = true
+        provider_installation {
+          filesystem_mirror {
+            path = "${PROVIDER_CACHE_DIR}"
+          }
+        }
+        EOF
+        echo "TF_CLI_CONFIG_FILE=/home/runner/.terraformrc" >> "${GITHUB_ENV}"
     - name: Download Terraform provider cache
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ env.TF_PLUGIN_CACHE_DIR }}
+        path: ${{ env.PROVIDER_CACHE_DIR }}
         # yamllint disable-line rule:line-length
         key: ${{ runner.os }}-${{ inputs.TERRAFORM_FLAVOUR }}-${{ inputs.TERRAFORM_VERSION }}-${{ hashFiles(format('tools/lockfile/{0}.lock.hcl', inputs.TERRAFORM_FLAVOUR)) }}
     - name: Install Python Dependencies

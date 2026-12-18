@@ -36,7 +36,7 @@ env:
   GOOGLE_APPLICATION_CREDENTIALS: "/home/runner/credentials.json"
   PYTEST_ADDOPTS: "--color=yes"
   PYTHON_VERSION: "3.13"
-  TF_PLUGIN_CACHE_DIR: "/home/runner/.terraform.d/plugin-cache"
+  PROVIDER_CACHE_DIR: "/home/runner/.terraform.d/plugin-cache"
   TFTEST_COPY: 1
   DEFAULT_TERRAFORM_FLAVOUR: terraform
   DEFAULT_TERRAFORM_VERSION: ${{ inputs.terraform_version || '1.12.2' }}
@@ -83,18 +83,24 @@ jobs:
           tofu_wrapper: false
 
       - name: Restore/save Terraform provider cache
+        id: provider-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ env.TF_PLUGIN_CACHE_DIR }}
+          path: ${{ env.PROVIDER_CACHE_DIR }}
           # yamllint disable-line rule:line-length
           key: ${{ runner.os }}-${{ matrix.flavour }}-${{ env.TERRAFORM_VERSION }}-${{ hashFiles(format('tools/lockfile/{0}.lock.hcl', matrix.flavour)) }}
 
       - name: Fetch providers using committed lockfile
+        if: steps.provider-cache.outputs.cache-hit != 'true'
         shell: bash
+        env:
+          TF_PLUGIN_CACHE_DIR: ${{ env.PROVIDER_CACHE_DIR }}
         run: |
-          mkdir -p ${{ env.TF_PLUGIN_CACHE_DIR }}
-          echo 'plugin_cache_dir = "${{ env.TF_PLUGIN_CACHE_DIR }}"' | tee -a /home/runner/.terraformrc
-          echo 'disable_checkpoint = true' | tee -a /home/runner/.terraformrc
+          mkdir -p "${PROVIDER_CACHE_DIR}"
+          cat <<EOF > /home/runner/.terraformrc
+          plugin_cache_dir = "${PROVIDER_CACHE_DIR}"
+          disable_checkpoint = true
+          EOF
 
           cp "tools/lockfile/${{ matrix.flavour }}.lock.hcl" tools/lockfile/.terraform.lock.hcl
           cd tools/lockfile
