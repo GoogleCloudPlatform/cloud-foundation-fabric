@@ -20,6 +20,12 @@ tests:
       - hardened.yaml
     extra_dirs:
       - ../../../tests/fast/stages/s0_org_setup/data-hardened
+  hardened-locations:
+    inventory:
+      - hardened-locations.yaml
+    extra_dirs:
+      - ../../../tests/fast/stages/s0_org_setup/data-hardened
+      - ../../../tests/fast/stages/s0_org_setup/data-hardened-locations
   simple:
     inventory:
       - simple.yaml
