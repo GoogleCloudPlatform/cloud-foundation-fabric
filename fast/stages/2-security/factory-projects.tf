@@ -19,6 +19,13 @@ locals {
     organization = "organizations/${var.organization.id}"
   })
   ctx_projects = {
+    custom_roles = merge(
+      local.ctx.custom_roles, module.factory.custom_roles
+    )
+    iam_principals = merge(
+      local.ctx.iam_principals, module.factory.iam_principals
+    )
+    kms_keys    = module.factory.kms_keys
     project_ids = merge(local.ctx.project_ids, module.factory.project_ids)
     project_numbers = merge(
       local.ctx.project_numbers, module.factory.project_numbers
