@@ -187,6 +187,8 @@ Automation resources are defined via the `automation` attribute in project confi
 - an optional `service_accounts` list where each element defines a service account in the controlling project
 - an optional `bucket` which defines a bucket and/org managed folders in the controlling project; bucket names cannot use interpolation so where bucket creation is not needed, they need to be explicit
 
+Automation service accounts inherit their controlling project as their default quota and API-enablement project; enable the APIs they call there, or use a dedicated controlling project.
+
 #### Prefix handling
 
 To easily distinguish automation resources in the controlling project, service account and bucket names use a prefix that embeds the "local" project name to the default prefix. Due to the difference in maximum length and name uniqueness, service accounts and buckets treat the prefix differently.
