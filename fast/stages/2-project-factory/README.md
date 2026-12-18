@@ -346,6 +346,12 @@ services:
   # enable all services used by service accounts in this project
 ```
 
+Generated provider files intentionally set only `impersonate_service_account` (no `billing_project` or `user_project_override`). Client-based APIs (such as Discovery Engine or Cloud DLP) check API enablement and quota against the impersonated service account's home project by default, returning `403 SERVICE_DISABLED` if the API is only enabled on the target project:
+
+- Enable the required APIs in the controlling project (preferred for centralized control), or use a dedicated controlling project per team or domain.
+- Or create the automation service accounts inside the target project itself so their home project matches the workload APIs.
+- Or override at runtime with `USER_PROJECT_OVERRIDE=true` and `GOOGLE_BILLING_PROJECT=<project-id>` (see [`modules/ai-applications`](../../../modules/ai-applications/README.md)), granting `roles/serviceusage.serviceUsageConsumer` on that project to both read-write and read-only service accounts (otherwise reads fail with `403 USER_PROJECT_DENIED`). Local ADC settings (`gcloud auth application-default set-quota-project` and `GOOGLE_CLOUD_QUOTA_PROJECT`) do not apply to impersonated service account calls or CI/WIF.
+
 Once a controlling project is in place, it can be used in any other project declaration to host service accounts and bucket for automation. The service accounts can be used in IAM bindings in the same file by referring to their name via substitutions, as shown here.
 
 ```yaml
@@ -378,6 +384,11 @@ automation:
         - $iam_principals:service_accounts/dev-ta-app-0/automation/ro
         - group:devops@example.org
 ```
+
+> [!NOTE]
+> Newly created per-project automation service accounts and impersonation bindings (`roles/iam.serviceAccountTokenCreator`) typically take 1 to 2 minutes (occasionally up to 7 minutes) to propagate across Google Cloud IAM. If a downstream stage fails immediately with permission errors when impersonating a newly provisioned service account, wait briefly and retry.
+
+Set `deletion_policy: PREVENT` on projects you want to protect from accidental deletion (such as shared or controlling projects). Managed buckets default to `force_destroy: false`, so removing a project YAML file (after clearing cross-project references) or running `terraform destroy` fails while any bucket still holds objects, including `automation.bucket` or per-project state buckets retaining `default.tfstate` or noncurrent versions. After confirming the downstream state is empty, either delete all object versions (`gcloud storage rm -a 'gs://<bucket>/**'`) or apply `force_destroy: true` on the bucket first, then destroy or remove the project. Shared state buckets using managed folders also require emptying `<project>/` prefixes before folder removal.
 
 ### Generated provider and Terraform variables for projects
 
