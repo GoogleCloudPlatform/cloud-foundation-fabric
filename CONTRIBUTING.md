@@ -84,7 +84,7 @@ pytest tests/examples
 
 Once everything looks good, add/commit any pending changes then push and open a PR on GitHub. We typically enforce a set of design and style conventions, so please make sure you have familiarized yourself with the following sections and implemented them in your code, to avoid lengthy review cycles.
 
-When naming your Pull Request, do not use Conventional Commits guidelines (e.g., do not use `feat(net-vpc): add NCC support`). Instead, use short, capitalized, imperative titles with no trailing dot, such as "Add NCC support to `modules/net-vpc`". Keep the title concise. In the PR description, lead with what changed and why without recapping the diff, and report verification that CI does not cover (such as live E2E when run) plus any local checks left unrun or caveats instead of listing passing CI commands.
+When naming your Pull Request, do not use Conventional Commits guidelines (e.g., do not use `feat(net-vpc): add NCC support`). Instead, use short, capitalized, imperative titles with no trailing dot, such as "Add NCC support to `modules/net-vpc`". Keep the title concise. In the PR description, lead with what changed and why without recapping the diff; fill in the checklist in [`.github/pull_request_template.md`](.github/pull_request_template.md) with any live E2E results, unrun local checks, or caveats instead of adding a verification section listing passing CI commands.
 
 HINT: if you work on high-latency or low-bandwidth network use `TF_PLUGIN_CACHE_DIR` environment variable to dramatically speed up the tests, for example:
 
