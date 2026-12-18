@@ -94,30 +94,13 @@ variable "access_policies" {
     condition = alltrue(flatten([
       for k, v in var.access_policies : [
         for rk, rv in v.rules : (
-          rv.unregistered_hosts == null
-          ? true
-          : length(rv.unregistered_hosts) > 0
+          rv.unregistered_hosts == null ? true : (
+            length(rv.unregistered_hosts) > 0
+            && alltrue([for h in rv.unregistered_hosts : h != null && h != ""])
+          )
         )
       ]
     ]))
-    error_message = "Specify at least one hostname in 'unregistered_hosts', or omit it (set to null) to leave the rule without a host filter."
-  }
-
-  validation {
-    condition = alltrue(flatten([
-      for k, v in var.access_policies : [
-        for rk, rv in v.rules : [
-          for h in coalesce(rv.unregistered_hosts, []) : (
-            h == null ? false : (
-              length(h) <= 253 && can(regex(
-                "^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$",
-                h
-              ))
-            )
-          )
-        ]
-      ]
-    ]))
-    error_message = "Each entry in 'unregistered_hosts' must be an exact DNS hostname (at most 253 characters, labels up to 63 characters) without scheme, port, path, quotes, spaces, or wildcards."
+    error_message = "Specify at least one non-empty hostname in 'unregistered_hosts', or omit it (set to null) to leave the rule without a host filter."
   }
 }
