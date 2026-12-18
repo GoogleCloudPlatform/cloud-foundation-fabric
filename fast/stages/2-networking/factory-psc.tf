@@ -57,12 +57,9 @@ module "vpc-psc-endpoints" {
   published_services = try(each.value.psc_endpoints.published_services, {})
   regional_apis      = try(each.value.psc_endpoints.regional_apis, {})
 
-  context = {
-    addresses           = local.ctx_vpc_addresses
-    locations           = local.ctx.locations
-    networks            = local.ctx_vpcs.self_links
-    project_ids         = local.ctx_projects.project_ids
-    service_attachments = local.ctx.service_attachments
-    subnets             = local.ctx_vpcs.subnets_by_vpc
-  }
+  context = merge(local.ctx, local.ctx_projects, {
+    addresses = local.ctx_vpc_addresses
+    networks  = local.ctx_vpcs.self_links
+    subnets   = local.ctx_vpcs.subnets_by_vpc
+  })
 }

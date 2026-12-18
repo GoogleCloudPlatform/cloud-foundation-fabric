@@ -48,10 +48,8 @@ module "vpc-addresses" {
   psa_addresses       = try(each.value.addresses.psa, {})
   psc_addresses       = try(each.value.addresses.psc, {})
 
-  context = {
-    locations   = local.ctx.locations
-    networks    = local.ctx_vpcs.self_links
-    project_ids = local.ctx_projects.project_ids
-    subnets     = local.ctx_vpcs.subnets_by_vpc
-  }
+  context = merge(local.ctx, local.ctx_projects, {
+    networks = local.ctx_vpcs.self_links
+    subnets  = local.ctx_vpcs.subnets_by_vpc
+  })
 }

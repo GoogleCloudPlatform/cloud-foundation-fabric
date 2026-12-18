@@ -19,16 +19,18 @@ counts:
   google_compute_subnetwork: 1
   google_dns_keys: 1
   google_dns_managed_zone: 4
-  google_dns_managed_zone_iam_binding: 2
+  google_dns_managed_zone_iam_binding: 3
   google_dns_record_set: 3
   google_logging_project_settings: 1
   google_project: 1
+  google_project_iam_custom_role: 1
   google_project_iam_member: 7
   google_project_service: 10
   google_project_service_identity: 8
+  google_service_account: 1
   google_storage_bucket_object: 2
-  modules: 9
-  resources: 47
+  modules: 10
+  resources: 50
   terraform_data: 2
 values:
   module.dns-delegations["net-core-0/pub-parent"].google_dns_record_set.dns_record_set["NS child.example.com."]:
@@ -58,6 +60,11 @@ values:
       - serviceAccount:config-plane-dev-rw@fast-config-plane-dev.iam.gserviceaccount.com
     project: fast-prod-net-core-0
     role: organizations/123456789012/roles/DNSResourceRecordSetsAdder
+  module.dns-zones["net-core-0/pub-child"].google_dns_managed_zone_iam_binding.iam_bindings["$custom_roles:net-core-0/dnsReader"]:
+    condition: []
+    members:
+      - serviceAccount:dns-reader@fast-prod-net-core-0.iam.gserviceaccount.com
+    project: fast-prod-net-core-0
   module.dns-zones["net-core-0/pub-child"].google_dns_managed_zone_iam_binding.iam_bindings["roles/dns.reader"]:
     condition: []
     members:
