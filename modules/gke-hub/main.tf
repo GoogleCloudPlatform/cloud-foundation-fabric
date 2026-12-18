@@ -50,7 +50,6 @@ locals {
 }
 
 resource "google_gke_hub_membership" "default" {
-  provider      = google-beta
   for_each      = var.clusters
   project       = var.project_id
   location      = var.location
@@ -69,7 +68,6 @@ resource "google_gke_hub_membership" "default" {
 }
 
 resource "google_gke_hub_feature" "default" {
-  provider = google-beta
   for_each = local.hub_features
   project  = var.project_id
   name     = each.key
@@ -216,7 +214,6 @@ resource "google_gke_hub_feature" "default" {
 }
 
 resource "google_gke_hub_feature_membership" "servicemesh" {
-  provider            = google-beta
   for_each            = local.cluster_mesh_config
   project             = var.project_id
   location            = "global"
@@ -230,7 +227,6 @@ resource "google_gke_hub_feature_membership" "servicemesh" {
 }
 
 resource "google_gke_hub_feature_membership" "policycontroller" {
-  provider            = google-beta
   for_each            = local.cluster_pc_config
   project             = var.project_id
   location            = "global"
@@ -325,7 +321,6 @@ resource "google_gke_hub_feature_membership" "policycontroller" {
 }
 
 resource "google_gke_hub_feature_membership" "default" {
-  provider            = google-beta
   for_each            = local.cluster_cm_config
   project             = var.project_id
   location            = "global"
