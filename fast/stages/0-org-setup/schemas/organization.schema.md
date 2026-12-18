@@ -273,7 +273,7 @@
     - ⁺**member**: *string*
       <br>*pattern: ^(?:\$[a-z_-]+:|domain:|group:|serviceAccount:|user:|principal:|principalSet:)*
     - ⁺**role**: *string*
-      <br>*pattern: ^[a-zA-Z0-9_/\.]+$*
+      <br>*pattern: ^(?:roles/|\$custom_roles:|organizations/[0-9]+/roles/|([a-z0-9.]+:)?projects/[a-z0-9-]+/roles/)*
     - **condition**: *object*
       <br>*additional properties: false*
       - ⁺**expression**: *string*
