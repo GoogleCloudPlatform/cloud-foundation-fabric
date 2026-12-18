@@ -106,7 +106,7 @@ gcloud policy-troubleshoot iam //logging.googleapis.com/projects/<PROJECT_NUMBER
    - Keep the body short and direct in plain English with active voice, front-loading what changed and why.
    - Explain concrete before-and-after behavior naturally when appropriate (what happened before for a given input or action, and what happens now), using varied prose rather than a rigid template.
    - Avoid generic filler, buzzwords, Unicode em dashes, bold-lead-in bullet walls, and forced triads.
-   - Omit low-level file paths, local variable names, and resource addresses already obvious from the diff.
+   - Skip file-by-file recaps and low-level local or resource names already obvious from the diff; keep an identifier or external reference path when it avoids ambiguity or supports evidence outside the diff.
 
    For any backwards-incompatible variable or YAML schema change, append at the bottom:
 
