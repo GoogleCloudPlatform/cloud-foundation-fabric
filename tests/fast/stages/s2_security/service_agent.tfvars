@@ -3,9 +3,10 @@ billing_account = {
 }
 factories_config = {
   paths = {
-    keyrings = "./service-agent-data/keyrings"
-    defaults = "./service-agent-data/defaults.yaml"
-    projects = "./service-agent-data/projects"
+    certificate_authorities = "./service-agent-data/certificate-authorities"
+    keyrings                = "./service-agent-data/keyrings"
+    defaults                = "./service-agent-data/defaults.yaml"
+    projects                = "./service-agent-data/projects"
   }
 }
 organization = {

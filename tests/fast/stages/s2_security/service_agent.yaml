@@ -49,6 +49,24 @@ values:
     source: fast_version.txt
     temporary_hold: null
     timeouts: null
+  module.cas["ca"].google_privateca_ca_pool.default[0]:
+    deletion_policy: DELETE
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    encryption_spec: []
+    issuance_policy: []
+    labels: null
+    location: europe-west1
+    name: ca
+    project: fast-dev-sec-core-0
+    publishing_options: []
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    tier: DEVOPS
+    timeouts: null
+  module.cas["ca"].google_privateca_ca_pool_iam_binding.authoritative["roles/privateca.certificateRequester"]:
+    condition: []
+    role: roles/privateca.certificateRequester
   module.factory.module.projects["dev-sec-core-0"].google_project.project[0]:
     auto_create_network: false
     billing_account: 000000-111111-222222
@@ -108,16 +126,19 @@ counts:
   google_kms_crypto_key: 1
   google_kms_crypto_key_iam_binding: 1
   google_kms_key_ring: 1
+  google_privateca_ca_pool: 1
+  google_privateca_ca_pool_iam_binding: 1
   google_project: 1
   google_project_iam_member: 1
   google_project_service: 1
   google_storage_bucket_object: 2
-  modules: 3
-  resources: 10
+  modules: 4
+  resources: 12
   terraform_data: 2
 
 outputs:
   ca_ids: {}
-  ca_pools: {}
+  ca_pools: __missing__
   kms_keys_ids: __missing__
+  security_policies: {}
   tfvars: __missing__

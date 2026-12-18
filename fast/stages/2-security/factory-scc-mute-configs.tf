@@ -20,24 +20,18 @@ locals {
   _scc_ctx_project_ids = {
     for k, v in local.ctx_projects.project_ids : "$project_ids:${k}" => v
   }
-  _scc_ctx = merge(local.ctx, {
+  _scc_ctx = merge(local.ctx, local.ctx_projects, {
     condition_vars = merge(
       local.ctx.condition_vars,
       {
-        folder_ids = local.ctx_folders
-        iam_principals = merge(
-          local.ctx.iam_principals, module.factory.iam_principals
-        )
-        organization = { id = tostring(var.organization.id) }
-        project_ids  = local.ctx_projects.project_ids
-        projects     = local.ctx_projects.project_ids
+        folder_ids     = local.ctx_folders
+        iam_principals = local.ctx_projects.iam_principals
+        organization   = { id = tostring(var.organization.id) }
+        project_ids    = local.ctx_projects.project_ids
+        projects       = local.ctx_projects.project_ids
       }
     )
     folder_ids = local.ctx_folders
-    iam_principals = merge(
-      local.ctx.iam_principals, module.factory.iam_principals
-    )
-    project_ids = local.ctx_projects.project_ids
   })
   _scc_mute_configs_files = (
     local.paths.scc_mute_configs == null

@@ -104,10 +104,8 @@ module "cas" {
   iam_bindings          = each.value.iam_bindings
   iam_bindings_additive = each.value.iam_bindings_additive
   iam_by_principals     = each.value.iam_by_principals
-  context = merge(local.ctx, {
-    project_ids = merge(local.ctx.project_ids, module.factory.project_ids)
-  })
-  depends_on = [module.factory]
+  context               = merge(local.ctx, local.ctx_projects)
+  depends_on            = [module.factory]
 }
 
 module "cas-subordinate" {
@@ -121,7 +119,7 @@ module "cas-subordinate" {
   iam_bindings          = each.value.iam_bindings
   iam_bindings_additive = each.value.iam_bindings_additive
   iam_by_principals     = each.value.iam_by_principals
-  context = merge(local.ctx, {
+  context = merge(local.ctx, local.ctx_projects, {
     ca_ids = merge(
       local.ctx.ca_ids,
       merge([
@@ -134,7 +132,6 @@ module "cas-subordinate" {
       local.ctx.ca_pools,
       { for k, v in module.cas : k => v.ca_pool_id }
     )
-    project_ids = merge(local.ctx.project_ids, module.factory.project_ids)
   })
   depends_on = [module.factory, module.cas]
 }
