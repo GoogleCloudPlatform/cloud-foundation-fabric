@@ -21,7 +21,6 @@ The following table provides a granular overview of modules that implement facto
 | **billing-account** | Billing Account (Config) | `budgets_data_path` (folder, `**/*.yaml`) | Billing Budgets | `id` (Billing Account ID), `context` | [budget.schema.json](modules/billing-account/schemas/budget.schema.json) |
 | **data-catalog-policy-tag** | Data Catalog Taxonomy | `taxonomy` (file) | Data Catalog Policy Tags | `project_id`, `location`, `context` | [policy-tag.schema.json](modules/data-catalog-policy-tag/schemas/policy-tag.schema.json) |
 | **data-catalog-tag** | N/A | `tags` (folder, `*.yaml`) | Data Catalog Tags | `tags` (merged with factory data) | — |
-| **data-catalog-tag-template** | N/A | `tag_templates` (folder, `**/*.yaml`) | Tag Templates | `project_id`, `region`, `tag_templates` | [tag-template.schema.json](modules/data-catalog-tag-template/schemas/tag-template.schema.json) |
 | **dataplex-aspect-types** | N/A | `aspect_types` (folder, `**/*.yaml`) | Dataplex Aspect Types | `project_id`, `location`, `context` | [aspect-type.schema.json](modules/dataplex-aspect-types/schemas/aspect-type.schema.json) |
 | **dataplex-datascan** | DataScan | `data_quality_spec` (file) | Data Quality Spec (Rules) | `project_id`, `region` | — |
 | **dns-response-policy** | DNS Response Policy | `rules` (file) | Response Policy Rules | `project_id`, `name`, `context` | — |
