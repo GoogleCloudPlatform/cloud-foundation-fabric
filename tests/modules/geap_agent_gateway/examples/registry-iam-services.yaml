@@ -30,6 +30,18 @@ values:
         principals:
         - principal://iam.googleapis.com/projects/-/serviceAccounts/sa1@sa.example
       - conditions:
+        - expression: destination.unregistered.host in ['oauth2.googleapis.com', 'europe-west8-aiplatform.googleapis.com']
+          service: iap.googleapis.com
+        description: Allow access to unregistered API endpoints
+        effect: ALLOW
+        excluded_principals: []
+        operation:
+        - excluded_permissions: []
+          permissions:
+          - iap.googleapis.com/resources.egressViaIAP
+        principals:
+        - principal://iam.googleapis.com/projects/-/serviceAccounts/sa1@sa.example
+      - conditions:
         - expression: destination.unregistered.host == 'ocr.example.com' && destination.unregistered.path.startsWith('/v2/process')
             && destination.unregistered.method == 'POST'
           service: iap.googleapis.com

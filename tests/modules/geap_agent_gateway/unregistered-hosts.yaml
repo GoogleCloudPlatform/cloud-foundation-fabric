@@ -1,0 +1,274 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+values:
+  google_iam_project_access_policy.default["egress"]:
+    access_policy_id: egress
+    annotations: null
+    deletion_policy: DELETE
+    details:
+    - rules:
+      - conditions:
+        - expression: destination.agent_registry.mcp_server.name == 'projects/my-project-id/locations/europe-west1/mcpServers/weather'
+            && (destination.agent_registry.mcp_server.tool.name == 'a' || destination.agent_registry.mcp_server.tool.name
+            == 'b')
+          service: iap.googleapis.com
+        description: mcp-with-or
+        effect: ALLOW
+        excluded_principals: []
+        operation:
+        - excluded_permissions: []
+          permissions:
+          - iap.googleapis.com/resources.egressViaIAP
+        principals:
+        - principal://iam.googleapis.com/projects/-/serviceAccounts/sa@my-project-id.iam.gserviceaccount.com
+      - conditions:
+        - expression: destination.unregistered.host in ['b.example.com', 'a.example.com',
+            'c.example.com']
+          service: iap.googleapis.com
+        description: multi-host-dedup
+        effect: ALLOW
+        excluded_principals: []
+        operation:
+        - excluded_permissions: []
+          permissions:
+          - iap.googleapis.com/resources.egressViaIAP
+        principals:
+        - principal://iam.googleapis.com/projects/-/serviceAccounts/sa@my-project-id.iam.gserviceaccount.com
+      - conditions:
+        - expression: destination.unregistered.host in ['firestore.mtls.googleapis.com',
+            'cloudresourcemanager.mtls.googleapis.com', 'aiplatform.eu.rep.googleapis.com']
+          service: iap.googleapis.com
+        description: multi-host-mtls-rep
+        effect: ALLOW
+        excluded_principals: []
+        operation:
+        - excluded_permissions: []
+          permissions:
+          - iap.googleapis.com/resources.egressViaIAP
+        principals:
+        - principal://iam.googleapis.com/projects/-/serviceAccounts/sa@my-project-id.iam.gserviceaccount.com
+      - conditions:
+        - expression: destination.agent_registry.agent.name == 'projects/my-project-id/locations/europe-west1/agents/partner-agent'
+          service: iap.googleapis.com
+        description: null-hosts-with-agent
+        effect: ALLOW
+        excluded_principals: []
+        operation:
+        - excluded_permissions: []
+          permissions:
+          - iap.googleapis.com/resources.egressViaIAP
+        principals:
+        - principal://iam.googleapis.com/projects/-/serviceAccounts/sa@my-project-id.iam.gserviceaccount.com
+      - conditions:
+        - expression: destination.unregistered.host.endsWith('.example.com') || destination.unregistered.host
+            == 'partner.example.org'
+          service: iap.googleapis.com
+        description: null-hosts-with-raw-or
+        effect: ALLOW
+        excluded_principals: []
+        operation:
+        - excluded_permissions: []
+          permissions:
+          - iap.googleapis.com/resources.egressViaIAP
+        principals:
+        - principal://iam.googleapis.com/projects/-/serviceAccounts/sa@my-project-id.iam.gserviceaccount.com
+      - conditions:
+        - expression: destination.is_registered == true && destination.agent_registry.location
+            == 'europe-west1' && (destination.agent_registry.mcp_server.tool.name
+            == 'a' || destination.agent_registry.mcp_server.tool.name == 'b')
+          service: iap.googleapis.com
+        description: registry-with-or
+        effect: ALLOW
+        excluded_principals: []
+        operation:
+        - excluded_permissions: []
+          permissions:
+          - iap.googleapis.com/resources.egressViaIAP
+        principals:
+        - principal://iam.googleapis.com/projects/-/serviceAccounts/sa@my-project-id.iam.gserviceaccount.com
+      - conditions:
+        - expression: destination.unregistered.host == 'ocr.example.com'
+          service: iap.googleapis.com
+        description: single-host
+        effect: ALLOW
+        excluded_principals: []
+        operation:
+        - excluded_permissions: []
+          permissions:
+          - iap.googleapis.com/resources.egressViaIAP
+        principals:
+        - principal://iam.googleapis.com/projects/-/serviceAccounts/sa@my-project-id.iam.gserviceaccount.com
+      - conditions:
+        - expression: destination.unregistered.host == 'ocr.example.com'
+          service: iap.googleapis.com
+        description: single-host-dedup-case
+        effect: ALLOW
+        excluded_principals: []
+        operation:
+        - excluded_permissions: []
+          permissions:
+          - iap.googleapis.com/resources.egressViaIAP
+        principals:
+        - principal://iam.googleapis.com/projects/-/serviceAccounts/sa@my-project-id.iam.gserviceaccount.com
+      - conditions:
+        - expression: destination.unregistered.host == 'ocr.example.com'
+          service: iap.googleapis.com
+        description: single-host-empty-condition
+        effect: ALLOW
+        excluded_principals: []
+        operation:
+        - excluded_permissions: []
+          permissions:
+          - iap.googleapis.com/resources.egressViaIAP
+        principals:
+        - principal://iam.googleapis.com/projects/-/serviceAccounts/sa@my-project-id.iam.gserviceaccount.com
+      - conditions:
+        - expression: destination.unregistered.host == 'ocr.example.com' && destination.unregistered.path.startsWith('/v2')
+            && destination.unregistered.method == 'POST'
+          service: iap.googleapis.com
+        description: unregistered-with-and
+        effect: ALLOW
+        excluded_principals: []
+        operation:
+        - excluded_permissions: []
+          permissions:
+          - iap.googleapis.com/resources.egressViaIAP
+        principals:
+        - principal://iam.googleapis.com/projects/-/serviceAccounts/sa@my-project-id.iam.gserviceaccount.com
+      - conditions:
+        - expression: destination.unregistered.host == 'ocr.example.com' && (destination.unregistered.method
+            == 'GET' || destination.unregistered.method == 'POST')
+          service: iap.googleapis.com
+        description: unregistered-with-or
+        effect: ALLOW
+        excluded_principals: []
+        operation:
+        - excluded_permissions: []
+          permissions:
+          - iap.googleapis.com/resources.egressViaIAP
+        principals:
+        - principal://iam.googleapis.com/projects/-/serviceAccounts/sa@my-project-id.iam.gserviceaccount.com
+      - conditions:
+        - expression: destination.unregistered.host == 'ocr.example.com' && (destination.unregistered.method
+            == 'GET' || destination.unregistered.method == 'HEAD')
+          service: iap.googleapis.com
+        description: unregistered-with-templated-or
+        effect: ALLOW
+        excluded_principals: []
+        operation:
+        - excluded_permissions: []
+          permissions:
+          - iap.googleapis.com/resources.egressViaIAP
+        principals:
+        - principal://iam.googleapis.com/projects/-/serviceAccounts/sa@my-project-id.iam.gserviceaccount.com
+    display_name: null
+    location: global
+    project: my-project-id
+    timeouts: null
+  google_iam_projects_policy_binding.default["egress"]:
+    annotations: null
+    condition: []
+    deletion_policy: DELETE
+    display_name: null
+    location: global
+    policy: projects/my-project-id/locations/global/accessPolicies/egress
+    policy_binding_id: egress
+    policy_kind: ACCESS
+    project: my-project-id
+    target:
+    - principal_set: null
+      resource: //cloudresourcemanager.googleapis.com/projects/my-project-id
+    timeouts: null
+  google_network_security_authz_policy.iap[0]:
+    action: CUSTOM
+    custom_provider:
+    - authz_extension:
+      - {}
+      cloud_iap: []
+    deletion_policy: DELETE
+    description: null
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    http_rules: []
+    labels: null
+    location: europe-west1
+    name: my-gateway-iap
+    network_rules: []
+    policy_profile: REQUEST_AUTHZ
+    project: my-project-id
+    target:
+    - load_balancing_scheme: null
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts: null
+  google_network_services_agent_gateway.default:
+    agent_connectivity_template: null
+    deletion_policy: DELETE
+    description: Terraform managed.
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    google_managed:
+    - governed_access_path: AGENT_TO_ANYWHERE
+    labels: null
+    location: europe-west1
+    name: my-gateway
+    network_config: []
+    project: my-project-id
+    protocols: null
+    registries: null
+    self_managed: []
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts: null
+  google_network_services_authz_extension.iap[0]:
+    authority: null
+    deletion_policy: DELETE
+    description: null
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    fail_open: false
+    forward_attributes: null
+    forward_headers: null
+    labels: null
+    load_balancing_scheme: null
+    location: europe-west1
+    metadata:
+      iapPolicyVersion: V2
+    name: my-gateway-iap
+    project: my-project-id
+    service: iap.googleapis.com
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeout: 2s
+    timeouts: null
+
+counts:
+  google_iam_project_access_policy: 1
+  google_iam_projects_policy_binding: 1
+  google_network_security_authz_policy: 1
+  google_network_services_agent_gateway: 1
+  google_network_services_authz_extension: 1
+  modules: 0
+  resources: 5
+
+outputs:
+  access_policy_ids: __missing__
+  agent_gateway: __missing__
+  authz_extension_ids: __missing__
+  authz_policy_ids: __missing__
+  connectivity_template_id: null
+  id: __missing__
+  policy_binding_ids: __missing__
+  trust_config_id: null
