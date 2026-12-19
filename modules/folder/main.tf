@@ -36,15 +36,17 @@ locals {
     : format("folders/%s", try(google_assured_workloads_workload.folder[0].resources[0].resource_id, ""))
   )
   folder_number = split("/", local.folder_id)[1]
-  aw_parent = (
-    # Assured Workload only accepts folder as a parent and uses organization as a parent when no value provided.
+  _aw_parent = (
     var.parent == null
     ? null
-    : (
-      try(startswith(var.parent, "folders/"))
-      ? var.parent
-      : lookup(local.ctx.folder_ids, var.parent, null)
-    )
+    : lookup(local.ctx.folder_ids, var.parent, var.parent)
+  )
+  aw_parent = (
+    # Assured Workload only accepts folder as a parent and uses organization as a parent when no value provided.
+    # Check the resolved value, as context keys can also map to the organization.
+    try(startswith(local._aw_parent, "folders/"), false)
+    ? local._aw_parent
+    : null
   )
 }
 
