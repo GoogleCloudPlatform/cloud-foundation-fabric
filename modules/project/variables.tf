@@ -457,6 +457,30 @@ variable "skip_delete" {
   # }
 }
 
+variable "snapshot_settings" {
+  description = "Default storage location policy for compute snapshots in the project. Locations are only used with the SPECIFIC_LOCATIONS policy, and accept `$locations:` context references. Only usable if compute API has been enabled."
+  type = object({
+    policy    = string
+    locations = optional(list(string), [])
+  })
+  default = null
+  validation {
+    condition = var.snapshot_settings == null || contains(
+      ["LOCAL_REGION", "NEAREST_MULTI_REGION", "SPECIFIC_LOCATIONS"],
+      try(var.snapshot_settings.policy, "-")
+    )
+    error_message = "Invalid snapshot storage location policy."
+  }
+  validation {
+    condition = var.snapshot_settings == null || (
+      (try(var.snapshot_settings.policy, null) == "SPECIFIC_LOCATIONS")
+      ==
+      (length(coalesce(try(var.snapshot_settings.locations, null), [])) > 0)
+    )
+    error_message = "Locations must be set if and only if the policy is SPECIFIC_LOCATIONS."
+  }
+}
+
 variable "universe" {
   description = "GCP universe where to deploy the project. The prefix will be prepended to the project id."
   type = object({
