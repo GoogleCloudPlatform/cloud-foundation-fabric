@@ -101,9 +101,11 @@ def test_shared_agent_loop_forwards_thinking_level_and_fabric_nudges():
       max_nudges=3,
       length_nudge=fabric_tools.LENGTH_NUDGE,
       empty_nudge=fabric_tools.EMPTY_NUDGE,
+      min_p=0.005,
       thinking_level='medium',
   )
   assert res['finish']['action'] == 'completed'
+  assert captured['extra_body']['min_p'] == 0.005
   assert captured['extra_body']['thinking_level'] == 'medium'
   assert 'stop_and_clarify' in fabric_tools.LENGTH_NUDGE
   assert 'stop_and_clarify' in fabric_tools.EMPTY_NUDGE

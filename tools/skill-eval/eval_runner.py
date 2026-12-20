@@ -346,6 +346,7 @@ def main():
   parser.add_argument('--temperature', type=float, default=1.0)
   parser.add_argument('--top-p', type=float, default=None)
   parser.add_argument('--top-k', type=int, default=None)
+  parser.add_argument('--min-p', type=float, default=None)
   parser.add_argument('--presence-penalty', type=float, default=None)
   parser.add_argument('--repetition-penalty', type=float, default=None)
   parser.add_argument('--seed', type=int, default=None)
@@ -388,6 +389,7 @@ def main():
       'temperature': args.temperature,
       'top_p': args.top_p,
       'top_k': args.top_k,
+      'min_p': args.min_p,
       'presence_penalty': args.presence_penalty,
       'repetition_penalty': args.repetition_penalty,
       'seed': args.seed,
@@ -691,6 +693,7 @@ def main():
           turn_budget_notices=turn_budget_notices,
           top_p=args.top_p,
           top_k=args.top_k,
+          min_p=args.min_p,
           presence_penalty=args.presence_penalty,
           repetition_penalty=args.repetition_penalty,
           seed=args.seed,
