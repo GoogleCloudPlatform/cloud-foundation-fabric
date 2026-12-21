@@ -1,0 +1,82 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+values:
+  module.runners.google_cloud_run_v2_service.crema[0]:
+    deletion_protection: true
+    ingress: INGRESS_TRAFFIC_INTERNAL_ONLY
+    invoker_iam_disabled: false
+    location: us-central1
+    name: prod-crema-autoscaler
+    project: my-devops-runners-0
+    template:
+    - service_account: crema-autoscaler-sa@my-devops-runners-0.iam.gserviceaccount.com
+      vpc_access:
+      - egress: ALL_TRAFFIC
+        network_interfaces:
+        - network: projects/my-net-host-0/global/networks/prod-spoke-0
+          subnetwork: projects/my-net-host-0/regions/us-central1/subnetworks/runners
+  module.runners.google_cloud_run_v2_worker_pool.runners[0]:
+    deletion_protection: true
+    location: us-central1
+    name: prod-github-runners
+    project: my-devops-runners-0
+    template:
+    - service_account: worker-pool-sa@my-devops-runners-0.iam.gserviceaccount.com
+      volumes: []
+      vpc_access:
+      - egress: ALL_TRAFFIC
+        network_interfaces:
+        - network: projects/my-net-host-0/global/networks/prod-spoke-0
+          subnetwork: projects/my-net-host-0/regions/us-central1/subnetworks/runners
+  module.runners.google_cloud_run_v2_worker_pool_iam_member.crema_developer[0]:
+    member: serviceAccount:crema-autoscaler-sa@my-devops-runners-0.iam.gserviceaccount.com
+    role: roles/run.developer
+  module.runners.module.jit-broker[0].google_cloud_run_v2_service.service[0]:
+    deletion_protection: true
+    ingress: INGRESS_TRAFFIC_INTERNAL_ONLY
+    invoker_iam_disabled: false
+    location: us-central1
+    name: prod-jit-broker
+    project: my-devops-runners-0
+    template:
+    - service_account: jit-broker-sa@my-devops-runners-0.iam.gserviceaccount.com
+      vpc_access:
+      - egress: ALL_TRAFFIC
+        network_interfaces:
+        - network: projects/my-net-host-0/global/networks/prod-spoke-0
+          subnetwork: projects/my-net-host-0/regions/us-central1/subnetworks/runners
+  module.runners.module.jit-broker[0].google_cloud_run_v2_service_iam_binding.binding["roles/run.invoker"]:
+    members:
+    - serviceAccount:worker-pool-sa@my-devops-runners-0.iam.gserviceaccount.com
+    role: roles/run.invoker
+  module.runners.module.secrets.google_secret_manager_secret_iam_binding.authoritative["prod-github-app-private-key.roles/secretmanager.secretAccessor"]:
+    members:
+    - serviceAccount:crema-autoscaler-sa@my-devops-runners-0.iam.gserviceaccount.com
+    - serviceAccount:jit-broker-sa@my-devops-runners-0.iam.gserviceaccount.com
+    role: roles/secretmanager.secretAccessor
+
+counts:
+  google_artifact_registry_repository: 1
+  google_artifact_registry_repository_iam_binding: 1
+  google_cloud_run_v2_service: 2
+  google_cloud_run_v2_service_iam_binding: 1
+  google_cloud_run_v2_worker_pool: 1
+  google_cloud_run_v2_worker_pool_iam_member: 1
+  google_parameter_manager_regional_parameter: 1
+  google_parameter_manager_regional_parameter_version: 1
+  google_secret_manager_secret: 1
+  google_secret_manager_secret_iam_binding: 1
+  modules: 4
+  resources: 11
