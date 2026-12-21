@@ -54,7 +54,7 @@ locals {
   })
   # normalize defaults
   defaults = {
-    folder_name = try(local._defaults.global.folder_id, "security")
+    folder_name = try(local._defaults.global.folder_name, "security")
     stage_name  = try(local._defaults.global.stage_name, "2-security")
   }
   output_files = {

@@ -68,7 +68,11 @@
           "type": "object"
         },
         "confidential_compute": {
-          "type": "boolean"
+          "type": "string",
+          "enum": [
+            "SEV",
+            "SEV_SNP"
+          ]
         },
         "encryption": {
           "type": "object"

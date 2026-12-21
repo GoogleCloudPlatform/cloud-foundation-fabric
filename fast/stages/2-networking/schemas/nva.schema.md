@@ -28,7 +28,8 @@
   - **nics**: *array*
     - items: *reference([nic](#refs-nic))*
   - **metadata**: *object*
-  - **confidential_compute**: *boolean*
+  - **confidential_compute**: *string*
+    <br>*enum: ['SEV', 'SEV_SNP']*
   - **encryption**: *object*
   - **scheduling_config**: *reference([scheduling_config](#refs-scheduling_config))*
   - **shielded_config**: *object*
