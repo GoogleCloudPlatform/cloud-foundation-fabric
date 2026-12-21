@@ -15,6 +15,11 @@
  */
 
 locals {
+  _subnet_psc_self_links = tomap({
+    for k, v in var.subnet_psc_self_links : k => tomap({
+      for sk, sv in v : sk => sv if sv != null
+    }) if v != null
+  })
   _subnet_self_links = tomap({
     for k, v in var.subnet_self_links : k => tomap({
       for sk, sv in v : sk => sv if sv != null
@@ -99,8 +104,8 @@ module "swp" {
         ? null
         : [
           for n in each.value.service_attachment.nat_subnets : lookup(
-            lookup(local._subnet_self_links, each.value.network_id, {}),
-            "${each.value.region}/${n}",
+            lookup(local._subnet_psc_self_links, each.value.network_id, {}),
+            n,
             n
           )
         ]

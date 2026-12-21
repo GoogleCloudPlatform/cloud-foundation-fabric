@@ -94,7 +94,7 @@ values:
     name: swp-shared-pri
     nat_ips_per_endpoint: 1
     nat_subnets:
-    - null-nat
+    - europe-west8/null-nat
     - projects/my-project-id/regions/europe-west8/subnetworks/ext-nat
     - projects/my-project-id/regions/europe-west8/subnetworks/psc-nat
     project: my-project-id
