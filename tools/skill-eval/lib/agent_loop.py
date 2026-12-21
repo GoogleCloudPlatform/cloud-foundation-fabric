@@ -175,6 +175,7 @@ def run_agent_loop(
     turn_budget_notices: tuple[int, ...] = (),
     top_p: float | None = None,
     top_k: int | None = None,
+    min_p: float | None = None,
     presence_penalty: float | None = None,
     repetition_penalty: float | None = None,
     seed: int | None = None,
@@ -240,6 +241,8 @@ def run_agent_loop(
   extra_body: dict = {}
   if top_k is not None and top_k > 0:
     extra_body['top_k'] = top_k
+  if min_p is not None:
+    extra_body['min_p'] = min_p
   if repetition_penalty is not None:
     extra_body['repetition_penalty'] = repetition_penalty
   if chat_template_kwargs:
