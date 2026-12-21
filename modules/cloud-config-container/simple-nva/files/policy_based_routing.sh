@@ -39,7 +39,7 @@ while true; do
 		}
 
 		# configure PBR route for LB
-		ip rule list | grep -qF "$IP" || ip rule add from "$IP"/32 table hc-"$IF_NAME"
+		ip rule list | grep -qwF "$IP" || ip rule add from "$IP"/32 table hc-"$IF_NAME"
 	done
 
 	# remove previously configure PBR for old LB removed from network interface
@@ -51,7 +51,7 @@ while true; do
 	for PBR_IP in "${PBR_LB_IPS[@]}"; do
 		# check if the PBR LB IP belongs to the current array of LB IPs attached to the
 		# network interface, if not delete the corresponding PBR rule
-		if [ ${#IPS_LB[@]} -eq 0 ] || ! echo "${IPS_LB[*]}" | grep --quiet "$PBR_IP"; then
+		if [ ${#IPS_LB[@]} -eq 0 ] || ! echo "${IPS_LB[*]}" | grep -qwF "$PBR_IP"; then
 			ip rule del from "$PBR_IP"
 		fi
 	done
