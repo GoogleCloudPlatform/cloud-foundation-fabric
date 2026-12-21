@@ -42,11 +42,10 @@ locals {
     : lookup(local.ctx.folder_ids, var.parent, var.parent)
   )
   aw_parent = (
-    # Assured Workload only accepts folder as a parent and uses organization as a parent when no value provided.
-    # Check the resolved value, as context keys can also map to the organization.
-    try(startswith(local._aw_parent, "folders/"), false)
-    ? local._aw_parent
-    : null
+    # Assured Workload only accepts a folder as a parent and uses the organization when unset.
+    try(startswith(local._aw_parent, "organizations/"), false)
+    ? null
+    : local._aw_parent
   )
 }
 
