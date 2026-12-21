@@ -1,0 +1,162 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+values:
+  google_storage_bucket_object.tfvars:
+    bucket: test
+    cache_control: null
+    content_disposition: null
+    content_encoding: null
+    content_language: null
+    contexts: []
+    customer_encryption: []
+    deletion_policy: DELETE
+    detect_md5hash: null
+    event_based_hold: null
+    force_empty_content_type: null
+    metadata: null
+    name: tfvars/2-networking-swp.auto.tfvars.json
+    retention: []
+    source: null
+    temporary_hold: null
+    timeouts: null
+  module.swp["swp-passthrough-pri"].google_compute_service_attachment.default[0]:
+    connection_preference: ACCEPT_MANUAL
+    consumer_accept_lists: []
+    consumer_reject_lists: null
+    deletion_policy: DELETE
+    description: Service attachment for SWP swp-passthrough-pri
+    domain_names: null
+    enable_proxy_protocol: false
+    name: swp-passthrough-pri
+    nat_ips_per_endpoint: 1
+    nat_subnets:
+    - projects/my-project-id/regions/europe-west8/subnetworks/ext-nat
+    project: my-project-id
+    region: europe-west8
+    send_propagated_connection_limit_if_zero: false
+    show_nat_ips: null
+    timeouts: null
+  module.swp["swp-passthrough-pri"].google_network_security_gateway_security_policy.default:
+    deletion_policy: DELETE
+    description: Managed by Terraform.
+    location: europe-west8
+    name: swp-passthrough-pri
+    project: my-project-id
+    timeouts: null
+    tls_inspection_policy: null
+  module.swp["swp-passthrough-pri"].google_network_services_gateway.default:
+    addresses: []
+    all_ports: null
+    allow_global_access: null
+    certificate_urls: []
+    delete_swg_autogen_router_on_destroy: true
+    deletion_policy: DELETE
+    description: Managed by Terraform.
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    envoy_headers: null
+    ip_version: null
+    labels: null
+    location: europe-west8
+    name: swp-passthrough-pri
+    network: https://www.googleapis.com/compute/v1/projects/123456789012/networks/null-landing-0
+    ports:
+    - 443
+    project: my-project-id
+    routing_mode: null
+    scope: null
+    server_tls_policy: null
+    subnetwork: projects/my-project-id/regions/europe-west8/subnetworks/net
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts: null
+    type: SECURE_WEB_GATEWAY
+  module.swp["swp-shared-pri"].google_compute_service_attachment.default[0]:
+    connection_preference: ACCEPT_MANUAL
+    consumer_accept_lists: []
+    consumer_reject_lists: null
+    deletion_policy: DELETE
+    description: Service attachment for SWP swp-shared-pri
+    domain_names: null
+    enable_proxy_protocol: false
+    name: swp-shared-pri
+    nat_ips_per_endpoint: 1
+    nat_subnets:
+    - null-nat
+    - projects/my-project-id/regions/europe-west8/subnetworks/ext-nat
+    - projects/my-project-id/regions/europe-west8/subnetworks/psc-nat
+    project: my-project-id
+    region: europe-west8
+    send_propagated_connection_limit_if_zero: false
+    show_nat_ips: null
+    timeouts: null
+  module.swp["swp-shared-pri"].google_network_security_gateway_security_policy.default:
+    deletion_policy: DELETE
+    description: Managed by Terraform.
+    location: europe-west8
+    name: swp-shared-pri
+    project: my-project-id
+    timeouts: null
+    tls_inspection_policy: null
+  module.swp["swp-shared-pri"].google_network_services_gateway.default:
+    addresses: []
+    all_ports: null
+    allow_global_access: null
+    certificate_urls: []
+    delete_swg_autogen_router_on_destroy: true
+    deletion_policy: DELETE
+    description: Managed by Terraform.
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    envoy_headers: null
+    ip_version: null
+    labels: null
+    location: europe-west8
+    name: swp-shared-pri
+    network: https://www.googleapis.com/compute/v1/projects/123456789012/networks/prod-landing-0
+    ports:
+    - 443
+    project: my-project-id
+    routing_mode: null
+    scope: null
+    server_tls_policy: null
+    subnetwork: projects/my-project-id/regions/europe-west8/subnetworks/net
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts: null
+    type: SECURE_WEB_GATEWAY
+
+counts:
+  google_compute_service_attachment: 2
+  google_network_security_gateway_security_policy: 2
+  google_network_services_gateway: 2
+  google_storage_bucket_object: 1
+  modules: 2
+  resources: 7
+
+outputs:
+  cas_pool_ids: {}
+  gateway_security_policies: __missing__
+  gateways: __missing__
+  ids: __missing__
+  service_attachments: __missing__
+  swp_gateway_addresses:
+    swp-passthrough-pri: []
+    swp-shared-pri: []
+  swp_gateway_ports:
+    swp-passthrough-pri:
+    - 443
+    swp-shared-pri:
+    - 443
