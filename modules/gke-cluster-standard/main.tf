@@ -85,6 +85,7 @@ resource "google_container_cluster" "cluster" {
     tags            = var.node_config.tags
     labels          = var.node_config.k8s_labels
     resource_labels = var.node_config.labels
+    metadata        = var.node_config.metadata
     resource_manager_tags = {
       for k, v in var.node_config.resource_manager_tags :
       k => lookup(local.ctx.tag_values, v, v)
@@ -94,6 +95,14 @@ resource "google_container_cluster" "cluster" {
       content {
         enable_secure_boot          = true
         enable_integrity_monitoring = true
+      }
+    }
+    dynamic "taint" {
+      for_each = var.node_config.taints
+      content {
+        key    = taint.key
+        value  = taint.value.value
+        effect = taint.value.effect
       }
     }
     dynamic "workload_metadata_config" {

@@ -620,11 +620,16 @@ variable "node_config" {
     boot_disk_kms_key             = optional(string)
     k8s_labels                    = optional(map(string))
     labels                        = optional(map(string))
+    metadata                      = optional(map(string))
     service_account               = optional(string)
     tags                          = optional(list(string))
     workload_metadata_config_mode = optional(string)
     kubelet_readonly_port_enabled = optional(bool)
     resource_manager_tags         = optional(map(string), {})
+    taints = optional(map(object({
+      value  = string
+      effect = string
+    })), {})
   })
   default  = {}
   nullable = false
@@ -634,6 +639,13 @@ variable "node_config" {
       coalesce(var.node_config.workload_metadata_config_mode, "null")
     )
     error_message = "node_config.workload_metadata_config_mode must be GCE_METADATA or GKE_METADATA."
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.node_config.taints :
+      contains(["NO_SCHEDULE", "PREFER_NO_SCHEDULE", "NO_EXECUTE"], v.effect)
+    ])
+    error_message = "Invalid taint effect."
   }
 }
 
