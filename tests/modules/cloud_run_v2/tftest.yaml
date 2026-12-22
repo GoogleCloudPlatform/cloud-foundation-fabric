@@ -22,4 +22,7 @@ tests:
   traffic:
   security:
   service-scaling:
+  service-external-scaling:
+  base-image-uri:
+  workerpool-external-scaling:
   workload-identity:
