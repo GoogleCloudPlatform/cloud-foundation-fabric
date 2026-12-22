@@ -15,6 +15,16 @@
  */
 
 locals {
+  _subnet_psc_self_links = tomap({
+    for k, v in var.subnet_psc_self_links : k => tomap({
+      for sk, sv in v : sk => sv if sv != null
+    }) if v != null
+  })
+  _subnet_self_links = tomap({
+    for k, v in var.subnet_self_links : k => tomap({
+      for sk, sv in v : sk => sv if sv != null
+    }) if v != null
+  })
   aliased_project_id = lookup(
     local.ctx_lookup.project_ids, var.project_id, var.project_id
   )
@@ -74,7 +84,7 @@ module "swp" {
     each.value.network_id
   )
   subnetwork = lookup(
-    lookup(var.subnet_self_links, each.value.network_id, {}),
+    lookup(local._subnet_self_links, each.value.network_id, {}),
     "${each.value.region}/${each.value.subnetwork_id}",
     each.value.subnetwork_id
   )
@@ -89,10 +99,17 @@ module "swp" {
     each.value.service_attachment == null
     ? null
     : merge(each.value.service_attachment, {
-      nat_subnets = [
-        for n in each.value.service_attachment.nat_subnets :
-        lookup(var.subnet_self_links, "${each.value.region}/${n}", n)
-      ]
+      nat_subnets = (
+        each.value.service_attachment.nat_subnets == null
+        ? null
+        : [
+          for n in each.value.service_attachment.nat_subnets : lookup(
+            lookup(local._subnet_psc_self_links, each.value.network_id, {}),
+            n,
+            n
+          )
+        ]
+      )
     })
   )
   tls_inspection_config = {

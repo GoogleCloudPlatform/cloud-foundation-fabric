@@ -66,6 +66,14 @@ variable "regions" {
   default     = {}
 }
 
+variable "subnet_psc_self_links" {
+  # tfdoc:variable:source 2-networking
+  description = "VPC PSC subnetwork self links."
+  type        = map(map(string))
+  nullable    = false
+  default     = {}
+}
+
 variable "subnet_self_links" {
   # tfdoc:variable:source 2-networking
   description = "VPC subnetwork self links."
