@@ -80,6 +80,35 @@
         "scheduling_config": {
           "$ref": "#/$defs/scheduling_config"
         },
+        "service_account": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Service account configuration for auto-created NVA instances. Set to null to avoid attaching a service account.",
+          "additionalProperties": false,
+          "properties": {
+            "auto_create": {
+              "type": "boolean",
+              "default": false
+            },
+            "email": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "scopes": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
         "shielded_config": {
           "type": "object"
         }

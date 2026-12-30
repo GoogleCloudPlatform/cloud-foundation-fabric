@@ -228,6 +228,10 @@ locals {
           null
         )
       )
+      service_account = try(
+        local.nva_configs[inst.nva_key].auto_instance_config.service_account,
+        {}
+      )
       shielded_config = try(
         local.nva_configs[inst.nva_key].auto_instance_config.shielded_config,
         null
@@ -381,12 +385,15 @@ module "nva-instance" {
   )
   encryption           = each.value.encryption
   scheduling_config    = each.value.scheduling_config
+  service_account      = each.value.service_account
   shielded_config      = each.value.shielded_config
   confidential_compute = each.value.confidential_compute
   context = merge(local.ctx, local.ctx_projects, {
     networks = local.ctx_vpcs.self_links
     subnets  = local.ctx_vpcs.subnets_by_vpc
   })
+  # wait for project/folder org policies, tag bindings, IAM, and CMEK grants
+  depends_on = [module.projects]
 }
 
 resource "google_compute_instance_group" "nva" {

@@ -48,7 +48,7 @@ counts:
   google_compute_forwarding_rule: 4
   google_compute_ha_vpn_gateway: 1
   google_compute_health_check: 1
-  google_compute_instance: 3
+  google_compute_instance: 2
   google_compute_instance_group: 2
   google_compute_network: 4
   google_compute_region_backend_service: 4
@@ -69,7 +69,7 @@ counts:
   google_project_service: 30
   google_project_service_identity: 24
   google_storage_bucket_object: 2
-  modules: 36
+  modules: 35
   random_id: 3
-  resources: 206
+  resources: 205
   terraform_data: 2

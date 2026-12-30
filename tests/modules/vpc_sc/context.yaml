@@ -1,10 +1,10 @@
-# Copyright 2025 Google LLC
+# Copyright 2026 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
-#      http://www.apache.org/licenses/LICENSE-2.0
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -61,7 +61,7 @@ values:
             resource: projects/654
           - access_level: null
             psc_endpoint:
-            - forwarding_rule: //compute.googleapis.com/projects/test-net/global/forwardingRules/psc-apis
+            - forwarding_rule: //compute.googleapis.com/projects/test-net/global/forwardingRules/1234567890123456789
             resource: null
         egress_to:
         - external_resources: null
@@ -101,7 +101,7 @@ values:
             resource: projects/654
           - access_level: null
             psc_endpoint:
-            - forwarding_rule: //compute.googleapis.com/projects/test-net/global/forwardingRules/psc-apis
+            - forwarding_rule: //compute.googleapis.com/projects/test-net/global/forwardingRules/1234567890123456789
             resource: null
         ingress_to:
         - operations:
@@ -132,3 +132,12 @@ counts:
   google_access_context_manager_service_perimeter: 1
   modules: 0
   resources: 2
+
+outputs:
+  access_level_names:
+    test-context: accessPolicies/12345678/accessLevels/test-context
+  access_levels: __missing__
+  access_policy: null
+  access_policy_name: '12345678'
+  id: '12345678'
+  perimeters: __missing__

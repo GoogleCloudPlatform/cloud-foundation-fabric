@@ -63,11 +63,12 @@ resource "google_compute_global_address" "global_apis" {
 }
 
 resource "google_compute_global_forwarding_rule" "global_apis" {
-  provider    = google-beta
-  for_each    = var.global_apis
-  project     = local.project_id
-  name        = "${local.global_prefix}${coalesce(each.value.name, each.key)}"
-  description = each.value.description
+  provider = google-beta
+  for_each = var.global_apis
+  project  = local.project_id
+  name     = "${local.global_prefix}${coalesce(each.value.name, each.key)}"
+  # Compute Engine ignores description on global APIs PSC forwarding rules,
+  # while the provider marks the resource immutable (ForceNew).
   ip_address = (
     each.value.address_create
     ? google_compute_global_address.global_apis[each.key].self_link

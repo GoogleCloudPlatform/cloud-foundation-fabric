@@ -116,7 +116,7 @@ Perimeters are defined via `perimeters` variable, or the dedicated factory.
 
 Perimeters by default manage all their attributes authoritatively. To have perimeter resources managed externally (e.g. from the project factory) set the perimeter-level attribute `ignore_resource_changes` at the perimeter level.
 
-Perimeter resources and ingress/egress rule resources accept projects (`projects/NUMBER`), [folders](https://cloud.google.com/vpc-service-controls/docs/folder-membership) (`folders/NUMBER`) and organizations (`organizations/NUMBER`). Ingress and egress rules additionally accept [Private Service Connect endpoints](https://cloud.google.com/vpc-service-controls/docs/ingress-egress-rules) as sources, via the `psc_endpoints` attribute which takes forwarding rule names. All of these can be passed as literals, or via the corresponding `context` keys (`project_numbers`, `folder_ids`, `organization_ids`, `psc_endpoints`) as shown below.
+Perimeter resources and ingress/egress rule resources accept projects (`projects/NUMBER`), [folders](https://cloud.google.com/vpc-service-controls/docs/folder-membership) (`folders/NUMBER`) and organizations (`organizations/NUMBER`). Ingress and egress rules additionally accept [Private Service Connect endpoints](https://cloud.google.com/vpc-service-controls/docs/ingress-egress-rules) as sources, via the `psc_endpoints` attribute which takes numeric forwarding rule IDs in `//compute.googleapis.com/projects/<PROJECT_ID>/global/forwardingRules/<FORWARDING_RULE_ID>` format (not forwarding rule names). All of these can be passed as literals, or via the corresponding `context` keys (`project_numbers`, `folder_ids`, `organization_ids`, `psc_endpoints`) as shown below.
 
 The `vpc_accessible_services` block restricts which Google APIs are reachable from networks inside the perimeter:
 
@@ -138,7 +138,7 @@ module "test" {
       partner = "organizations/4444"
     }
     psc_endpoints = {
-      apis = "//compute.googleapis.com/projects/net-0/global/forwardingRules/apis"
+      apis = "//compute.googleapis.com/projects/net-0/global/forwardingRules/1234567890123456789"
     }
   }
   access_levels = {

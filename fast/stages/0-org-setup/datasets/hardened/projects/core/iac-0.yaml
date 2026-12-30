@@ -122,13 +122,17 @@ org_policies:
     rules:
       - allow:
           all: true
-  iam.workloadIdentityPoolProviders:
+  iam.managed.workloadIdentityPoolProviders:
     rules:
-      - allow:
-          values:
-            - https://token.actions.githubusercontent.com
-            - https://gitlab.com
-            - https://app.terraform.io
+      - enforce: true
+        parameters: |
+          {
+            "allowedProviders": [
+              "https://token.actions.githubusercontent.com",
+              "https://gitlab.com",
+              "https://app.terraform.io"
+            ]
+          }
 buckets:
   # Terraform state bucket for this stage
   iac-org-state:
@@ -301,7 +305,7 @@ service_accounts:
     display_name: IaC service account for project factory (read-only).
   iac-pf-rw:
     display_name: IaC service account for project factory (read-write).
-# apply the iam.workloadIdentityPoolProviders org policy above before enabling
+# apply the iam.managed.workloadIdentityPoolProviders org policy above before enabling
 # workload_identity_pools:
 #   default:
 #     display_name: Default pool for CI/CD.

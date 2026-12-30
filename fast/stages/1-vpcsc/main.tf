@@ -45,6 +45,14 @@ locals {
         for k, v in var.service_accounts :
         "service_accounts/${k}" => "serviceAccount:${v}"
       },
+      {
+        for k, v in var.folder_ids :
+        "service_agents/folders/${k}" => join("/", [
+          "principalSet://cloudresourcemanager.googleapis.com",
+          v,
+          "type/ServiceAgent"
+        ])
+      },
       local._ctx.iam_principals
     )
     identity_sets = merge(local._ctx.identity_sets, {
