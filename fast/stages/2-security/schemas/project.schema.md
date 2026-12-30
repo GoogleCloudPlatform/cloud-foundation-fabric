@@ -67,6 +67,8 @@
   <br>*additional properties: false*
   - **name**: *string*
   - ⁺**policy_id**: *string*
+- **cloud_armor_tier**: *string*
+  <br>*enum: ['CA_ENTERPRISE_ANNUAL', 'CA_ENTERPRISE_PAYGO', 'CA_STANDARD']*
 - **contacts**: *object*
   <br>*additional properties: false*
   - **`^(\S+@\S+\.\S+|\$email_addresses:\S+)$`**: *array*

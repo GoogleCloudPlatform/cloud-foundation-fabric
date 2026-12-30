@@ -181,6 +181,7 @@ resource "google_compute_organization_security_policy_association" "default" {
   )
   excluded_folders  = var.cloud_armor_policy.excluded_folders
   excluded_projects = var.cloud_armor_policy.excluded_projects
+  depends_on        = [google_compute_project_cloud_armor_tier.default]
 }
 
 resource "google_kms_key_handle" "default" {

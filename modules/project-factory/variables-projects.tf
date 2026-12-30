@@ -332,7 +332,8 @@ variable "projects" {
       name      = optional(string)
       policy_id = string
     }))
-    contacts = optional(map(list(string)))
+    cloud_armor_tier = optional(string)
+    contacts         = optional(map(list(string)))
     custom_roles = optional(map(object({
       permissions = list(string)
       title       = optional(string)

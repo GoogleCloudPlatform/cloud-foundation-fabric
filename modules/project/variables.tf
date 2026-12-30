@@ -126,7 +126,7 @@ variable "cloud_armor_policy" {
 }
 
 variable "cloud_armor_tier" {
-  description = "Cloud Armor tier for the project. Only usable if compute API has been enabled."
+  description = "Cloud Armor tier for the project. Only usable if compute API has been enabled. Removing it only removes the resource from Terraform state and does not reset the project's tier in GCP."
   type        = string
   default     = null
   validation {

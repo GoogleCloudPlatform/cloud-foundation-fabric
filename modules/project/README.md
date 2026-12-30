@@ -2697,7 +2697,7 @@ module "project" {
 | [billing_account](variables.tf#L104) | Billing account id. | <code>string</code> |  | <code>null</code> |
 | [capability_configs](variables-capabilities.tf#L17) | Resource Manager capability configurations keyed by capability config id. `boundaries` is only supported on organizations and folders (accepts keys from `boundary_configs.boundaries` or full resource names). `management_project` accepts `projects/{number}` or `$project_numbers:` context references; on projects it defaults to the project itself. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [cloud_armor_policy](variables.tf#L110) | Hierarchical Cloud Armor policy to associate to this project. Project-level associations don't support exclusions. The association name defaults to `project-<number>`. The policy id accepts `$security_policies:` context references. Manage each association either here or via the `attachments` variable of the `net-cloud-armor` module, not both. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
-| [cloud_armor_tier](variables.tf#L128) | Cloud Armor tier for the project. Only usable if compute API has been enabled. | <code>string</code> |  | <code>null</code> |
+| [cloud_armor_tier](variables.tf#L128) | Cloud Armor tier for the project. Only usable if compute API has been enabled. Removing it only removes the resource from Terraform state and does not reset the project's tier in GCP. | <code>string</code> |  | <code>null</code> |
 | [compute_metadata](variables.tf#L141) | Optional compute metadata key/values. Only usable if compute API has been enabled. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
 | [contacts](variables.tf#L148) | List of essential contacts for this resource. Must be in the form EMAIL -> [NOTIFICATION_TYPES]. Valid notification types are ALL, SUSPENSION, SECURITY, TECHNICAL, BILLING, LEGAL, PRODUCT_UPDATES. | <code>map&#40;list&#40;string&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [context](variables.tf#L166) | Context-specific interpolations. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
@@ -2763,28 +2763,28 @@ module "project" {
 | [custom_roles](outputs.tf#L55) | Map of custom roles resources created in the project. |  |
 | [default_service_accounts](outputs.tf#L60) | Emails of the default service accounts for this project. |  |
 | [id](outputs.tf#L65) | Project id. |  |
-| [kms_autokeys](outputs.tf#L85) | KMS Autokey key ids. |  |
-| [model_armor_template_ids](outputs.tf#L92) | Model Armor template ids. |  |
-| [name](outputs.tf#L99) | Project name. |  |
-| [network_tag_keys](outputs.tf#L111) | Tag key resources. |  |
-| [network_tag_values](outputs.tf#L120) | Tag value resources. |  |
-| [notification_channel_names](outputs.tf#L128) | Notification channel names. |  |
-| [notification_channels](outputs.tf#L136) | Full notification channel objects. |  |
-| [number](outputs.tf#L141) | Project number. |  |
-| [organization_policies_ids](outputs.tf#L158) | Map of ORGANIZATION_POLICIES => ID in the organization. |  |
-| [project_id](outputs.tf#L165) | Project id. |  |
-| [quota_configs](outputs.tf#L185) | Quota configurations. |  |
-| [quotas](outputs.tf#L196) | Quota resources. |  |
-| [scc_custom_sha_modules_ids](outputs.tf#L201) | Map of SCC CUSTOM SHA MODULES => ID in the project. |  |
-| [scc_mute_configs](outputs.tf#L206) | SCC mute configurations. |  |
-| [service_agents](outputs.tf#L211) | List of all (active) service agents for this project. |  |
-| [services](outputs.tf#L222) | Service APIs to enable in the project. |  |
-| [sink_writer_identities](outputs.tf#L231) | Writer identities created for each sink. |  |
-| [tag_keys](outputs.tf#L238) | Tag key resources. |  |
-| [tag_values](outputs.tf#L247) | Tag value resources. |  |
-| [workload_identity_pool_ids](outputs.tf#L255) | Workload identity provider ids. |  |
-| [workload_identity_provider_ids](outputs.tf#L262) | Workload identity provider attributes. |  |
-| [workload_identity_providers](outputs.tf#L270) | Workload identity provider attributes. |  |
+| [kms_autokeys](outputs.tf#L86) | KMS Autokey key ids. |  |
+| [model_armor_template_ids](outputs.tf#L93) | Model Armor template ids. |  |
+| [name](outputs.tf#L100) | Project name. |  |
+| [network_tag_keys](outputs.tf#L112) | Tag key resources. |  |
+| [network_tag_values](outputs.tf#L121) | Tag value resources. |  |
+| [notification_channel_names](outputs.tf#L129) | Notification channel names. |  |
+| [notification_channels](outputs.tf#L137) | Full notification channel objects. |  |
+| [number](outputs.tf#L142) | Project number. |  |
+| [organization_policies_ids](outputs.tf#L159) | Map of ORGANIZATION_POLICIES => ID in the organization. |  |
+| [project_id](outputs.tf#L166) | Project id. |  |
+| [quota_configs](outputs.tf#L187) | Quota configurations. |  |
+| [quotas](outputs.tf#L198) | Quota resources. |  |
+| [scc_custom_sha_modules_ids](outputs.tf#L203) | Map of SCC CUSTOM SHA MODULES => ID in the project. |  |
+| [scc_mute_configs](outputs.tf#L208) | SCC mute configurations. |  |
+| [service_agents](outputs.tf#L213) | List of all (active) service agents for this project. |  |
+| [services](outputs.tf#L224) | Service APIs to enable in the project. |  |
+| [sink_writer_identities](outputs.tf#L233) | Writer identities created for each sink. |  |
+| [tag_keys](outputs.tf#L240) | Tag key resources. |  |
+| [tag_values](outputs.tf#L249) | Tag value resources. |  |
+| [workload_identity_pool_ids](outputs.tf#L257) | Workload identity provider ids. |  |
+| [workload_identity_provider_ids](outputs.tf#L264) | Workload identity provider attributes. |  |
+| [workload_identity_providers](outputs.tf#L272) | Workload identity provider attributes. |  |
 
 ## Fixtures
 

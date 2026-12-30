@@ -109,8 +109,9 @@ module "project-factory" {
   }
   projects = {
     hcl-app-0 = {
-      deletion_policy = "PREVENT"
-      services        = ["compute.googleapis.com"]
+      cloud_armor_tier = "CA_STANDARD"
+      deletion_policy  = "PREVENT"
+      services         = ["compute.googleapis.com"]
       tags = {
         environment = {
           values = { test = {} }
@@ -925,6 +926,7 @@ labels:
 parent: $folder_ids:team-a/app-0
 cloud_armor_policy:
   policy_id: $security_policies:teams-baseline
+cloud_armor_tier: CA_ENTERPRISE_PAYGO
 dns_threat_detector:
   enabled: true
 iam_by_principals:
