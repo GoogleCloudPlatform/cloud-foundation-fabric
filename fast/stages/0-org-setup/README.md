@@ -78,6 +78,8 @@ Billing admin permissions are ideally available on either an org-contained billi
 
 The admin principal is typically a group that includes the user running the first apply, but any kind of principal is supported. More principals (network admins, security admins, etc.) are present in some of the [default factories datasets](#default-factory-datasets), and others can be added if needed by editing the YAML configuration files.
 
+When `auto_create_network` is `false` (the project-factory default), Terraform's `google_project` resource unconditionally enables `compute.googleapis.com` and tries to delete the `default` network during project creation—even if `constraints/compute.skipDefaultNetworkCreation` is already enforced—with only a single 15-second retry on `403`. If Compute Engine API activation takes longer than that on a fresh project, `google_project` fails and gets tainted (so a retry attempts destroy and recreate with a `409` conflict; recover with `gcloud projects undelete` and `terraform import`). If your organization already enforces `constraints/compute.skipDefaultNetworkCreation` before running this stage, set `projects.defaults.auto_create_network: true` in `defaults.yaml` to skip that Compute Engine API call and avoid the race.
+
 ### Select/configure a factory dataset
 
 The `factories_config` variable configures the location for the dataset, and the individual factories within it. Its default values point to the classic FAST compatible fileset in the `datasets/classic` folder.

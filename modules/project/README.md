@@ -2164,13 +2164,6 @@ module "project" {
         }
       ]
     }
-    "iam.allowedPolicyMemberDomains" = {
-      rules = [{
-        allow = {
-          values = ["C0xxxxxxx", "C0yyyyyyy"]
-        }
-      }]
-    }
     "compute.trustedImageProjects" = {
       rules = [{
         allow = {
