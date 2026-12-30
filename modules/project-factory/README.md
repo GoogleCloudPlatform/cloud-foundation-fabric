@@ -48,6 +48,7 @@ The code is meant to be executed by a high level service account with powerful p
 - [Service agent grants outside the project](#service-agent-grants-outside-the-project)
 - [Model Armor floor settings and templates](#model-armor-floor-settings-and-templates)
 - [Security Command Center](#security-command-center)
+- [Snapshot settings](#snapshot-settings)
 - [Example](#example)
 - [Files](#files)
 - [Variables](#variables)
@@ -650,6 +651,56 @@ factoryCustomModule:
       - cloudkms.googleapis.com/CryptoKey
   severity: MEDIUM
 # tftest-file id=scc-3 path=data/factories/scc-sha-custom-modules/factoryCustomModule.yaml
+```
+
+## Snapshot settings
+
+Projects can set the default compute snapshot storage location via `snapshot_settings`, either in YAML files or through the `projects` variable. Omitting `location` defaults `policy` to `LOCAL_REGION`, while setting `location` selects `SPECIFIC_LOCATIONS` and accepts `$locations:` context references. The project must have the Compute Engine API enabled, and removing `snapshot_settings` only removes the resource from state and does not reset snapshot settings in GCP.
+
+```hcl
+module "project-factory" {
+  source = "./fabric/modules/project-factory"
+  context = {
+    locations = {
+      default = "europe-west8"
+    }
+  }
+  data_defaults = {
+    billing_account = "012345-67890A-ABCDEF"
+    locations = {
+      storage = "eu"
+    }
+    parent = "folders/1234567890"
+    prefix = "foo"
+  }
+  factories_config = {
+    basepath = "data"
+  }
+  projects = {
+    snap-2 = {
+      services = ["compute.googleapis.com"]
+      snapshot_settings = {
+        policy = "NEAREST_MULTI_REGION"
+      }
+    }
+  }
+}
+# tftest files=snap-0,snap-1 inventory=snapshot-settings.yaml
+```
+
+```yaml
+services:
+  - compute.googleapis.com
+snapshot_settings:
+  location: $locations:default
+# tftest-file id=snap-0 path=data/projects/snap-0.yaml schema=project.schema.json
+```
+
+```yaml
+services:
+  - compute.googleapis.com
+snapshot_settings: {}
+# tftest-file id=snap-1 path=data/projects/snap-1.yaml schema=project.schema.json
 ```
 
 ## Example

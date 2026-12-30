@@ -1494,6 +1494,65 @@
         }
       }
     },
+    "snapshot_settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "policy": {
+          "type": "string",
+          "enum": [
+            "LOCAL_REGION",
+            "NEAREST_MULTI_REGION",
+            "SPECIFIC_LOCATIONS"
+          ]
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "policy": {
+                "const": "SPECIFIC_LOCATIONS"
+              }
+            },
+            "required": [
+              "policy"
+            ]
+          },
+          "then": {
+            "required": [
+              "location"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "policy": {
+                "enum": [
+                  "LOCAL_REGION",
+                  "NEAREST_MULTI_REGION"
+                ]
+              }
+            },
+            "required": [
+              "policy"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "location"
+              ]
+            }
+          }
+        }
+      ]
+    },
     "tags": {
       "type": "object",
       "additionalProperties": {

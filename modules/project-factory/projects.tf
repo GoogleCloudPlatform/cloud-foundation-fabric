@@ -179,7 +179,8 @@ module "projects" {
     each.value.services,
     var.data_merges.services
   ))
-  tags = each.value.tags
+  snapshot_settings = each.value.snapshot_settings
+  tags              = each.value.tags
   tags_config = {
     ignore_iam = true
   }

@@ -53,6 +53,14 @@ values:
     host_project: test-vpc-host
     service_project: my-project
     timeouts: null
+  google_compute_snapshot_settings.default[0]:
+    project: my-project
+    storage_location:
+    - locations:
+      - location: europe-west8
+        name: europe-west8
+      policy: SPECIFIC_LOCATIONS
+    timeouts: null
   google_essential_contacts_contact.contact["$email_addresses:default"]:
     email: foo@example.com
     language_tag: en
@@ -533,6 +541,7 @@ counts:
   google_cloud_quotas_quota_preference: 1
   google_compute_organization_security_policy_association: 1
   google_compute_shared_vpc_service_project: 1
+  google_compute_snapshot_settings: 1
   google_essential_contacts_contact: 1
   google_iam_deny_policy: 1
   google_kms_crypto_key_iam_member: 1
@@ -557,7 +566,7 @@ counts:
   google_tags_tag_value_iam_binding: 4
   google_tags_tag_value_iam_member: 2
   modules: 0
-  resources: 55
+  resources: 56
 
 outputs:
   alert_ids: __missing__
