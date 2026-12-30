@@ -240,6 +240,8 @@ When this stage is used as part of a FAST installation, it consumes data made av
   folders created in the 0-org-setup stage
 - `$iam_principals:service_accounts/xxx` \
   service accounts created in the 0-org-setup stage
+- `$iam_principals:service_agents/folders/xxx` \
+  folder-level service agent principal sets (`principalSet://cloudresourcemanager.googleapis.com/folders/<NUMBER>/type/ServiceAgent`) synthesized from `var.folder_ids` created in the 0-org-setup stage (standard GCP; useful for cross-perimeter rules such as CMEK without copying numeric folder IDs into `defaults.yaml`)
 - `$identity_sets:logging_identities` \
   set of identities used by the log sinks created in the 0-org-setup stage
 - `$organization_ids:default` \
