@@ -14,6 +14,7 @@
 
 values:
   module.folder.google_assured_workloads_workload.folder[0]:
+    billing_account: billingAccounts/012345-567890-ABCDEF
     compliance_regime: EU_REGIONS_AND_SUPPORT
     display_name: workload-name
     organization: organizations/1122334455

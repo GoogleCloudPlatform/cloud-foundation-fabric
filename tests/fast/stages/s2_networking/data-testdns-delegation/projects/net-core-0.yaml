@@ -18,3 +18,9 @@ services:
   - vpcaccess.googleapis.com
 shared_vpc_host_config:
   enabled: true
+custom_roles:
+  dnsReader:
+    permissions:
+      - dns.managedZones.get
+service_accounts:
+  dns-reader: {}

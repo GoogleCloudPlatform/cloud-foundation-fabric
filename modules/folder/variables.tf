@@ -65,6 +65,7 @@ variable "assured_workload_config" {
     display_name              = string
     location                  = string
     organization              = string
+    billing_account           = optional(string)
     enable_sovereign_controls = optional(bool)
     labels                    = optional(map(string), {})
     partner                   = optional(string)
@@ -196,6 +197,7 @@ variable "context" {
     folder_ids        = optional(map(string), {})
     iam_principals    = optional(map(string), {})
     kms_keys          = optional(map(string), {})
+    locations         = optional(map(string), {})
     log_buckets       = optional(map(string), {})
     project_ids       = optional(map(string), {})
     project_numbers   = optional(map(string), {})

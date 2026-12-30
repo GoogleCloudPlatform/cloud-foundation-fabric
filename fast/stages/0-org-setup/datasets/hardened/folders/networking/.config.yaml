@@ -52,6 +52,12 @@ iam_bindings:
       title: Project factory delegated IAM grant.
       expression: |
         api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly([
-          'roles/compute.networkUser', 'roles/composer.sharedVpcAgent',
-          'roles/container.hostServiceAgentUser', 'roles/vpcaccess.user'
+          'roles/composer.sharedVpcAgent',
+          'roles/compute.networkUser',
+          'roles/compute.networkViewer',
+          'roles/container.hostServiceAgentUser',
+          'roles/dns.peer',
+          'roles/dns.reader',
+          'roles/networkconnectivity.consumerNetworkAdmin',
+          'roles/vpcaccess.user'
         ])

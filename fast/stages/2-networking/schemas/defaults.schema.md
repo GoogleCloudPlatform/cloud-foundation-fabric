@@ -16,6 +16,7 @@
   <br>*additional properties: false*
   - **defaults**: *object*
     <br>*additional properties: false*
+    - **auto_create_network**: *boolean*
     - **billing_account**: *string*
     - **bucket**: *object*
       <br>*additional properties: false*
@@ -93,6 +94,7 @@
       - **is_dry_run**: *boolean*
   - **overrides**: *object*
     <br>*additional properties: false*
+    - **auto_create_network**: *boolean*
     - **billing_account**: *string*
     - **bucket**: *object*
       <br>*additional properties: false*
@@ -257,7 +259,7 @@
   <br>*additional properties: false*
   - **`^(?:roles/|\$custom_roles:|organizations/[0-9]+/roles/|([a-z0-9.]+:)?projects/[a-z0-9-]+/roles/)`**: *array*
     - items: *string*
-      <br>*pattern: ^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:||\$iam_principals:[a-z0-9_-]+)*
+      <br>*pattern: ^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\$iam_principals:[a-z0-9_-]+)*
 - **iam_bindings**<a name="refs-iam_bindings"></a>: *object*
   <br>*additional properties: false*
   - **`^[a-z0-9_-]+$`**: *object*

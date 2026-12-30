@@ -51,15 +51,8 @@ module "firewall-policies" {
   egress_rules  = each.value.egress_rules
   ingress_rules = each.value.ingress_rules
   tag_bindings  = each.value.tag_bindings
-  context = {
-    cidr_ranges_sets        = local.ctx.cidr_ranges_sets
-    folder_ids              = local.ctx_folders
-    iam_principals          = local.ctx.iam_principals
-    locations               = local.ctx.locations
-    networks                = local.ctx_vpcs.self_links
-    project_ids             = local.ctx_projects.project_ids
-    security_profile_groups = local.ctx.security_profile_groups
-    tag_values              = local.ctx.tag_values
-    tag_vars                = local.ctx.tag_vars
-  }
+  context = merge(local.ctx, local.ctx_projects, {
+    folder_ids = local.ctx_folders
+    networks   = local.ctx_vpcs.self_links
+  })
 }

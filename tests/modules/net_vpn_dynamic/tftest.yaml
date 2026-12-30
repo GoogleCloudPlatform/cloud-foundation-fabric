@@ -15,6 +15,7 @@
 module: modules/net-vpn-dynamic
 
 tests:
+  random_secret_byte_length:
   shared_secret_path:
     extra_dirs:
       - ../../tests/modules/net_vpn_dynamic/vpn-secret

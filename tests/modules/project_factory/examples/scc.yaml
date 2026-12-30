@@ -1,0 +1,165 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+values:
+  module.project-factory.module.folder-1-iam["sec"].google_scc_v2_folder_mute_config.scc_mute_configs["mute-factory"]:
+    description: Mute findings from factory
+    filter: severity="LOW"
+    location: eu
+    mute_config_id: mute-factory
+    timeouts: null
+    type: STATIC
+  module.project-factory.module.folder-1-iam["sec"].google_scc_v2_folder_mute_config.scc_mute_configs["mute-folder-inline"]:
+    description: Mute folder findings inline
+    filter: resource.parent="organizations/1234567890"
+    location: eu
+    mute_config_id: mute-folder-inline
+    timeouts: null
+    type: DYNAMIC
+  module.project-factory.module.folder-1["sec"].google_folder.folder[0]:
+    deletion_policy: DELETE
+    deletion_protection: false
+    display_name: Security workloads
+    parent: folders/1234567890
+    tags: null
+    timeouts: null
+  ? module.project-factory.module.folder-1["sec"].google_scc_management_folder_security_health_analytics_custom_module.scc_folder_custom_module["factoryCustomModule"]
+  : custom_config:
+    - custom_output: []
+      description: Factory SHA custom module
+      predicate:
+      - description: null
+        expression: resource.rotationPeriod > duration("2592000s")
+        location: null
+        title: null
+      recommendation: Set key rotation period
+      resource_selector:
+      - resource_types:
+        - cloudkms.googleapis.com/CryptoKey
+      severity: MEDIUM
+    display_name: factoryCustomModule
+    enablement_state: ENABLED
+    location: eu
+    timeouts: null
+  ? module.project-factory.module.folder-1["sec"].google_scc_management_folder_security_health_analytics_custom_module.scc_folder_custom_module["folderInlineModule"]
+  : custom_config:
+    - custom_output: []
+      description: Folder inline SHA custom module
+      predicate:
+      - description: null
+        expression: resource.name.startsWith("organizations/1234567890")
+        location: null
+        title: null
+      recommendation: Fix folder finding
+      resource_selector:
+      - resource_types:
+        - cloudkms.googleapis.com/CryptoKey
+      severity: MEDIUM
+    display_name: folderInlineModule
+    enablement_state: ENABLED
+    location: eu
+    timeouts: null
+  module.project-factory.module.projects-iam["sec-app-0"].google_scc_v2_project_mute_config.scc_mute_configs["mute-factory"]:
+    deletion_policy: DELETE
+    description: Mute findings from factory
+    filter: severity="LOW"
+    location: eu
+    mute_config_id: mute-factory
+    project: foo-sec-app-0
+    timeouts: null
+    type: STATIC
+  ? module.project-factory.module.projects-iam["sec-app-0"].google_scc_v2_project_mute_config.scc_mute_configs["mute-project-inline"]
+  : deletion_policy: DELETE
+    description: Mute project findings inline
+    filter: resource.project_display_name="foo-sec-app-0"
+    location: eu
+    mute_config_id: mute-project-inline
+    project: foo-sec-app-0
+    timeouts: null
+    type: DYNAMIC
+  module.project-factory.module.projects["sec-app-0"].google_project.project[0]:
+    auto_create_network: false
+    billing_account: 012345-67890A-ABCDEF
+    deletion_policy: DELETE
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    labels: null
+    name: foo-sec-app-0
+    org_id: null
+    project_id: foo-sec-app-0
+    tags: null
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts: null
+  ? module.project-factory.module.projects["sec-app-0"].google_scc_management_project_security_health_analytics_custom_module.scc_project_custom_module["factoryCustomModule"]
+  : custom_config:
+    - custom_output: []
+      description: Factory SHA custom module
+      predicate:
+      - description: null
+        expression: resource.rotationPeriod > duration("2592000s")
+        location: null
+        title: null
+      recommendation: Set key rotation period
+      resource_selector:
+      - resource_types:
+        - cloudkms.googleapis.com/CryptoKey
+      severity: MEDIUM
+    deletion_policy: DELETE
+    display_name: factoryCustomModule
+    enablement_state: ENABLED
+    location: eu
+    project: foo-sec-app-0
+    timeouts: null
+  ? module.project-factory.module.projects["sec-app-0"].google_scc_management_project_security_health_analytics_custom_module.scc_project_custom_module["projectInlineModule"]
+  : custom_config:
+    - custom_output: []
+      description: Project inline SHA custom module
+      predicate:
+      - description: null
+        expression: resource.name.startsWith("organizations/1234567890")
+        location: null
+        title: null
+      recommendation: Fix project finding
+      resource_selector:
+      - resource_types:
+        - cloudkms.googleapis.com/CryptoKey
+      severity: HIGH
+    deletion_policy: DELETE
+    display_name: projectInlineModule
+    enablement_state: ENABLED
+    location: eu
+    project: foo-sec-app-0
+    timeouts: null
+  module.project-factory.terraform_data.defaults_preconditions:
+    input: null
+    output: null
+    triggers_replace: null
+  module.project-factory.terraform_data.project_preconditions:
+    input: null
+    output: null
+    triggers_replace: null
+
+counts:
+  google_folder: 1
+  google_project: 1
+  google_scc_management_folder_security_health_analytics_custom_module: 2
+  google_scc_management_project_security_health_analytics_custom_module: 2
+  google_scc_v2_folder_mute_config: 2
+  google_scc_v2_project_mute_config: 2
+  modules: 5
+  resources: 12
+  terraform_data: 2
+
+outputs: {}

@@ -67,6 +67,7 @@ It currently implements the following:
 - **Hub and spoke (w/ NVA as NCC Router Appliance)**: Environment-based VPCs attached to two NCC hubs, with multi-region NVAs peering via BGP with Cloud Routers as Router Appliance spokes; traffic inspection without load balancers or static routes, with regional affinity and cross-region failover ([dataset](./datasets/hub-and-spokes-nva-ncc/))
 - **Hub and spoke (w/ VPC Peering)**: Environment-based VPCs interconnected through VPC peering, resulting in full isolation between spokes ([dataset](./datasets/hub-and-spokes-peerings/))
 - **Hub and spoke (w/ VPN)**: Environment-based VPCs interconnected through HA VPN, with full routing line-of-sight between spokes ([dataset](./datasets/hub-and-spokes-vpns/))
+- **Minimal**: Single Shared VPC in one host project directly under the `Networking` folder, with Private Google Access DNS, a regional Private Service Connect endpoint and commented templates for Cloud NAT, HA VPN and DNS forwarding ([dataset](./datasets/minimal/))
 
 ### Defaults file
 
@@ -118,6 +119,7 @@ ln -s ~/fast-config/2-networking.auto.tfvars ./
 # optional files
 ln -s ~/fast-config/tfvars/1-vpcsc.auto.tfvars.json ./
 ln -s ~/fast-config/tfvars/2-networking-ngfw.auto.tfvars.json ./
+ln -s ~/fast-config/tfvars/2-security.auto.tfvars.json ./
 ```
 
 If you have no local output files, check the previous state's outputs for the name of your GCS outputs bucket and replace it in the example below.
@@ -140,6 +142,7 @@ gcloud storage cp gs://myprefix-prod-iac-core-0-iac-outputs/2-networking.auto.tf
 # optional files
 gcloud storage cp gs://myprefix-prod-iac-core-0-iac-outputs/tfvars/1-vpcsc.auto.tfvars.json ./
 gcloud storage cp gs://myprefix-prod-iac-core-0-iac-outputs/tfvars/2-networking-ngfw.auto.tfvars.json ./
+gcloud storage cp gs://myprefix-prod-iac-core-0-iac-outputs/tfvars/2-security.auto.tfvars.json ./
 ```
 
 Once you have one of the above outputs, copy/paste it in your terminal from within this stage's folder, leaving out the commands for files you don't have.
@@ -231,6 +234,7 @@ regional_apis:
     region: $locations:primary
     subnetwork: $subnets:hub/europe-west1/hub-default
     target: aiplatform.eu.rep.googleapis.com
+    global_access: true
 ```
 
 ```yaml
@@ -246,7 +250,9 @@ recordsets:
       - $addresses:hub/regional_apis/aiplatform-eu
 ```
 
-When configuring PSC `network_attachments` in a VPC's `.config.yaml`, `automatic_connection: true` (`ACCEPT_AUTOMATIC`) rejects `producer_reject_lists` when managed service producers retain connected endpoints after teardown. Keep `automatic_connection: false` (`ACCEPT_MANUAL`, the default) where teardown control matters.
+Regional PSC endpoints (`regional_apis`) default to `REGIONAL` access. Set `global_access: true` when pairing one with a VPC-wide private DNS zone accessed from other regions, as changing it later replaces the endpoint.
+
+Keep `automatic_connection: false` (`ACCEPT_MANUAL`, the default) on PSC `network_attachments` when you need connection controls (`ACCEPT_AUTOMATIC` rejects `producer_reject_lists`). Because `producer_reject_lists` only blocks new connections and does not disconnect existing producer endpoints, place PSC interface attachments in workload service projects to isolate host VPC teardown.
 
 ### DNS
 
@@ -730,14 +736,15 @@ Internally created resources are mapped to context namespaces, and use specific 
 
 | name | description | sensitive |
 |---|---|:---:|
-| [host_project_ids](outputs.tf#L85) | Project IDs. |  |
-| [host_project_numbers](outputs.tf#L90) | Project numbers. |  |
-| [network_attachment_ids](outputs.tf#L95) | PSC network attachment ids. |  |
-| [security_policies](outputs.tf#L100) | Hierarchical security policy ids. |  |
-| [subnet_ips](outputs.tf#L105) | Subnet IP ranges. |  |
-| [subnet_private_nat_self_links](outputs.tf#L110) | Subnet private NAT self-links. |  |
-| [subnet_proxy_only_self_links](outputs.tf#L115) | Subnet proxy-only self-links. |  |
-| [subnet_psc_self_links](outputs.tf#L120) | Subnet PSC self-links. |  |
-| [subnet_self_links](outputs.tf#L125) | Subnet self-links. |  |
-| [vpc_self_links](outputs.tf#L130) | VPC self-links. |  |
+| [host_project_ids](outputs.tf#L94) | Project IDs. |  |
+| [host_project_numbers](outputs.tf#L99) | Project numbers. |  |
+| [network_attachment_ids](outputs.tf#L104) | PSC network attachment ids. |  |
+| [psc_endpoints](outputs.tf#L109) | Global PSC-for-Google-APIs forwarding rule IDs in ACM format. |  |
+| [security_policies](outputs.tf#L114) | Hierarchical security policy ids. |  |
+| [subnet_ips](outputs.tf#L119) | Subnet IP ranges. |  |
+| [subnet_private_nat_self_links](outputs.tf#L124) | Subnet private NAT self-links. |  |
+| [subnet_proxy_only_self_links](outputs.tf#L129) | Subnet proxy-only self-links. |  |
+| [subnet_psc_self_links](outputs.tf#L134) | Subnet PSC self-links. |  |
+| [subnet_self_links](outputs.tf#L139) | Subnet self-links. |  |
+| [vpc_self_links](outputs.tf#L144) | VPC self-links. |  |
 <!-- END TFDOC -->

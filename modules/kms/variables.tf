@@ -143,7 +143,7 @@ variable "keys" {
     condition = alltrue([
       for k, v in var.keys : contains([
         "CRYPTO_KEY_PURPOSE_UNSPECIFIED", "ENCRYPT_DECRYPT", "ASYMMETRIC_SIGN",
-        "ASYMMETRIC_DECRYPT", "RAW_ENCRYPT_DECRYPT", "MAC"
+        "ASYMMETRIC_DECRYPT", "RAW_ENCRYPT_DECRYPT", "MAC", "KEY_ENCAPSULATION"
         ], v.purpose
       )
     ])

@@ -166,6 +166,8 @@
   - **import_routes**: *boolean*
   - **peered_domains**: *array*
     - items: *string*
+  - **peered_domains_names**: *object*
+    <br>*additional properties: string*
   - **range_prefix**: *string*
   - **service_producer**: *string*
 - **route_policies**<a name="refs-route_policies"></a>: *object*

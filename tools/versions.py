@@ -22,9 +22,23 @@
 # ///
 
 import re
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 
 import click
+
+LOCKFILE_PLATFORMS = (
+    "linux_amd64",
+    "darwin_arm64",
+    "darwin_amd64",
+    "linux_arm64",
+)
+ENGINE_BINARIES = {
+    "tf": "terraform",
+    "tofu": "tofu",
+}
 
 HEADER = "".join(open(__file__).readlines()[2:15])
 FABRIC_VERSIONS_TEMPLATE = """
@@ -35,11 +49,11 @@ terraform {{
   required_providers {{
     google = {{
       source  = "hashicorp/google"
-      version = ">= {provider_min_version}, < {provider_max_version}" # tftest
+      version = ">= {provider_min_version}, < {provider_max_version}"
     }}
     google-beta = {{
       source  = "hashicorp/google-beta"
-      version = ">= {provider_min_version}, < {provider_max_version}" # tftest
+      version = ">= {provider_min_version}, < {provider_max_version}"
     }}
   }}
   provider_meta "google" {{
@@ -75,6 +89,44 @@ def process_file(template, file_path, context):
     f.write(template.format(**context))
 
 
+def generate_lockfile(root_path, engine, provider_min_version, quiet=False):
+  binary = ENGINE_BINARIES[engine]
+  lockfile_dir = root_path / "tools" / "lockfile"
+  target_lockfile = lockfile_dir / f"{binary}.lock.hcl"
+  if not quiet:
+    click.echo(f"Updating {target_lockfile}")
+
+  with tempfile.TemporaryDirectory() as tmp:
+    tmp_dir = Path(tmp) / "lockfile"
+    shutil.copytree(
+        lockfile_dir,
+        tmp_dir,
+        ignore=shutil.ignore_patterns(".terraform", "*.lock.hcl"),
+    )
+    for ver_file in (tmp_dir / "versions.tf", tmp_dir / "versions.tofu"):
+      if ver_file.exists():
+        pinned, count = re.subn(
+            r'\bversion\s*=\s*">=[^"]+"',
+            f'version = "= {provider_min_version}"',
+            ver_file.read_text(encoding="utf-8"),
+        )
+        if count != 2:
+          raise RuntimeError(
+              f"Expected 2 provider version constraints in {ver_file.name}, "
+              f"replaced {count}")
+        ver_file.write_text(pinned, encoding="utf-8")
+
+    cmd = [binary, "providers", "lock"]
+    cmd.extend(f"-platform={p}" for p in LOCKFILE_PLATFORMS)
+    subprocess.run(
+        cmd,
+        cwd=tmp_dir,
+        check=True,
+        stdout=subprocess.DEVNULL if quiet else None,
+    )
+    shutil.copy(tmp_dir / ".terraform.lock.hcl", target_lockfile)
+
+
 @click.command()
 @click.option("--fabric-release", help="Override Fabric release version")
 @click.option("--provider-min-version",
@@ -85,8 +137,10 @@ def process_file(template, file_path, context):
 @click.option("--tofu-version", help="Override OpenTofu version")
 @click.option("--write-defaults/--no-write-defaults", default=False,
               help="Also rewrite default-versions.t*f*")
+@click.option("--update-lockfile", is_flag=True, default=False,
+              help="Regenerate tools/lockfile/{terraform,tofu}.lock.hcl")
 @click.option("-q", "--quiet", is_flag=True)
-def main(write_defaults, quiet, **kwargs):
+def main(write_defaults, update_lockfile, quiet, **kwargs):
   root_path = Path(__file__).parents[1]
   overrides = {k: v for k, v in kwargs.items() if v is not None}
   # process versions.tf and versions.tofu
@@ -109,6 +163,14 @@ def main(write_defaults, quiet, **kwargs):
       if not quiet:
         click.echo(f"Processing {defaults_fname}")
       process_file(FABRIC_VERSIONS_TEMPLATE, defaults_fname, context)
+
+    if update_lockfile or kwargs["provider_min_version"] is not None:
+      generate_lockfile(
+          root_path,
+          engine,
+          context["provider_min_version"],
+          quiet=quiet,
+      )
 
   # process fast_version.txt.
   fast_context = {"fast_release": context["fabric_release"]}

@@ -16,6 +16,7 @@ context = {
   }
   iam_principals = {
     mygroup = "group:test-group@example.com"
+    mysa    = "serviceAccount:test-sa@example.iam.gserviceaccount.com"
   }
   kms_keys = {
     test = "projects/foo-prod-sec-core/locations/global/keyRings/prod-global-default/cryptoKeys/compute"
@@ -91,6 +92,9 @@ project_id = "$project_ids:test"
 scratch_disks = {
   count = 1
   size  = 3000
+}
+service_account = {
+  email = "$iam_principals:mysa"
 }
 tag_bindings = {
   bar = "tagValues/1234567891"

@@ -15,7 +15,6 @@
  */
 
 resource "google_dataform_repository_iam_binding" "authoritative" {
-  provider   = google-beta
   for_each   = var.iam
   role       = each.key
   members    = each.value
@@ -25,7 +24,6 @@ resource "google_dataform_repository_iam_binding" "authoritative" {
 }
 
 resource "google_dataform_repository_iam_binding" "bindings" {
-  provider   = google-beta
   for_each   = var.iam_bindings
   role       = each.value.role
   members    = each.value.members
@@ -44,7 +42,6 @@ resource "google_dataform_repository_iam_binding" "bindings" {
 }
 
 resource "google_dataform_repository_iam_member" "bindings" {
-  provider   = google-beta
   for_each   = var.iam_bindings_additive
   role       = each.value.role
   member     = each.value.member

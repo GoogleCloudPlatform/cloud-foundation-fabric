@@ -12,6 +12,9 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "auto_create_network": {
+              "type": "boolean"
+            },
             "billing_account": {
               "type": "string"
             },
@@ -337,6 +340,9 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "auto_create_network": {
+              "type": "boolean"
+            },
             "billing_account": {
               "type": "string"
             },
@@ -899,7 +905,7 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:||\\$iam_principals:[a-z0-9_-]+)"
+            "pattern": "^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\\$iam_principals:[a-z0-9_-]+)"
           }
         }
       }

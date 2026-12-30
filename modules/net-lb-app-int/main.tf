@@ -91,7 +91,6 @@ locals {
 }
 
 resource "google_compute_forwarding_rule" "default" {
-  provider    = google-beta
   project     = local.project_id
   region      = local.region
   name        = var.name

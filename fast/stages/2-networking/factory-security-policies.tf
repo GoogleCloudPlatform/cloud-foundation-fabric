@@ -39,11 +39,7 @@ module "security-policies" {
   advanced_options_config = try(each.value.advanced_options_config, null)
   default_rule_config     = null
   rules                   = try(each.value.rules, {})
-  context = {
-    cidr_ranges      = local.ctx.cidr_ranges
-    cidr_ranges_sets = local.ctx.cidr_ranges_sets
-    folder_ids       = local.ctx_folders
-    project_ids      = local.ctx_projects.project_ids
-    project_numbers  = local.ctx_projects.project_numbers
-  }
+  context = merge(local.ctx, local.ctx_projects, {
+    folder_ids = local.ctx_folders
+  })
 }

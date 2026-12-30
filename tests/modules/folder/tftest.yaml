@@ -15,8 +15,11 @@
 module: modules/folder
 
 tests:
+  assured_workload_ctx_folder:
+  assured_workload_ctx_organization:
   boundaries_unfiltered:
   context:
+  ctx_iam_principals:
   iam_by_principals_additive:
   iam_by_principals_conditional:
   model_armor_nulls:

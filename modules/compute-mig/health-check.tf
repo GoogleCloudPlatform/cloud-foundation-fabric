@@ -27,7 +27,6 @@ locals {
 }
 
 resource "google_compute_health_check" "default" {
-  provider            = google-beta
   count               = local.hc != null ? 1 : 0
   project             = var.project_id
   name                = var.name

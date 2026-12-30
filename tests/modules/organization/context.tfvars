@@ -363,3 +363,24 @@ capability_configs = {
     management_project = "$project_numbers:test"
   }
 }
+scc_mute_configs = {
+  mute-org-test = {
+    description = "Mute test findings"
+    filter      = "resource.parent=\"organizations/$${organization.id}\""
+    location    = "$locations:default"
+  }
+}
+scc_sha_custom_modules = {
+  testCustomModule = {
+    description    = "Test custom module"
+    location       = "$locations:default"
+    recommendation = "Fix test finding"
+    severity       = "MEDIUM"
+    predicate = {
+      expression = "resource.name.startsWith(\"organizations/$${organization.id}\")"
+    }
+    resource_selector = {
+      resource_types = ["cloudkms.googleapis.com/CryptoKey"]
+    }
+  }
+}

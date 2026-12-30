@@ -22,6 +22,7 @@ This module offers a way to create and manage Google Kubernetes Engine (GKE) [St
 - [Automatic creation of new secondary ranges](#automatic-creation-of-new-secondary-ranges)
 - [Node auto-provisioning with GPUs and TPUs](#node-auto-provisioning-with-gpus-and-tpus)
   - [Disable PSC endpoint creation](#disable-psc-endpoint-creation)
+- [Default node pool metadata and taints](#default-node-pool-metadata-and-taints)
 - [GKE Identity Service](#gke-identity-service)
 - [Variables](#variables)
 - [Outputs](#outputs)
@@ -568,6 +569,42 @@ module "cluster-1" {
 }
 # tftest modules=1 resources=1 inventory=no-ip-access.yaml
 ```
+
+## Default node pool metadata and taints
+
+The cluster is created with a default node pool, even when `default_nodepool.remove_pool` is set and the pool is deleted right after. Use `node_config.metadata` and `node_config.taints` to configure its nodes, for example to disable serial port logging in projects where the `compute.managed.disableSerialPortLogging` organization policy is enforced. Node pools created via the [`gke-nodepool`](../gke-nodepool) module need to set the same metadata.
+
+These attributes are only used when the cluster is created, as the module ignores later changes to `node_config`.
+
+```hcl
+module "cluster-1" {
+  source     = "./fabric/modules/gke-cluster-standard"
+  project_id = var.project_id
+  name       = "cluster-1"
+  location   = "europe-west1-b"
+  default_nodepool = {
+    remove_pool = false
+  }
+  node_config = {
+    metadata = {
+      serial-port-logging-enable = "false"
+    }
+    taints = {
+      dedicated = {
+        value  = "system"
+        effect = "NO_SCHEDULE"
+      }
+    }
+  }
+  vpc_config = {
+    network               = var.vpc.self_link
+    subnetwork            = var.subnet.self_link
+    secondary_range_names = {}
+  }
+}
+# tftest modules=1 resources=1 inventory=node-config.yaml
+```
+
 ## GKE Identity Service
 
 This example shows how to enable the GKE Identity Service component on a
@@ -597,8 +634,8 @@ module "cluster-1" {
 |---|---|:---:|:---:|:---:|
 | [location](variables.tf#L497) | Cluster zone or region. | <code>string</code> | ✓ |  |
 | [name](variables.tf#L612) | Cluster name. | <code>string</code> | ✓ |  |
-| [project_id](variables.tf#L664) | Cluster project id. | <code>string</code> | ✓ |  |
-| [vpc_config](variables.tf#L675) | VPC-level configuration. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
+| [project_id](variables.tf#L676) | Cluster project id. | <code>string</code> | ✓ |  |
+| [vpc_config](variables.tf#L687) | VPC-level configuration. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
 | [access_config](variables.tf#L17) | Control plane endpoint and nodes access configurations. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [backup_configs](variables.tf#L49) | Configuration for Backup for GKE. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [cluster_autoscaling](variables.tf#L233) | Enable and configure limits for Node Auto-Provisioning with Cluster Autoscaler. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
@@ -617,9 +654,9 @@ module "cluster-1" {
 | [min_master_version](variables.tf#L552) | Minimum version of the master, defaults to the version of the most recent official release. | <code>string</code> |  | <code>null</code> |
 | [monitoring_config](variables.tf#L558) | Monitoring configuration. Google Cloud Managed Service for Prometheus is enabled by default. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [node_config](variables.tf#L617) | Node-level configuration. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [node_locations](variables.tf#L640) | Zones in which the cluster's nodes are located. | <code>list&#40;string&#41;</code> |  | <code>&#91;&#93;</code> |
-| [node_pool_auto_config](variables.tf#L647) | Node pool configs that apply to auto-provisioned node pools in autopilot clusters and node auto-provisioning-enabled clusters. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [release_channel](variables.tf#L669) | Release channel for GKE upgrades. | <code>string</code> |  | <code>null</code> |
+| [node_locations](variables.tf#L652) | Zones in which the cluster's nodes are located. | <code>list&#40;string&#41;</code> |  | <code>&#91;&#93;</code> |
+| [node_pool_auto_config](variables.tf#L659) | Node pool configs that apply to auto-provisioned node pools in autopilot clusters and node auto-provisioning-enabled clusters. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [release_channel](variables.tf#L681) | Release channel for GKE upgrades. | <code>string</code> |  | <code>null</code> |
 
 ## Outputs
 

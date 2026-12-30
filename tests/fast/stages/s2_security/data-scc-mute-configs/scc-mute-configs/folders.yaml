@@ -1,0 +1,29 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# yaml-language-server: $schema=../../../../../../fast/stages/2-security/schemas/scc-mute-config.schema.json
+
+folder-security-shared:
+  parent: $folder_ids:security
+  mute_config_id: mute-shared-id
+  description: Mute findings on security folder
+  filter: severity="LOW"
+  location: $locations:scc
+  type: STATIC
+folder-literal-shared:
+  parent: folders/99999999
+  mute_config_id: mute-shared-id
+  description: Mute findings on external folder
+  filter: severity="LOW"
+  type: DYNAMIC

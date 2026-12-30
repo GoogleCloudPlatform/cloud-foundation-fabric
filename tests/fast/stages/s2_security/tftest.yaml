@@ -30,3 +30,8 @@ tests:
       - security_policies.yaml
     extra_dirs:
       - ../../../tests/fast/stages/s2_security/data-secpol
+  scc_mute_configs:
+    inventory:
+      - scc_mute_configs.yaml
+    extra_dirs:
+      - ../../../tests/fast/stages/s2_security/data-scc-mute-configs

@@ -241,11 +241,86 @@ def _address_regex(pattern):
   """Turns an address pattern into a regex, with <placeholder> as a wildcard.
 
   Module instance names and for_each keys are chosen per engagement, so
-  only the resource-type skeleton is comparable.
+  only the resource-type skeleton is comparable. Placeholders inside
+  quoted map keys (`["<constraint>"]`, `["<api>"]`) allow dots and other
+  key characters (`[^"]*`), whereas bare placeholders (`module.<name>`)
+  cannot cross `.` address segments (`[^.\\[\\]"]*`).
   """
-  parts = re.split(r'<[a-z_]+>', pattern)
-  return re.compile('^' + '[^.\\[\\]"]*'.join(re.escape(p) for p in parts) +
-                    '$')
+  out = ['^']
+  in_quote = False
+  i = 0
+  n = len(pattern)
+  placeholder_re = re.compile(r'<[a-z_]+>')
+  while i < n:
+    m = placeholder_re.match(pattern, i)
+    if m:
+      out.append(r'[^"]*' if in_quote else r'[^.\[\]"]*')
+      i = m.end()
+      continue
+    c = pattern[i]
+    if c == '"':
+      in_quote = not in_quote
+    out.append(re.escape(c))
+    i += 1
+  out.append('$')
+  return re.compile(''.join(out))
+
+
+def _strip_hcl_line(line, in_block_comment=False):
+  """Strips #, //, and /* ... */ comments while respecting quotes."""
+  in_quote = False
+  out = []
+  i = 0
+  n = len(line)
+  while i < n:
+    if in_block_comment:
+      end = line.find('*/', i)
+      if end == -1:
+        break
+      in_block_comment = False
+      out.append(' ')
+      i = end + 2
+      continue
+    c = line[i]
+    if c == '"':
+      bs_count = 0
+      j = i - 1
+      while j >= 0 and line[j] == '\\':
+        bs_count += 1
+        j -= 1
+      if bs_count % 2 == 0:
+        in_quote = not in_quote
+    if not in_quote:
+      if c == '#' or (c == '/' and i + 1 < n and line[i + 1] == '/'):
+        break
+      if c == '/' and i + 1 < n and line[i + 1] == '*':
+        in_block_comment = True
+        i += 2
+        continue
+    out.append(c)
+    i += 1
+  return ''.join(out).strip(), in_block_comment
+
+
+def _brace_delta(text):
+  """Net `{` minus `}` count outside double-quoted strings."""
+  in_quote = False
+  delta = 0
+  for i, c in enumerate(text):
+    if c == '"':
+      bs_count = 0
+      j = i - 1
+      while j >= 0 and text[j] == '\\':
+        bs_count += 1
+        j -= 1
+      if bs_count % 2 == 0:
+        in_quote = not in_quote
+    elif not in_quote:
+      if c == '{':
+        delta += 1
+      elif c == '}':
+        delta -= 1
+  return delta
 
 
 def check_workspace(entries, workspace):
@@ -256,17 +331,58 @@ def check_workspace(entries, workspace):
   """
   patterns = [_address_regex(e['address']) for e in entries.values()]
   targets = []
+  import_start_re = re.compile(r'^import\b')
   target_re = re.compile(r'^\s*to\s*=\s*(?P<addr>\S.*?)\s*$')
-  for root, _, files in os.walk(workspace):
+  for root, dirs, files in os.walk(workspace):
+    dirs[:] = [d for d in dirs if d != '.terraform']
     for name in sorted(files):
       if not name.endswith('.tf'):
         continue
       full = os.path.join(root, name)
       with open(full, encoding='utf-8') as f:
+        in_import = False
+        in_block_comment = False
+        brace_depth = 0
         for number, line in enumerate(f, start=1):
-          match = target_re.match(line)
-          if match:
-            targets.append((full, number, match.group('addr')))
+          cleaned, in_block_comment = _strip_hcl_line(line, in_block_comment)
+          if not cleaned:
+            continue
+          if not in_import:
+            if not (import_start_re.match(cleaned) and '{' in cleaned):
+              continue
+            in_import = True
+            brace_depth = _brace_delta(cleaned)
+            body = cleaned.split('{', 1)[1].strip()
+            closing = brace_depth <= 0
+            if closing:
+              body = body.rsplit('}', 1)[0].strip()
+            if body and (brace_depth == 1 or closing):
+              parts = re.split(r'\s+(?=(?:to|id)\s*=)',
+                               body) if body.count('=') >= 2 else [body]
+              for part in parts:
+                match = target_re.match(part)
+                if match:
+                  targets.append(
+                      (full, number, match.group('addr').rstrip(',').strip()))
+            if closing:
+              in_import = False
+              brace_depth = 0
+            continue
+          prev_depth = brace_depth
+          brace_depth += _brace_delta(cleaned)
+          closing = brace_depth <= 0
+          body = cleaned.rsplit('}', 1)[0].strip() if closing else cleaned
+          if prev_depth == 1 and (brace_depth == 1 or closing):
+            parts = re.split(r'\s+(?=(?:to|id)\s*=)',
+                             body) if body.count('=') >= 2 else [body]
+            for part in parts:
+              match = target_re.match(part)
+              if match:
+                targets.append(
+                    (full, number, match.group('addr').rstrip(',').strip()))
+          if closing:
+            in_import = False
+            brace_depth = 0
   unknown = [t for t in targets if not any(p.match(t[2]) for p in patterns)]
   return targets, unknown
 

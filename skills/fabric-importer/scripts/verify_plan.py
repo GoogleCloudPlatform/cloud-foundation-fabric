@@ -107,6 +107,22 @@ def strip_unknown(value, unknown):
   return value
 
 
+def _has_unknown(u):
+  """True iff `u` (an after_unknown subtree) marks at least one leaf unknown.
+
+  Terraform plan JSON frequently emits structural placeholders such as
+  `[{}]` for unchanged nested list blocks; those are truthy in Python
+  even though nothing inside them is actually unknown.
+  """
+  if u is True:
+    return True
+  if isinstance(u, dict):
+    return any(_has_unknown(v) for v in u.values())
+  if isinstance(u, list):
+    return any(_has_unknown(v) for v in u)
+  return False
+
+
 def changed_paths(change):
   """Top-level attributes that differ between before and after, plus
   whether every change is only computed (after_unknown).
@@ -126,7 +142,7 @@ def changed_paths(change):
   computed_only = True
   for k in set(before) | set(after) | set(unknown):
     u = unknown.get(k, False)
-    if u:
+    if _has_unknown(u):
       paths.add(k)
       # Fail closed: only the computed parts get a pass. If the known
       # remainder still differs, this is real drift, not a refresh
@@ -433,8 +449,13 @@ def main():
   args = p.parse_args()
 
   if args.plan:
-    with open(args.plan, 'rb') as f:
-      raw = f.read()
+    try:
+      with open(args.plan, 'rb') as f:
+        raw = f.read()
+    except OSError as e:
+      print(f'ERROR: could not read plan file {args.plan}: {e}',
+            file=sys.stderr)
+      return 1
     plan_origin = integrity.display_path(args.plan)
   else:
     stream = getattr(sys.stdin, 'buffer', sys.stdin)
@@ -459,6 +480,13 @@ def main():
         'Did you run `terraform show -json` without the plan file, '
         'which dumps STATE instead of a plan?', file=sys.stderr)
     return 1
+  raw_changes = plan.get('resource_changes')
+  if raw_changes is not None and (not isinstance(raw_changes, list) or not all(
+      isinstance(rc, dict) for rc in raw_changes)):
+    print(
+        'ERROR: malformed plan JSON (`resource_changes` must be a list of '
+        'objects)', file=sys.stderr)
+    return 1
   rules = load_rules(args.rules)
   for rule in rules:
     problem = rule_guard_problem(rule) if isinstance(
@@ -471,7 +499,7 @@ def main():
   counts = {'ok-import': 0, 'ok': 0, 'benign': 0}
   benign_notes = []
   residuals = []
-  for rc in plan.get('resource_changes') or []:
+  for rc in raw_changes or []:
     verdict, detail = classify(rc, rules)
     if verdict == 'residual':
       residuals.append((rc, detail))
@@ -487,7 +515,8 @@ def main():
     print(integrity.input_stamp('rules', rules_path))
   else:
     print(f'input rules: {rules_path} MISSING (no rules loaded)')
-  substituted_rules = rules_path != os.path.abspath(DEFAULT_RULES)
+  substituted_rules = (os.path.realpath(rules_path)
+                       != os.path.realpath(DEFAULT_RULES))
   if substituted_rules:
     print('WARNING: non-default rules file in force. The verdict below '
           'is NOT judged by the\nfrozen human-owned ruleset; a reviewer '

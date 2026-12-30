@@ -239,7 +239,7 @@ resource "google_compute_vpn_tunnel" "tunnels" {
 }
 
 resource "random_id" "secret" {
-  byte_length = 16
+  byte_length = var.random_secret_byte_length
 }
 
 resource "random_id" "md5_keys" {

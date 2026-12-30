@@ -24,6 +24,8 @@ auto_instance_config:
     on_host_maintenance: TERMINATE
     provisioning_model: SPOT
     termination_action: STOP
+  service_account:
+    email: $iam_principals:service_accounts/net-core-0/nva
   nics:
     - network: $networks:untrusted
       subnet: $subnets:untrusted/europe-west1/untrusted-default

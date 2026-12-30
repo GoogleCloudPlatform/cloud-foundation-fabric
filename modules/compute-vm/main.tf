@@ -53,7 +53,10 @@ locals {
     email = (var.service_account.auto_create
       ? google_service_account.service_account[0].email
       : try(
-        local.ctx.iam_principals[var.service_account.email],
+        trimprefix(
+          local.ctx.iam_principals[var.service_account.email],
+          "serviceAccount:"
+        ),
         var.service_account.email
       )
     )

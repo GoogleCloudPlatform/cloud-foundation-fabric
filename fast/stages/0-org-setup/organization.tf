@@ -108,6 +108,9 @@ module "organization" {
     tags                   = "${local.paths.organization}/tags"
     scc_sha_custom_modules = "${local.paths.organization}/scc-sha-custom-modules"
   }
+  scc_sha_custom_modules = lookup(
+    local.organization, "scc_sha_custom_modules", {}
+  )
   tags_config = {
     ignore_iam = true
   }
@@ -168,6 +171,7 @@ module "organization-iam" {
   factories_config = {
     org_policy_custom_constraints = "${local.paths.organization}/custom-constraints"
     org_policies                  = "${local.paths.organization}/org-policies"
+    scc_mute_configs              = "${local.paths.organization}/scc-mute-configs"
     tags                          = "${local.paths.organization}/tags"
   }
   iam = lookup(
@@ -194,6 +198,7 @@ module "organization-iam" {
     local.organization.model_armor_floor_setting, null
   )
   pam_entitlements = try(local.organization.pam_entitlements, {})
+  scc_mute_configs = lookup(local.organization, "scc_mute_configs", {})
   context_aware_access_bindings = lookup(
     local.organization, "context_aware_access_bindings", {}
   )

@@ -517,6 +517,12 @@
             "type": "string"
           }
         },
+        "peered_domains_names": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
         "range_prefix": {
           "type": "string"
         },

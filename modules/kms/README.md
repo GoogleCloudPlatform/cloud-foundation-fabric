@@ -108,9 +108,16 @@ module "kms" {
         protection_level = "HSM"
       }
     }
+    key-b = {
+      purpose = "KEY_ENCAPSULATION"
+      version_template = {
+        algorithm        = "ML_KEM_1024"
+        protection_level = "SOFTWARE"
+      }
+    }
   }
 }
-# tftest modules=1 resources=2 inventory=purpose.yaml e2e
+# tftest modules=1 resources=3 inventory=purpose.yaml e2e
 ```
 
 ### Crypto key deletion policy

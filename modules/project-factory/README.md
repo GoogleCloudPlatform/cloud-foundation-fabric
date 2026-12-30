@@ -47,6 +47,7 @@ The code is meant to be executed by a high level service account with powerful p
   - [IAM condition variables](#iam-condition-variables)
 - [Service agent grants outside the project](#service-agent-grants-outside-the-project)
 - [Model Armor floor settings and templates](#model-armor-floor-settings-and-templates)
+- [Security Command Center](#security-command-center)
 - [Example](#example)
 - [Files](#files)
 - [Variables](#variables)
@@ -185,6 +186,8 @@ Automation resources are defined via the `automation` attribute in project confi
 - a mandatory `project` attribute to define the external controlling project, either explicitly or via context interpolation (e.g. `$project_ids:iac-core-0`)
 - an optional `service_accounts` list where each element defines a service account in the controlling project
 - an optional `bucket` which defines a bucket and/org managed folders in the controlling project; bucket names cannot use interpolation so where bucket creation is not needed, they need to be explicit
+
+Automation service accounts inherit their controlling project as their default quota and API-enablement project; enable the APIs they call there, or use a dedicated controlling project.
 
 #### Prefix handling
 
@@ -544,6 +547,109 @@ model_armor_templates:
       data_residency_compliant: true
       enforcement_type: INSPECT_AND_BLOCK
 # tftest-file id=ma-1 path=data/projects/ai-app-0.yaml schema=project.schema.json
+```
+
+## Security Command Center
+
+Folders and projects support both inline `scc_mute_configs` and `scc_sha_custom_modules` maps as well as their corresponding `factories_config` paths, passed through to the [folder](../folder/) and [project](../project/) modules. Both support regional `location` values (resolved via `context.locations`, defaulting to `global`) and `templatestring` interpolation via `context.condition_vars`. Mute configurations run in Pass 2 so expanded `condition_vars` (such as `projects` and `folder_ids`) are available in `filter`.
+
+```hcl
+module "project-factory" {
+  source = "./fabric/modules/project-factory"
+  context = {
+    condition_vars = {
+      organization = {
+        id = "1234567890"
+      }
+    }
+    locations = {
+      scc = "eu"
+    }
+  }
+  data_defaults = {
+    billing_account = "012345-67890A-ABCDEF"
+    locations = {
+      storage = "eu"
+    }
+    prefix = "foo"
+  }
+  factories_config = {
+    basepath = "data"
+  }
+}
+# tftest files=scc-0,scc-1,scc-2,scc-3 inventory=scc.yaml
+```
+
+```yaml
+parent: folders/1234567890
+name: Security workloads
+factories_config:
+  scc_mute_configs: factories/scc-mute-configs
+  scc_sha_custom_modules: factories/scc-sha-custom-modules
+scc_mute_configs:
+  mute-folder-inline:
+    description: Mute folder findings inline
+    filter: resource.parent="organizations/${organization.id}"
+    location: $locations:scc
+scc_sha_custom_modules:
+  folderInlineModule:
+    description: Folder inline SHA custom module
+    location: $locations:scc
+    predicate:
+      expression: resource.name.startsWith("organizations/${organization.id}")
+    recommendation: Fix folder finding
+    resource_selector:
+      resource_types:
+        - cloudkms.googleapis.com/CryptoKey
+    severity: MEDIUM
+# tftest-file id=scc-0 path=data/folders/sec/.config.yaml schema=folder.schema.json
+```
+
+```yaml
+parent: $folder_ids:sec
+factories_config:
+  scc_mute_configs: factories/scc-mute-configs
+  scc_sha_custom_modules: factories/scc-sha-custom-modules
+scc_mute_configs:
+  mute-project-inline:
+    description: Mute project findings inline
+    filter: resource.project_display_name="${projects["sec-app-0"]}"
+    location: $locations:scc
+scc_sha_custom_modules:
+  projectInlineModule:
+    description: Project inline SHA custom module
+    location: $locations:scc
+    predicate:
+      expression: resource.name.startsWith("organizations/${organization.id}")
+    recommendation: Fix project finding
+    resource_selector:
+      resource_types:
+        - cloudkms.googleapis.com/CryptoKey
+    severity: HIGH
+# tftest-file id=scc-1 path=data/projects/sec-app-0.yaml schema=project.schema.json
+```
+
+```yaml
+mute-factory:
+  description: Mute findings from factory
+  filter: severity="LOW"
+  location: $locations:scc
+  type: STATIC
+# tftest-file id=scc-2 path=data/factories/scc-mute-configs/mute-factory.yaml
+```
+
+```yaml
+factoryCustomModule:
+  description: Factory SHA custom module
+  location: $locations:scc
+  predicate:
+    expression: resource.rotationPeriod > duration("2592000s")
+  recommendation: Set key rotation period
+  resource_selector:
+    resource_types:
+      - cloudkms.googleapis.com/CryptoKey
+  severity: MEDIUM
+# tftest-file id=scc-3 path=data/factories/scc-sha-custom-modules/factoryCustomModule.yaml
 ```
 
 ## Example
@@ -1117,11 +1223,11 @@ compute.disableSerialPortAccess:
 
 | name | description | type | required | default |
 |---|---|:---:|:---:|:---:|
-| [factories_config](variables.tf#L201) | Path to folder with YAML resource description data files. Exclusions match the start of file paths, relative to their containing folder. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
+| [factories_config](variables.tf#L203) | Path to folder with YAML resource description data files. Exclusions match the start of file paths, relative to their containing folder. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
 | [context](variables.tf#L17) | Context-specific interpolations. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [data_defaults](variables.tf#L48) | Optional default values used when corresponding project or folder data from files are missing. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [data_merges](variables.tf#L131) | Optional values that will be merged with corresponding data from files. Combines with `data_defaults`, file data, and `data_overrides`. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [data_overrides](variables.tf#L150) | Optional values that override corresponding data from files. Takes precedence over file data and `data_defaults`. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [data_merges](variables.tf#L132) | Optional values that will be merged with corresponding data from files. Combines with `data_defaults`, file data, and `data_overrides`. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [data_overrides](variables.tf#L151) | Optional values that override corresponding data from files. Takes precedence over file data and `data_defaults`. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [folders](variables-folders.tf#L17) | Folders data merged with factory data. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [notification_channels](variables-billing.tf#L17) | Notification channels used by budget alerts. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [projects](variables-projects.tf#L17) | Projects data merged with factory data. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |

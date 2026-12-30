@@ -228,6 +228,10 @@ locals {
           null
         )
       )
+      service_account = try(
+        local.nva_configs[inst.nva_key].auto_instance_config.service_account,
+        {}
+      )
       shielded_config = try(
         local.nva_configs[inst.nva_key].auto_instance_config.shielded_config,
         null
@@ -381,16 +385,15 @@ module "nva-instance" {
   )
   encryption           = each.value.encryption
   scheduling_config    = each.value.scheduling_config
+  service_account      = each.value.service_account
   shielded_config      = each.value.shielded_config
   confidential_compute = each.value.confidential_compute
-  context = {
-    addresses   = local.ctx_psc_and_vpc_addresses
-    kms_keys    = local.ctx.kms_keys
-    locations   = local.ctx.locations
-    networks    = local.ctx_vpcs.self_links
-    project_ids = local.ctx_projects.project_ids
-    subnets     = local.ctx_vpcs.subnets_by_vpc
-  }
+  context = merge(local.ctx, local.ctx_projects, {
+    networks = local.ctx_vpcs.self_links
+    subnets  = local.ctx_vpcs.subnets_by_vpc
+  })
+  # wait for project/folder org policies, tag bindings, IAM, and CMEK grants
+  depends_on = [module.projects]
 }
 
 resource "google_compute_instance_group" "nva" {
@@ -520,12 +523,11 @@ module "ilb" {
   # is evaluated identically on every leg of the sandwich
   health_check        = google_compute_health_check.nva[each.value.nva_config].id
   health_check_config = null
-  context = {
-    addresses   = local.ctx_psc_and_vpc_addresses
-    project_ids = local.ctx_projects.project_ids
-    networks    = local.ctx_vpcs.self_links
-    subnets     = local.ctx_vpcs.subnets_by_vpc
-  }
+  context = merge(local.ctx, local.ctx_projects, {
+    addresses = local.ctx_vpc_addresses
+    networks  = local.ctx_vpcs.self_links
+    subnets   = local.ctx_vpcs.subnets_by_vpc
+  })
   depends_on = [module.nva-instance]
 }
 

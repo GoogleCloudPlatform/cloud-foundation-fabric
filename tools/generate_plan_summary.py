@@ -49,7 +49,8 @@ sys.path.append(str(BASEDIR / 'tests'))
 
 try:
   import fixtures
-  from examples.utils import get_readme_examples, get_tftest_directive
+  from examples.utils import (get_readme_examples, get_tftest_directive,
+                              resolve_within)
 except ImportError as e:
   print(f"Error importing fixtures or utils: {e}")
   sys.exit(1)
@@ -97,19 +98,20 @@ def prepare_files(test_path, files, fixtures_dict, requested_files,
   if requested_files:
     for f in requested_files.split(','):
       if f in files:
-        destination = test_path / files[f].path
+        destination = resolve_within(test_path, files[f].path)
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(files[f].content)
 
   if requested_fixtures:
+    fixtures_root = BASEDIR / 'tests' / 'fixtures'
     for f in requested_fixtures.split(','):
       if f.startswith('fixtures/'):
-        source = BASEDIR / 'tests' / f
-        destination = test_path / source.name
+        source = resolve_within(fixtures_root, f.removeprefix('fixtures/'))
+        destination = resolve_within(test_path, source.name)
         if not destination.exists():
           destination.symlink_to(source)
       elif f in fixtures_dict:
-        destination = test_path / f'{f}.tf'
+        destination = resolve_within(test_path, f'{f}.tf')
         destination.write_text(fixtures_dict[f])
 
 

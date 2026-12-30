@@ -1,0 +1,195 @@
+{
+  "_meta": {
+    "collected_at": "2026-12-14T00:00:00Z",
+    "declared_types": {
+      "cloudresourcemanager.googleapis.com/Folder": 1,
+      "cloudresourcemanager.googleapis.com/TagKey": 2,
+      "cloudresourcemanager.googleapis.com/TagValue": 3,
+      "iam": 2,
+      "iam.googleapis.com/Role": 2,
+      "logging.googleapis.com/LogSink": 2,
+      "org-policy": 4,
+      "orgpolicy.googleapis.com/CustomConstraint": 1
+    },
+    "manifest": "import-manifest.yaml",
+    "manifest_sha256": "b207c6eae6627f4886dd8cf852450dd5a0580156447b0cd6ca1e656c56e98384",
+    "scopes": [
+      {
+        "declared_types": {
+          "cloudresourcemanager.googleapis.com/Folder": 1,
+          "cloudresourcemanager.googleapis.com/TagKey": 2,
+          "cloudresourcemanager.googleapis.com/TagValue": 3,
+          "iam": 2,
+          "iam.googleapis.com/Role": 2,
+          "logging.googleapis.com/LogSink": 2,
+          "org-policy": 4,
+          "orgpolicy.googleapis.com/CustomConstraint": 1
+        },
+        "levels": [
+          "organization",
+          "folder"
+        ],
+        "name": "org-foundation",
+        "root": "organizations/123456789012",
+        "zero_yield_types": []
+      }
+    ],
+    "snapshot": "snapshot.json",
+    "snapshot_sha256": "5ee6f2f58fa7ed5849d30c64d77f6063e6e7f271997f4461ef68306cc329dfe0"
+  },
+  "assets": [
+    {
+      "asset_type": "cloudresourcemanager.googleapis.com/Folder",
+      "container": "folders/100000000001",
+      "key": "//cloudresourcemanager.googleapis.com/folders/100000000001",
+      "level": "organization",
+      "scopes": [
+        "org-foundation"
+      ]
+    },
+    {
+      "asset_type": "iam",
+      "container": "folders/100000000001",
+      "key": "//cloudresourcemanager.googleapis.com/folders/100000000001#iam",
+      "level": "folder",
+      "scopes": [
+        "org-foundation"
+      ]
+    },
+    {
+      "asset_type": "iam",
+      "container": "organizations/123456789012",
+      "key": "//cloudresourcemanager.googleapis.com/organizations/123456789012#iam",
+      "level": "organization",
+      "scopes": [
+        "org-foundation"
+      ]
+    },
+    {
+      "asset_type": "org-policy",
+      "container": "organizations/123456789012",
+      "key": "//cloudresourcemanager.googleapis.com/organizations/123456789012#org-policy/compute.disableSerialPortAccess",
+      "level": "organization",
+      "scopes": [
+        "org-foundation"
+      ]
+    },
+    {
+      "asset_type": "org-policy",
+      "container": "organizations/123456789012",
+      "key": "//cloudresourcemanager.googleapis.com/organizations/123456789012#org-policy/compute.trustedImageProjects",
+      "level": "organization",
+      "scopes": [
+        "org-foundation"
+      ]
+    },
+    {
+      "asset_type": "org-policy",
+      "container": "organizations/123456789012",
+      "key": "//cloudresourcemanager.googleapis.com/organizations/123456789012#org-policy/custom.vertexDenyPublisherModelAdvancedAi",
+      "level": "organization",
+      "scopes": [
+        "org-foundation"
+      ]
+    },
+    {
+      "asset_type": "org-policy",
+      "container": "organizations/123456789012",
+      "key": "//cloudresourcemanager.googleapis.com/organizations/123456789012#org-policy/iam.allowedPolicyMemberDomains",
+      "level": "organization",
+      "scopes": [
+        "org-foundation"
+      ]
+    },
+    {
+      "asset_type": "cloudresourcemanager.googleapis.com/TagKey",
+      "container": "organizations/123456789012",
+      "key": "//cloudresourcemanager.googleapis.com/tagKeys/281480000000001",
+      "level": "organization",
+      "scopes": [
+        "org-foundation"
+      ]
+    },
+    {
+      "asset_type": "cloudresourcemanager.googleapis.com/TagKey",
+      "container": "organizations/123456789012",
+      "key": "//cloudresourcemanager.googleapis.com/tagKeys/281480000000002",
+      "level": "organization",
+      "scopes": [
+        "org-foundation"
+      ]
+    },
+    {
+      "asset_type": "cloudresourcemanager.googleapis.com/TagValue",
+      "container": "organizations/123456789012",
+      "key": "//cloudresourcemanager.googleapis.com/tagValues/281470000000002",
+      "level": "organization",
+      "scopes": [
+        "org-foundation"
+      ]
+    },
+    {
+      "asset_type": "cloudresourcemanager.googleapis.com/TagValue",
+      "container": "organizations/123456789012",
+      "key": "//cloudresourcemanager.googleapis.com/tagValues/281470000000001",
+      "level": "organization",
+      "scopes": [
+        "org-foundation"
+      ]
+    },
+    {
+      "asset_type": "cloudresourcemanager.googleapis.com/TagValue",
+      "container": "organizations/123456789012",
+      "key": "//cloudresourcemanager.googleapis.com/tagValues/281470000000003",
+      "level": "organization",
+      "scopes": [
+        "org-foundation"
+      ]
+    },
+    {
+      "asset_type": "iam.googleapis.com/Role",
+      "container": "organizations/123456789012",
+      "key": "//iam.googleapis.com/organizations/123456789012/roles/billingViewer",
+      "level": "organization",
+      "scopes": [
+        "org-foundation"
+      ]
+    },
+    {
+      "asset_type": "iam.googleapis.com/Role",
+      "container": "organizations/123456789012",
+      "key": "//iam.googleapis.com/organizations/123456789012/roles/dnsZoneBinder",
+      "level": "organization",
+      "scopes": [
+        "org-foundation"
+      ]
+    },
+    {
+      "asset_type": "logging.googleapis.com/LogSink",
+      "container": "organizations/123456789012",
+      "key": "//logging.googleapis.com/organizations/123456789012/sinks/audit-logs",
+      "level": "organization",
+      "scopes": [
+        "org-foundation"
+      ]
+    },
+    {
+      "asset_type": "logging.googleapis.com/LogSink",
+      "container": "organizations/123456789012",
+      "key": "//logging.googleapis.com/organizations/123456789012/sinks/iam",
+      "level": "organization",
+      "scopes": [
+        "org-foundation"
+      ]
+    },
+    {
+      "asset_type": "orgpolicy.googleapis.com/CustomConstraint",
+      "container": "organizations/123456789012",
+      "key": "//orgpolicy.googleapis.com/organizations/123456789012/customConstraints/custom.vertexDenyPublisherModelAdvancedAi",
+      "level": "organization",
+      "scopes": [
+        "org-foundation"
+      ]
+    }
+  ]
+}

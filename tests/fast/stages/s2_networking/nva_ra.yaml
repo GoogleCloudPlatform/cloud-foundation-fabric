@@ -679,6 +679,7 @@ values:
       nic_type: null
       queue_count: null
       security_policy: null
+      service_class_id: null
       vlan: null
     - access_config: []
       alias_ip_range: []
@@ -688,6 +689,7 @@ values:
       nic_type: null
       queue_count: null
       security_policy: null
+      service_class_id: null
       vlan: null
     network_performance_config: []
     params: []
@@ -716,10 +718,10 @@ values:
       termination_time: null
     scratch_disk: []
     service_account:
-    - scopes:
-      - https://www.googleapis.com/auth/devstorage.read_only
-      - https://www.googleapis.com/auth/logging.write
-      - https://www.googleapis.com/auth/monitoring.write
+    - email: nva@test.iam.gserviceaccount.com
+      scopes:
+      - https://www.googleapis.com/auth/cloud-platform
+      - https://www.googleapis.com/auth/userinfo.email
     shielded_instance_config: []
     tags:
     - nva
@@ -1106,6 +1108,11 @@ outputs:
   host_project_ids:
     net-core-0: fast-prod-net-core-0
   host_project_numbers: __missing__
+  network_attachment_ids:
+    trusted: {}
+    untrusted: {}
+  psc_endpoints: {}
+  security_policies: {}
   subnet_ips:
     trusted:
       europe-west1/trusted-default: 10.0.1.0/24

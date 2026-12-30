@@ -66,6 +66,11 @@ module "psc_endpoints" {
 
 Configure `global_apis` with `target` set to `all-apis` or `vpc-sc` to create a global PSC endpoint for Google APIs, and optionally register it with Service Directory. Global API endpoint names must be 1-20 lowercase letters and digits with no hyphens (when `prefix` is set, no hyphen separator is added on `global_apis`).
 
+Watchpoints for global endpoints:
+
+- `description` is applied only to the reserved global IP address, not to the forwarding rule, because Compute Engine ignores `description` on `all-apis` and `vpc-sc` global forwarding rules while the provider treats the resource as immutable (setting it would recreate the forwarding rule and rotate its numeric `forwarding_rule_id` on every apply)
+- `service_directory_registration.region` (`serviceDirectoryRegion`) defaults to `us-central1` even when `no_automate_dns_zone = true` and `servicedirectory.googleapis.com` is disabled
+
 ```hcl
 module "psc_endpoints" {
   source     = "./fabric/modules/net-psc-endpoint"

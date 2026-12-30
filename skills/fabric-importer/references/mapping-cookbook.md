@@ -72,7 +72,7 @@ and custom constraints are carried as `data/` YAML inside their owning
 | HA VPN | `modules/net-vpn-ha` | — | HA VPN gateway, external gateway, tunnels, its own Cloud Router, interfaces, BGP peers |
 | Cloud DNS | `modules/dns` | — (no factory: recordsets are the `recordsets` input, keyed `"<type> <name>"`) | managed zones, recordsets |
 | DNS Response Policy | `modules/dns-response-policy` | `dns-response-policy` `factories_config.rules` | response policies & rules |
-| NCC | `modules/ncc-spoke-ra` (hub + router-appliance spokes only) | — | hub; linked-VPC/VPN spokes are a capability gap |
+| NCC | `modules/ncc-spoke-ra` (router-appliance spokes + paired hub only) | — | router-appliance spokes (and a hub paired with one); standalone hubs and linked-VPC/VPN spokes are a capability gap |
 | Firewall policy rules | `modules/net-firewall-policy` inputs | `net-firewall-policy` `factories_config` rule files | ingress/egress rules |
 | Other | nearest Fabric module for the family; check `modules/` in-repo | see `FACTORIES.md` at the repo root — the authoritative factory catalog (every module factory flows through `factories_config`) | — |
 
@@ -198,7 +198,7 @@ is a `moved {}` exercise, per instance, at a time of your choosing.
   destroy/create plan across the subtree. The same immutability rule as
   instance keys applies (choose the `data/` layout once, record it in
   `coverage-map.yaml`), but the coupling is structural, not per-key.
-  D-04 recovery applies unchanged if it ever happens.
+  Folder re-keying recovery (below) applies unchanged if it ever happens.
 - **Deeper, internal addresses.** Import blocks target factory
   internals — these are not a stable interface across Fabric refs, so
   "read the module source in this repository, do not trust memory" does
@@ -223,9 +223,16 @@ is a `moved {}` exercise, per instance, at a time of your choosing.
 
 - Folders: `module.<pf>.module.folder-<level>["<path>"]` where
   `<level>` is 1-based directory depth and `<path>` the `data/`-relative
-  directory path. Folder IAM lives on a **separate** paired instance,
-  `module.<pf>.module.folder-<level>-iam["<path>"]` — both must appear
-  in `coverage-map.yaml` for a folder with IAM.
+  directory path. Note that `folder-<level>` defaults
+  `deletion_protection` to `false` (whereas imported folders have
+  `deletion_protection = true`), so set `deletion_protection: true` in
+  each folder's `.config.yaml`. Folder IAM, org policies
+  (`org_policies` / `factories_config.org_policies`), PAM entitlement
+  factories (`factories_config.pam_entitlements`), asset feeds, and log
+  sinks live on a **separate** paired instance,
+  `module.<pf>.module.folder-<level>-iam["<path>"]` — import blocks for
+  those sub-resources must target `folder-<level>-iam`, and both
+  instances must appear in `coverage-map.yaml` where applicable.
 - Projects: `module.<pf>.module.projects["<key>"]`; service accounts:
   see `projects-service-accounts.tf` for the key format.
 - Cross-emission references: the factory outputs `folder_ids` /
@@ -365,21 +372,29 @@ discipline as `_meta.split_parity`: read the record, not the key.
   2. **Module wraps the field in `coalesce(var.x, default)`.** Terraform's
      `coalesce` skips null AND empty strings, so the default always
      wins and no config value can express "empty". `null` does nothing
-     here. This is the only shape where a `when_before`-guarded benign
-     rule is warranted — D-03, verified on org log sinks
-     (`modules/organization/logging.tf` uses
-     `coalesce(each.value.description, "...")`).
+     here. For non-ForceNew attributes, this is the only shape where a
+     `when_before`-guarded benign rule is warranted (for example,
+     pre-`v60.0.0` org log sinks; on `v60.0.0`,
+     `modules/organization/logging.tf` switched to `== null`, so
+     `description = ""` now round-trips cleanly). For ForceNew
+     attributes wrapped in `coalesce()` (such as `description` in
+     `modules/net-address/psc.tf` and `modules/net-psc-endpoint/main.tf`),
+     a benign rule cannot help — it is a module capability gap requiring
+     the raw-resource fallback.
 
   Tell them apart with
   `grep -n '<field>' modules/<module>/*.tf`. Reaching for a rule when
   shape 1 applies means shipping a benign entry that a one-line config
   change would have removed. Never an unguarded attribute rule in
   either case.
+- **API-to-provider casing and enum mismatches:** CAI and REST API JSON payloads frequently use uppercase enum strings or API-shaped values (for example `"DEFAULT"` / `"PRIVATE"`) where the Terraform provider schema or Fabric module expects lowercase or differently named values. `terraform validate` skips many provider-level enum checks that `terraform plan` rejects — always check the provider schema/docs and module `variables.tf` before copying API enum values verbatim.
+- **Module default-created sub-resources:** Many Fabric modules enable convenience sub-resources by default (`default = true` or non-empty default maps/lists/objects — e.g. default routes, default firewall rules, automatic service agents, default sub-configs). Before emitting a module call, scan its `variables.tf` and `*.tf` for defaults that instantiate resources absent from `inventory.json`, and explicitly disable or empty them so `terraform plan` does not plan unintended creations.
+- **Factory `fileset()` path resolution:** Across every Fabric module that accepts `factories_config` directory paths, Terraform evaluates `fileset()` relative to the **root module working directory** (`tf/`), never relative to the child module directory (`../fabric/modules/...`). Always pass root-relative paths such as `"data/..."` (or `"${path.root}/data/..."`), never `"../../../tf/data/..."`; because modules wrap `fileset()` in `try(..., [])`, a wrong relative path silently produces zero resources while still passing `terraform validate`.
 - ForceNew inputs: for every module, check which inputs are ForceNew on
   the underlying resource and mirror live values exactly BEFORE the
   first plan. A destroy/create pair on an imported resource is always a
   mapping error. Known cases: network/subnet `description` (r9), log
-  bucket `parent` format (r10).
+  bucket `parent` format (r10). **Optional + Computed ForceNew attributes:** when a cloud-assigned ForceNew attribute (such as a GCP-allocated static external IP address) is `Optional + Computed` in the provider schema and omitted by a Fabric module, leaving it unset in HCL preserves the imported state value with zero diff — that is **not** a capability gap. Only fall back to a raw resource when the module actively conflicts with or cannot express a user-configured live attribute.
 - **Silently dropped module inputs.** Terraform's object type conversion
   DISCARDS attributes a module's variable type does not declare — with
   no error and no warning. `terraform validate` returns Success. So a
@@ -496,22 +511,24 @@ an honest gap, not an implied guarantee.
 | Folder | `modules/folder` | `module.folder-<key>.google_folder.folder[0]` | `folders/<id>` | r6 |
 | Folder IAM | `modules/folder` | `module.folder-<key>.google_folder_iam_binding.authoritative["<role>"]` | `folders/<id> <role>` | r6 |
 | Folder IAM (cond.) | `modules/folder` | `module.folder-<key>.google_folder_iam_binding.bindings["<key>"]` | `folders/<id> <role> <condition_title>` | r6 |
-| Folder IAM member (additive, default) | `modules/folder` | `module.folder-<key>.google_folder_iam_member.bindings["<key>"]` | `folders/<id> <role> <member>` | — |
+| Folder IAM member (additive, default) | `modules/folder` | `module.folder-<key>.google_folder_iam_member.bindings["<key>"]` | `folders/<id> <role> <member>[ <condition_title>]` | — |
 | Folder sink | `modules/folder` | `module.folder-<key>.google_logging_folder_sink.sink["<name>"]` | `folders/<id>/sinks/<name>` | r6 |
 | Folder org policy | `modules/folder` | `module.folder-<key>.google_org_policy_policy.default["<constraint>"]` | `folders/<id>/policies/<constraint>` | r6 |
 | GCS bucket | `modules/gcs` | `module.<instance>.google_storage_bucket.bucket[0]` | `<project_id>/<bucket_name>` | r12 |
 | Service account | `modules/iam-service-account` | `module.sa-<key>.google_service_account.service_account[0]` | `projects/<project_id>/serviceAccounts/<email>` | r8 |
 | SA IAM binding | `modules/iam-service-account` | `module.sa-<key>.google_service_account_iam_binding.authoritative["<role>"]` | `projects/<project_id>/serviceAccounts/<email> <role>` | r8 |
 | SA IAM binding (cond.) | `modules/iam-service-account` | `module.sa-<key>.google_service_account_iam_binding.bindings["<key>"]` | `projects/<project_id>/serviceAccounts/<email> <role> <condition_title>` | r8 |
-| SA IAM member (additive, default) | `modules/iam-service-account` | `module.sa-<key>.google_service_account_iam_member.bindings["<key>"]` | `projects/<project_id>/serviceAccounts/<email> <role> <member>` | — |
+| SA IAM member (additive, default) | `modules/iam-service-account` | `module.sa-<key>.google_service_account_iam_member.bindings["<key>"]` | `projects/<project_id>/serviceAccounts/<email> <role> <member>[ <condition_title>]` | — |
 | KMS CryptoKey | `modules/kms` | `module.<instance>.google_kms_crypto_key.default["<key>"]` | `projects/<project_id>/locations/<location>/keyRings/<name>/cryptoKeys/<key>` | r13 |
 | KMS CryptoKey IAM | `modules/kms` | `module.<instance>.google_kms_crypto_key_iam_binding.authoritative["<key>.<role>"]` | `projects/<project_id>/locations/<location>/keyRings/<name>/cryptoKeys/<key> <role>` | r13 |
+| KMS CryptoKey IAM member (additive, default) | `modules/kms` | `module.<instance>.google_kms_crypto_key_iam_member.members["<key>:<binding_key>"]` | `projects/<project_id>/locations/<location>/keyRings/<name>/cryptoKeys/<key> <role> <member>[ <condition_title>]` | — |
 | KMS KeyRing | `modules/kms` | `module.<instance>.google_kms_key_ring.default[0]` | `projects/<project_id>/locations/<location>/keyRings/<name>` | r13 |
 | Log bucket | `modules/logging-bucket` | `module.logging_bucket_<key>.google_logging_project_bucket_config.bucket[0]` | `projects/<project_id>/locations/<location>/buckets/<name>` | r10 |
-| NCC Hub | `modules/ncc-spoke-ra` | `module.<instance>.google_network_connectivity_hub.hub[0]` | `projects/<project_id>/locations/global/hubs/<hub_name>` | — |
+| NCC Hub (with router appliance spoke) | `modules/ncc-spoke-ra` | `module.<instance>.google_network_connectivity_hub.hub[0]` | `projects/<project_id>/locations/global/hubs/<hub_name>` | — |
 | NCC spoke (router appliance) | `modules/ncc-spoke-ra` | `module.<instance>.google_network_connectivity_spoke.spoke_ra` | `projects/<project_id>/locations/<location>/spokes/<spoke_name>` | — |
 | Compute address (global PSA) | `modules/net-address` | `module.<instance>.google_compute_global_address.psa["<key>"]` | `projects/<project_id>/global/addresses/<name>` | r19 |
 | Compute address (global PSC) | `modules/net-address` | `module.<instance>.google_compute_global_address.psc["<key>"]` | `projects/<project_id>/global/addresses/<name>` | r19 |
+| Compute address (regional external) | `modules/net-address` | `module.<instance>.google_compute_address.external["<key>"]` | `projects/<project_id>/regions/<region>/addresses/<name>` | — |
 | Compute address (regional internal) | `modules/net-address` | `module.<instance>.google_compute_address.internal["<key>"]` | `projects/<project_id>/regions/<region>/addresses/<name>` | r19 |
 | Cloud NAT | `modules/net-cloudnat` | `module.<nat_instance>.google_compute_router_nat.nat` | `projects/<project_id>/regions/<region>/routers/<router>/<nat>` | r12 |
 | Cloud Router | `modules/net-cloudnat` | `module.<nat_instance>.google_compute_router.router[0]` | `projects/<project_id>/regions/<region>/routers/<name>` | r12 |
@@ -519,9 +536,12 @@ an honest gap, not an implied guarantee.
 | Global Network Firewall Policy | `modules/net-firewall-policy` | `module.<instance>.google_compute_network_firewall_policy.net_global[0]` | `projects/<project_id>/global/firewallPolicies/<name>` | r7 |
 | Regional Network Firewall Policy | `modules/net-firewall-policy` | `module.<instance>.google_compute_region_network_firewall_policy.net_regional[0]` | `projects/<project_id>/regions/<region>/firewallPolicies/<name>` | r7 |
 | Compute address (global PSC Google APIs) | `modules/net-psc-endpoint` | `module.<instance>.google_compute_global_address.global_apis["<key>"]` | `projects/<project_id>/global/addresses/<name>` | — |
+| PSC forwarding rule (global Google APIs) | `modules/net-psc-endpoint` | `module.<instance>.google_compute_global_forwarding_rule.global_apis["<key>"]` | `projects/<project_id>/global/forwardingRules/<name>` | — |
 | Compute address (regional PSC published service) | `modules/net-psc-endpoint` | `module.<instance>.google_compute_address.published_services["<key>"]` | `projects/<project_id>/regions/<region>/addresses/<name>` | — |
+| PSC forwarding rule (regional published service) | `modules/net-psc-endpoint` | `module.<instance>.google_compute_forwarding_rule.published_services["<key>"]` | `projects/<project_id>/regions/<region>/forwardingRules/<name>` | — |
 | Compute address (regional PSC Google APIs) | `modules/net-psc-endpoint` | `module.<instance>.google_compute_address.regional_apis["<key>"]` | `projects/<project_id>/regions/<region>/addresses/<name>` | — |
-| Interconnect Attachment | `modules/net-vlan-attachment` | `module.<instance>.google_compute_interconnect_attachment.default["<key>"]` | `projects/<project_id>/regions/<region>/interconnectAttachments/<name>` | — |
+| PSC regional endpoint (regional Google APIs) | `modules/net-psc-endpoint` | `module.<instance>.google_network_connectivity_regional_endpoint.regional_apis["<key>"]` | `projects/<project_id>/locations/<region>/regionalEndpoints/<name>` | — |
+| Interconnect Attachment | `modules/net-vlan-attachment` | `module.<instance>.google_compute_interconnect_attachment.default` | `projects/<project_id>/regions/<region>/interconnectAttachments/<name>` | — |
 | VPC network | `modules/net-vpc` | `module.net_vpc_<key>.google_compute_network.network[0]` | `projects/<project_id>/global/networks/<name>` | r3 |
 | VPC route (gateway) | `modules/net-vpc` | `module.net_vpc_<key>.google_compute_route.gateway["<key>"]` | `projects/<project_id>/global/routes/<net>-<key>` | r9 |
 | VPC route (ilb) | `modules/net-vpc` | `module.net_vpc_<key>.google_compute_route.ilb["<key>"]` | `projects/<project_id>/global/routes/<net>-<key>` | r9 |
@@ -546,9 +566,10 @@ an honest gap, not an implied guarantee.
 | Custom role | `modules/organization` | `module.organization.google_organization_iam_custom_role.roles["<id>"]` | `organizations/<org>/roles/<id>` | r3 |
 | Org IAM binding (authoritative opt-in) | `modules/organization` | `module.organization.google_organization_iam_binding.authoritative["<role>"]` | `<org> <role>` | r3 |
 | Org IAM binding (cond.) | `modules/organization` | `module.organization.google_organization_iam_binding.bindings["<key>"]` | `<org> <role> <condition_title>` | r3 |
-| Org IAM member (additive, default) | `modules/organization` | `module.organization.google_organization_iam_member.bindings["<key>"]` | `<org> <role> <member>` | — |
+| Org IAM member (additive, default) | `modules/organization` | `module.organization.google_organization_iam_member.bindings["<key>"]` | `<org> <role> <member>[ <condition_title>]` | — |
 | Org log sink | `modules/organization` | `module.organization.google_logging_organization_sink.sink["<name>"]` | `organizations/<org>/sinks/<name>` | r3 |
 | Org policy | `modules/organization` | `module.organization.google_org_policy_policy.default["<constraint>"]` | `organizations/<org>/policies/<constraint>` | r5 |
+| Org policy custom constraint | `modules/organization` | `module.organization.google_org_policy_custom_constraint.constraint["<custom_constraint>"]` | `organizations/<org>/customConstraints/<custom_constraint>` | — |
 | Tag Key | `modules/organization` | `module.organization.google_tags_tag_key.default["<short_name>"]` | `tagKeys/<id>` | r18 |
 | Tag Value | `modules/organization` | `module.organization.google_tags_tag_value.default["<key_short_name>/<value_short_name>"]` | `tagValues/<id>` | r18 |
 | Tag Binding | `modules/organization` | `module.<instance>.google_tags_tag_binding.binding["<key>"]` | `tagBindings/<url-encoded-parent-and-value>` | r18 |
@@ -556,7 +577,7 @@ an honest gap, not an implied guarantee.
 | Project | `modules/project` | `module.project-<key>.google_project.project[0]` | `projects/<project_id>` | r4 |
 | Project IAM | `modules/project` | `module.project-<key>.google_project_iam_binding.authoritative["<role>"]` | `<project_id> <role>` | r4 |
 | Project IAM (cond.) | `modules/project` | `module.project-<key>.google_project_iam_binding.bindings["<key>"]` | `<project_id> <role> <condition_title>` | r4 |
-| Project IAM member (additive, default) | `modules/project` | `module.project-<key>.google_project_iam_member.bindings["<key>"]` | `<project_id> <role> <member>` | — |
+| Project IAM member (additive, default) | `modules/project` | `module.project-<key>.google_project_iam_member.bindings["<key>"]` | `<project_id> <role> <member>[ <condition_title>]` | — |
 | Project org policy | `modules/project` | `module.project-<key>.google_org_policy_policy.default["<constraint>"]` | `projects/<project_id>/policies/<constraint>` | — |
 | Project service | `modules/project` | `module.project-<key>.google_project_service.project_services["<api>"]` | `<project_id>/<api>` | r4 |
 | Project service (orgpolicy) | `modules/project` | `module.project-<key>.google_project_service.org_policy_service[0]` | `<project_id>/orgpolicy.googleapis.com` | r4 |
@@ -566,6 +587,7 @@ an honest gap, not an implied guarantee.
 | VPC-SC Access Level | `modules/vpc-sc` | `module.<instance>.google_access_context_manager_access_level.basic["<key>"]` | `accessPolicies/<policy_id>/accessLevels/<level_name>` | r15 |
 | VPC-SC Access Policy | `modules/vpc-sc` | `module.<instance>.google_access_context_manager_access_policy.default[0]` | `<policy_id>` | r15 |
 | VPC-SC Service Perimeter | `modules/vpc-sc` | `module.<instance>.google_access_context_manager_service_perimeter.regular["<key>"]` | `accessPolicies/<policy_id>/servicePerimeters/<perimeter_name>` | r15 |
+| NCC Hub (raw — capability gap) | raw | `google_network_connectivity_hub.<instance>` | `projects/<project_id>/locations/global/hubs/<hub_name>` | — |
 | NCC spoke (raw — capability gap) | raw | `google_network_connectivity_spoke.<instance>` | `projects/<project_id>/locations/<location>/spokes/<spoke_name>` | r12 |
 
 <!-- END ADDRESS-MAP -->
@@ -591,8 +613,7 @@ let plan tell you: it errors loudly and safely on a wrong ID.
 - `parameters` must be a JSON string (the module feeds it to
   `templatestring()`), serialized deterministically
   (`json.dumps(..., sort_keys=True)`) (verified r3).
-- Factory `fileset()` is non-recursive: filenames are
-  `<constraint>.yaml`, never subdirectories.
+- Factory `fileset()` is non-recursive: filenames are `<constraint>.yaml`, never subdirectories (and see the universal `fileset()` root-CWD path rule above). Inline `org_policies` and `org_policy_custom_constraints` HCL maps are also valid for small sets.
 - Value lists are ordered attributes: preserve live order (verified r3).
 - **Verbatim condition expressions**: Condition expressions in org policy
   rules returned by the API can carry a trailing newline (`\n`). In factory
@@ -601,13 +622,12 @@ let plan tell you: it errors loudly and safely on a wrong ID.
 
 ### Organization: custom roles
 
-- Factory configuration:
-  `factories_config = { custom_roles = "<path>" }`.
+- Factory configuration: `factories_config = { custom_roles = "<path>" }` (root-relative path per the universal `fileset()` rule above; inline `custom_roles` HCL maps are also valid for small sets).
 - Factory YAML schema: `includedPermissions: [...]` (matching the IAM
   API attribute), `title`, `description`, `stage` (verified r5).
 - Title/description/stage need a Fabric ref containing PR #4102
   (released in `v58.0.0`); on `v57.0.0` and earlier they plan as
-  in-place updates (D-01).
+  in-place updates.
 
 ### Organization and containers: IAM
 
@@ -664,9 +684,9 @@ let plan tell you: it errors loudly and safely on a wrong ID.
   `organization` / `folder` / `project`.
 - Audit configs map to `logging_data_access` on `modules/organization`
   (verified r3).
-- Conditional binding import IDs need a non-empty condition title;
-  format is space-separated:
-  `<org_or_folder_or_project_id> <role> <condition_title>`.
+- Conditional IAM import IDs require a non-empty condition title, and both the container prefix and token count depend on the resource type (always verify against the provider's import format: bare numeric `<org_id>` for organization IAM/audit configs, `folders/<folder_id>` for folders, bare `<project_id>` for projects):
+  - **Additive (`google_*_iam_member`, default)**: 4 space-separated tokens — `<org_id | folders/<id> | project_id> <role> <member> <condition_title>` (never omit `<member>`).
+  - **Authoritative (`google_*_iam_binding`, opt-in)**: 3 space-separated tokens — `<org_id | folders/<id> | project_id> <role> <condition_title>`.
 - **Multi-module state consolidation**: When inferring from Terraform
   state where IAM for the same scope/role is split across multiple module
   instances (e.g. `module.organization`, `module.organization-iam`, or
@@ -693,7 +713,7 @@ let plan tell you: it errors loudly and safely on a wrong ID.
 - Folder-level org policies, sinks and IAM live on the same instance as
   the folder — never a separate wrapper.
 - Display-name renames are plain `name` updates (verified r6).
-- Re-keying recovery (D-04) — only if instance keys themselves must
+- Re-keying recovery — only if instance keys themselves must
   change, which should be never. If a plan ever shows a destroy/create
   pair on the same folder id:
   1. Stop — never let that plan stand, even unapplied.
@@ -747,11 +767,14 @@ let plan tell you: it errors loudly and safely on a wrong ID.
 ### Log sinks (org/folder level)
 
 - Never import `_Default` / `_Required` (Google-managed; automatically excluded from the denominator by `inventory.py`).
-- The module `type` enum is `gcs` (not `storage`), `bigquery`,
+- The module `type` enum is `storage` (not `gcs`), `bigquery`,
   `logging`, `pubsub`, `project` — map the destination API prefix
   accordingly; fail on an unknown prefix, never rewrite (r7).
 - `destination` expects the path without the API prefix — the module
   prefixes `<api>.googleapis.com/` itself (r5).
+- On `v60.0.0`, `description` uses `each.value.description == null`
+  (rather than `coalesce()`), so an empty live description can be
+  mirrored directly with `description = ""` without a benign-drift rule.
 - Emit `exclusions`, `bq_partitioned_table` (bigquery only),
   `intercept_children`; set `iam = false` and report the writer-identity
   grant if the destination is unmanaged.
@@ -836,12 +859,15 @@ let plan tell you: it errors loudly and safely on a wrong ID.
 - Inputs: `router_create = true`,
   `router_network = module.net_vpc_<key>.name`.
 - **Carrier disambiguation — read before mapping any Router.**
-  `compute.googleapis.com/Router` is the one CAI type in this cookbook
-  that two modules legitimately create. A router whose only attached
-  function is NAT belongs here. A router that terminates VPN tunnels is
-  created by `modules/net-vpn-ha` and belongs in that section; mapping
+  `compute.googleapis.com/Router` is created by several Fabric modules:
+  a router whose only attached function is NAT belongs here; a router
+  that terminates VPN tunnels belongs to `modules/net-vpn-ha` (mapping
   it here strands the tunnels, interfaces and BGP peers with no
-  carrier. Decide from the live router's attachments, not its name.
+  carrier); a router created for Interconnect VLAN attachments belongs
+  to `modules/net-vlan-attachment` (`encrypted[0]` / `unencrypted[0]`);
+  and a router paired with an NCC router-appliance spoke belongs to
+  `modules/ncc-spoke-ra` (`cr`). Decide from the live router's
+  attachments, not its name.
 - Coverage map: CAI models only `compute.googleapis.com/Router` (the NAT is a sub-resource with no independent CAI asset type). In `coverage-map.yaml`, the single router key claims both addresses: `[module.<nat_instance>.google_compute_router.router[0], module.<nat_instance>.google_compute_router_nat.nat]`.
 - Lives in `project-<key>.tf`.
 
@@ -870,11 +896,15 @@ let plan tell you: it errors loudly and safely on a wrong ID.
     destroy/create, which on an import is always a mapping error.
   - Address: `module.<instance>.google_compute_global_address.psc["<key>"]`;
     import ID `projects/<project_id>/global/addresses/<name>`.
-  - **ForceNew trap — empty live description**:
-    `psc_addresses.*.description` defaults to `"Terraform managed."`,
-    and `description` is ForceNew on `google_compute_global_address`. A
-    live address with an empty description must set `description = ""`
-    explicitly or the plan shows a replacement.
+  - **ForceNew trap — empty live description (`coalesce()` capability gap)**:
+    `modules/net-address/psc.tf` assigns
+    `description = coalesce(each.value.description, "Terraform managed.")`,
+    and `description` is ForceNew on `google_compute_global_address`.
+    Because Terraform's `coalesce()` skips both `null` and `""`, passing
+    `description = ""` still evaluates to `"Terraform managed."` and
+    plans a replacement. Adopting a live global PSC address with an
+    empty description is therefore a **module capability gap** — emit a
+    raw `google_compute_global_address` and record it in the report.
 - **Global PSA addresses** (`purpose: VPC_PEERING`):
   - Variable: `psa_addresses` with `address`, `network` and
     `prefix_length` mirrored to live values.
@@ -909,21 +939,33 @@ let plan tell you: it errors loudly and safely on a wrong ID.
   `google_network_connectivity_regional_endpoint.regional_apis["<key>"]`.
 - Set `address_create = false` when the endpoint consumes an IP address
   reserved separately (for example via `modules/net-address`).
-- **ForceNew trap — empty live description**: the module defaults
-  `description` to `"Terraform managed."` on all three address
-  resources (`coalesce(each.value.description, "Terraform managed.")`),
-  which is ForceNew on `google_compute_global_address` and
-  `google_compute_address`.
+- **ForceNew trap — empty live description (`coalesce()` capability gap)**:
+  the module defaults `description` to `"Terraform managed."` on all
+  three address resources via
+  `coalesce(each.value.description, "Terraform managed.")`, which is
+  ForceNew on `google_compute_global_address` and
+  `google_compute_address`. Because `coalesce()` skips both `null` and
+  `""`, adopting a live address with an empty description through
+  `address_create = true` always plans a replacement; set
+  `address_create = false` and adopt the address via a raw
+  `google_compute_global_address` / `google_compute_address` resource
+  (recording the module capability gap in the report).
 - Lives in `project-<key>.tf`.
 
 ### Network Connectivity Center — hub, and spokes as a capability gap (r12)
 
 - Manifest: `networkconnectivity.googleapis.com/Hub` and
   `networkconnectivity.googleapis.com/Spoke`, `levels: [project]`.
-- **Hub**: `modules/ncc-spoke-ra` does carry the hub
-  (`google_network_connectivity_hub.hub[0]`, created when
-  `hub.create` is true), so a hub is NOT a capability gap. Import it
-  into that module rather than raw.
+- **Hub**: `modules/ncc-spoke-ra` creates
+  `google_network_connectivity_hub.hub[0]` when `hub.create` is true,
+  **only** alongside unconditional singleton resources
+  (`google_network_connectivity_spoke.spoke_ra`,
+  `google_compute_router.cr`, and two router interfaces). A hub paired
+  with a router-appliance spoke imports into `modules/ncc-spoke-ra`; a
+  **standalone hub** (or a hub carrying linked-VPC/VPN spokes without a
+  router appliance) is a **module capability gap** and imports as a raw
+  `google_network_connectivity_hub.<instance>`, recorded in the run
+  report's capability-gaps section.
 - **Spoke capability gap**: `modules/ncc-spoke-ra` covers
   router-appliance spokes only
   (`google_network_connectivity_spoke.spoke_ra`, keyed on
@@ -943,7 +985,8 @@ let plan tell you: it errors loudly and safely on a wrong ID.
 - Module addresses:
   * KeyRing: `module.<instance>.google_kms_key_ring.default[0]`
   * CryptoKey: `module.<instance>.google_kms_crypto_key.default["<key_name>"]`
-  * CryptoKey IAM: `module.<instance>.google_kms_crypto_key_iam_binding.authoritative["<key_name>.<role>"]`
+  * CryptoKey IAM (additive, default): `module.<instance>.google_kms_crypto_key_iam_member.members["<key_name>:<binding_key>"]` (note the resource label is `members`, not `bindings`)
+  * CryptoKey IAM (authoritative opt-in): `module.<instance>.google_kms_crypto_key_iam_binding.authoritative["<key_name>.<role>"]`
 - **Permanent residue caveat**: Keyrings and CryptoKeys cannot be destroyed in GCP once created (only CryptoKeyVersions can be destroyed). Seeded test keyrings remain permanently as disabled/empty shells in the project.
 - **Reference rule**: `project_id = module.project_<key>.project_id`; IAM member emails reference managed SAs (e.g. `module.sa_<key>.iam_email`).
 - Lives in `project-<key>.tf`.
@@ -962,11 +1005,11 @@ let plan tell you: it errors loudly and safely on a wrong ID.
   defaults: `encoding_format = "PEM"`, `publish_ca_cert = true`,
   `publish_crl = false`). **Minimum ref required**: support for
   `publishing_options` landed in #4107 and is released in `v58.0.0`
-  (at r16 it was verified against the pre-release commit `a153861aae`,
-  see D-07). On any earlier ref,
+  (at r16 it was verified against the pre-release commit `a153861aae`).
+  On any earlier ref,
   including `v57.0.0`, adopting a live pool plans a **destructive
   removal** of the block: a capability gap, never benign drift, since an
-  apply would reset live CA-certificate/CRL publication (D-07, D-08).
+  apply would reset live CA-certificate/CRL publication.
   There the only sanctioned options are the raw-resource fallback or
   leaving pools unmanaged. On a ref carrying the fix,
   `modules/certificate-authority-service` accepts an optional
@@ -999,12 +1042,7 @@ let plan tell you: it errors loudly and safely on a wrong ID.
 
 ### VPC networks (`modules/net-vpc`) — verified r3/r9
 
-- Module inputs to addresses: `subnets` →
-  `subnetwork["<region>/<name>"]`; `subnets_proxy_only` →
-  `proxy_only[...]`; `subnets_private_nat` → `private_nat[...]`;
-  `routes = {<key> = {...}}` → `gateway["<key>"]` with route name
-  `<net>-<key>`; `create_googleapis_routes` →
-  `gateway["<name>-googleapis"]`.
+- Module inputs to addresses: `subnets` → `subnetwork["<region>/<name>"]`; `subnets_proxy_only` → `proxy_only[...]`; `subnets_private_nat` → `private_nat[...]`; `routes = {<key> = {...}}` → `gateway["<key>"]` with route name `<net>-<key>`; `create_googleapis_routes` → `gateway["<name>-googleapis"]`.
 - ForceNew description alignment: `description` is ForceNew on network
   and subnet resources, and the module supplies defaults that override
   live strings, planning delete/create. Set descriptions to the exact
@@ -1166,41 +1204,46 @@ let plan tell you: it errors loudly and safely on a wrong ID.
   `google_compute_router.router[0]`, so a VPN-terminating router is
   mapped here and NOT through `modules/net-cloudnat`. See the Cloud
   Routers and NAT section for the rule.
-- **`shared_secret` cannot be imported, and cannot be waived.**
+- **`shared_secret` and unconditional `random_id` resources.**
   - Provider constraint: `google_compute_vpn_tunnel.shared_secret` and
     `shared_secret_wo_version` are `ForceNew`, and the Compute API
     returns only `shared_secret_hash` on read. An imported tunnel
     therefore holds no plaintext secret and no write-only version.
-  - Fabric constraint: when `shared_secret` is `null`, `modules/net-vpn-ha`
-    falls back to `local.secret` (`random_id.secret.b64_url` in
-    `modules/net-vpn-ha/main.tf`). **You cannot leave it unset.**
-    Omitting it does not produce a no-op — it produces an
-    unknown-at-plan-time value on a ForceNew attribute, which plans a
-    tunnel *replacement*, non-deterministically.
+  - Fabric input shape: `tunnels.<key>.shared_secret` is an **object**
+    `{ value = optional(string), path = optional(string), wo_version = optional(number) }`
+    (not a plain string). When `shared_secret` is `null`,
+    `modules/net-vpn-ha` falls back to `local.secret`
+    (`random_id.secret.b64_url` in `modules/net-vpn-ha/main.tf`).
+    Omitting it produces an unknown-at-plan-time value on a ForceNew
+    attribute, planning a tunnel *replacement*.
+  - **Unconditional `random_id` creation trap**: `modules/net-vpn-ha/main.tf`
+    declares `resource "random_id" "secret"` unconditionally (and
+    `resource "random_id" "md5_keys"` per tunnel) with no `count` guard.
+    Even when `shared_secret` is supplied out of band via `value` or
+    `path`, importing into `modules/net-vpn-ha` still plans `+ create`
+    for `random_id.secret` (and `random_id.md5_keys`), which
+    `verify_plan.py` rejects as residual changes.
   - **A waiver does not help.** `verify_plan.py` classifies anything
-    other than a clean import or a no-op — including `replace` — as
-    RESIDUAL and fails. `benign-drift.yaml` covers cosmetic attribute
-    diffs, not replacements. A run that "waives" a tunnel replacement
-    is a run that would destroy a live tunnel on apply. Do not do this.
-  - **Correct posture**: obtain the plaintext secret from the operator
-    out of band and set it explicitly. It is the only way the module
-    converges.
-  - **When the secret is genuinely unavailable**, this is a module
-    capability gap, and it is handled the way every other gap is: emit
-    a raw `google_compute_vpn_tunnel` with
-    `lifecycle { ignore_changes = [shared_secret] }`, and record it in
-    the run report's capability-gaps section with that reason. This is
-    a documented fallback, not a shortcut — and not the default.
+    other than a clean import or a no-op — including `create` and
+    `replace` — as RESIDUAL and fails. `benign-drift.yaml` covers
+    cosmetic attribute diffs, not creations or replacements.
+  - **Correct posture**: until `modules/net-vpn-ha` gates `random_id`
+    creation (and whenever the plaintext secret is unavailable out of
+    band), this is a **module capability gap**: emit raw
+    `google_compute_vpn_tunnel` (with
+    `lifecycle { ignore_changes = [shared_secret] }` when the secret is
+    unavailable) and companion resources, and record the gap in the run
+    report's capability-gaps section.
 - Lives in `project-<key>.tf`.
 
 ### Root module
 
-- Emit `versions.tf` (terraform >= 1.5, google + google-beta
-  `>= 7.40, < 8`, `backend "local"`) and the module wiring yourself;
-  the gates cannot pass without them.
+- Emit `versions.tf` (matching Fabric `v60.0.0`: `terraform >= 1.12.2`,
+  `google` + `google-beta >= 8.12.0, < 9.0.0`, `backend "local"`) and
+  the module wiring yourself; the gates cannot pass without them.
 - Pin the Fabric ref to a released tag. If a needed feature is
-  unreleased (custom-role metadata, D-01), surface the trade-off to the
-  user instead of silently pinning a SHA.
+  unreleased (such as custom-role metadata prior to `v58.0.0`), surface
+  the trade-off to the user instead of silently pinning a SHA.
 
 ## Fallback: module capability gaps (raw resources — the exception)
 

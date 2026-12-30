@@ -290,9 +290,13 @@ resource "google_project_iam_member" "agents" {
   ]
 }
 
-resource "google_project_iam_member" "agentgateway_network_viewer" {
+resource "google_project_iam_member" "agentgateway_dns_peering" {
+  for_each = toset([
+    "roles/compute.networkViewer",
+    "roles/dns.reader",
+  ])
   project = google_project.project.project_id
-  role    = "roles/compute.networkViewer"
+  role    = each.key
   member  = "serviceAccount:service-${google_project.project.number}@gcp-sa-agentgateway.iam.gserviceaccount.com"
   depends_on = [
     google_project_service.project_service,

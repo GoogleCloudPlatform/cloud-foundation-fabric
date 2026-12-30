@@ -15,6 +15,7 @@
 # yaml-language-server: $schema=../../../../../schemas/vpn.schema.json
 
 name: to-onprem
+random_secret_byte_length: 8
 region: $locations:primary
 peer_gateways:
   default:

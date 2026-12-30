@@ -45,8 +45,6 @@ locals {
 }
 
 resource "google_org_policy_custom_constraint" "constraint" {
-  provider = google-beta
-
   for_each       = local.custom_constraints
   name           = each.value.name
   parent         = each.value.parent

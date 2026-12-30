@@ -29,7 +29,6 @@ locals {
 }
 
 resource "google_compute_region_health_check" "default" {
-  provider            = google-beta
   count               = local.hc != null ? 1 : 0
   project             = local.project_id
   region              = local.region

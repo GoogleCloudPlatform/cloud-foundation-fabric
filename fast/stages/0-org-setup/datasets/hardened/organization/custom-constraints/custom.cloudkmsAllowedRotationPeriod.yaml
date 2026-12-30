@@ -14,10 +14,17 @@
 
 # yaml-language-server: $schema=../../../../schemas/custom-constraint.schema.json
 
+# Cloud KMS only supports rotationPeriod on non-import ENCRYPT_DECRYPT keys;
+# scoping avoids blocking asymmetric keys allowed by
+# custom.cloudkmsAllowedPurpose and import-only keys, while rejecting eligible
+# keys with no rotation period or one exceeding 90 days.
 custom.cloudkmsAllowedRotationPeriod:
   action_type: DENY
   condition: |-
-    has(resource.rotationPeriod) && resource.rotationPeriod > duration("7776000s")
+    resource.purpose == 'ENCRYPT_DECRYPT' &&
+    !resource.importOnly &&
+    (!has(resource.rotationPeriod) ||
+    resource.rotationPeriod > duration("7776000s"))
   description: Ensure the rotation period for Cloud KMS keys is configured correctly
   display_name: Require Cloud KMS keys to have rotation period configured correctly
   method_types:

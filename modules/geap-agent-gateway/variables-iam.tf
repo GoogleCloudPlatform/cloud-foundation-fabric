@@ -48,7 +48,8 @@ variable "access_policies" {
       permissions = optional(
         list(string), ["iap.googleapis.com/resources.egressViaIAP"]
       )
-      registry = optional(bool, false)
+      registry           = optional(bool, false)
+      unregistered_hosts = optional(list(string))
     })), {})
   }))
   nullable = false
@@ -78,9 +79,28 @@ variable "access_policies" {
         for rk, rv in v.rules : (
           length(compact([rv.agent_id, rv.endpoint_id, rv.mcp_server_id]))
           + (rv.registry ? 1 : 0)
+          + (
+            rv.unregistered_hosts == null
+            ? 0
+            : (length(rv.unregistered_hosts) > 0 ? 1 : 0)
+          )
         ) <= 1
       ]
     ]))
-    error_message = "Set at most one of 'agent_id', 'endpoint_id', 'mcp_server_id', or 'registry' per rule."
+    error_message = "Set at most one of 'agent_id', 'endpoint_id', 'mcp_server_id', 'registry', or 'unregistered_hosts' per rule."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for k, v in var.access_policies : [
+        for rk, rv in v.rules : (
+          rv.unregistered_hosts == null ? true : (
+            length(rv.unregistered_hosts) > 0
+            && alltrue([for h in rv.unregistered_hosts : h != null && h != ""])
+          )
+        )
+      ]
+    ]))
+    error_message = "Specify at least one non-empty hostname in 'unregistered_hosts', or omit it (set to null) to leave the rule without a host filter."
   }
 }

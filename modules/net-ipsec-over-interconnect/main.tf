@@ -178,5 +178,5 @@ resource "google_compute_vpn_tunnel" "default" {
 }
 
 resource "random_id" "default" {
-  byte_length = 16
+  byte_length = var.random_secret_byte_length
 }

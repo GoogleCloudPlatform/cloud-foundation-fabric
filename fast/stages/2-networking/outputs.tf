@@ -25,6 +25,15 @@ locals {
     networking_security_policies = {
       for k, v in module.security-policies : k => v.id
     }
+    psc_endpoints = merge([
+      for vpc_key, mod in module.vpc-psc-endpoints : {
+        for k, v in mod.global_apis : "${vpc_key}/${k}" => format(
+          "//compute.googleapis.com/projects/%s/global/forwardingRules/%s",
+          v.forwarding_rule.project,
+          v.forwarding_rule.forwarding_rule_id
+        )
+      }
+    ]...)
     subnet_ips = {
       for vpc_key, vpc in module.vpc-factory.vpcs : vpc_key => vpc.subnet_ips
     }
@@ -95,6 +104,11 @@ output "host_project_numbers" {
 output "network_attachment_ids" {
   description = "PSC network attachment ids."
   value       = local.tfvars.network_attachment_ids
+}
+
+output "psc_endpoints" {
+  description = "Global PSC-for-Google-APIs forwarding rule IDs in ACM format."
+  value       = local.tfvars.psc_endpoints
 }
 
 output "security_policies" {

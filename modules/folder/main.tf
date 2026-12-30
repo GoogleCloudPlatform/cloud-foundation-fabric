@@ -36,15 +36,16 @@ locals {
     : format("folders/%s", try(google_assured_workloads_workload.folder[0].resources[0].resource_id, ""))
   )
   folder_number = split("/", local.folder_id)[1]
-  aw_parent = (
-    # Assured Workload only accepts folder as a parent and uses organization as a parent when no value provided.
+  _aw_parent = (
     var.parent == null
     ? null
-    : (
-      try(startswith(var.parent, "folders/"))
-      ? var.parent
-      : lookup(local.ctx.folder_ids, var.parent, null)
-    )
+    : lookup(local.ctx.folder_ids, var.parent, var.parent)
+  )
+  aw_parent = (
+    # Assured Workload only accepts a folder as a parent and uses the organization when unset.
+    try(startswith(local._aw_parent, "organizations/"), false)
+    ? null
+    : local._aw_parent
   )
 }
 
@@ -56,9 +57,8 @@ resource "google_folder" "folder" {
 }
 
 resource "google_kms_autokey_config" "default" {
-  provider = google-beta
-  count    = var.autokey_config != null ? 1 : 0
-  folder   = local.folder_id
+  count  = var.autokey_config != null ? 1 : 0
+  folder = local.folder_id
   key_project = try(
     "projects/${local.ctx.project_ids[var.autokey_config.project]}",
     "projects/${local.ctx.project_numbers[var.autokey_config.project]}",
@@ -67,7 +67,6 @@ resource "google_kms_autokey_config" "default" {
 }
 
 resource "google_essential_contacts_contact" "contact" {
-  provider = google-beta
   for_each = var.contacts
   parent   = local.folder_id
   email = lookup(
@@ -115,6 +114,7 @@ resource "google_assured_workloads_workload" "folder" {
   display_name                 = var.assured_workload_config.display_name
   location                     = var.assured_workload_config.location
   organization                 = templatestring(var.assured_workload_config.organization, var.context.condition_vars)
+  billing_account              = var.assured_workload_config.billing_account
   enable_sovereign_controls    = var.assured_workload_config.enable_sovereign_controls
   labels                       = var.assured_workload_config.labels
   partner                      = var.assured_workload_config.partner

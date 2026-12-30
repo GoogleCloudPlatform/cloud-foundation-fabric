@@ -17,15 +17,11 @@
 # tfdoc:file:description PSC endpoints factory.
 
 locals {
+  # Includes PSC endpoint IPs; pass only to DNS modules (see #4515).
   ctx_all_addresses = merge(
-    local.ctx_psc_and_vpc_addresses,
+    local.ctx_vpc_addresses,
+    local.ctx_psc_endpoints,
     local.ctx_nva.ilb_addresses
-  )
-  ctx_psc_and_vpc_addresses = merge(
-    local.ctx.addresses,
-    local.ctx_addresses.internal,
-    local.ctx_addresses.psc,
-    local.ctx_psc_endpoints
   )
   ctx_psc_endpoints = merge([
     for vpc_key, mod in module.vpc-psc-endpoints : merge(
@@ -43,6 +39,11 @@ locals {
       }
     )
   ]...)
+  ctx_vpc_addresses = merge(
+    local.ctx.addresses,
+    local.ctx_addresses.internal,
+    local.ctx_addresses.psc
+  )
 }
 
 module "vpc-psc-endpoints" {
@@ -56,16 +57,9 @@ module "vpc-psc-endpoints" {
   published_services = try(each.value.psc_endpoints.published_services, {})
   regional_apis      = try(each.value.psc_endpoints.regional_apis, {})
 
-  context = {
-    addresses = merge(
-      local.ctx.addresses,
-      local.ctx_addresses.internal,
-      local.ctx_addresses.psc
-    )
-    locations           = local.ctx.locations
-    networks            = local.ctx_vpcs.self_links
-    project_ids         = local.ctx_projects.project_ids
-    service_attachments = local.ctx.service_attachments
-    subnets             = local.ctx_vpcs.subnets_by_vpc
-  }
+  context = merge(local.ctx, local.ctx_projects, {
+    addresses = local.ctx_vpc_addresses
+    networks  = local.ctx_vpcs.self_links
+    subnets   = local.ctx_vpcs.subnets_by_vpc
+  })
 }
