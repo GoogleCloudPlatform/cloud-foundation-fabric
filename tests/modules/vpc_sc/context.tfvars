@@ -14,7 +14,7 @@ context = {
     test-1 = 222222
   }
   psc_endpoints = {
-    test = "//compute.googleapis.com/projects/test-net/global/forwardingRules/psc-apis"
+    test = "//compute.googleapis.com/projects/test-net/global/forwardingRules/1234567890123456789"
   }
   resource_sets = {
     test = ["projects/321", "projects/654"]

@@ -54,8 +54,10 @@
         },
         "psc_endpoints": {
           "type": "object",
+          "description": "Global PSC forwarding rules keyed by alias, using numeric forwarding rule IDs (//compute.googleapis.com/projects/<PROJECT_ID>/global/forwardingRules/<FORWARDING_RULE_ID>).",
           "additionalProperties": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^//compute\\.[^/]+/projects/[^/]+/global/forwardingRules/[0-9]+$"
           }
         },
         "resource_sets": {
