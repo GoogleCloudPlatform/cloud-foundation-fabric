@@ -23,7 +23,9 @@ locals {
         [for f in fileset(path.module, "${v.populate_from}/*.md") : f],
         (v.populate_samples ? [for f in fileset(path.module, "${v.populate_from}/*.sample") : f] : []),
         (v.populate_samples ? [for f in fileset(path.module, "${v.populate_from}/data/**/*.*") : f] : []),
-        [for f in fileset(path.module, "${v.populate_from}/*.tf") : f]
+        [for f in fileset(path.module, "${v.populate_from}/*.tf") : f],
+        [for f in fileset(path.module, "${v.populate_from}/assets/**") : f],
+        [for f in fileset(path.module, "${v.populate_from}/fast_version.txt") : f]
         ) : {
         repository = k
         file       = f
