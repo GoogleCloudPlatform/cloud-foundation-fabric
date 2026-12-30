@@ -17,6 +17,7 @@
     - items: *string*
   - **psc_endpoints**: *array*
     - items: *string*
+      <br>*pattern: ^(?://compute\.[^/]+/projects/[^/]+/global/forwardingRules/[0-9]+|\$psc_endpoints:.+)$*
   - **resources**: *array*
     - items: *string*
 - ⁺**to**: *object*

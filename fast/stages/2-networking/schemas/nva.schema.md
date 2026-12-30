@@ -32,6 +32,7 @@
     <br>*enum: ['SEV', 'SEV_SNP']*
   - **encryption**: *object*
   - **scheduling_config**: *reference([scheduling_config](#refs-scheduling_config))*
+  - **service_account**: *(object|null)*
   - **shielded_config**: *object*
 - **scheduling_config**<a name="refs-scheduling_config"></a>: *object*
   <br>*additional properties: false*

@@ -119,6 +119,7 @@ ln -s ~/fast-config/2-networking.auto.tfvars ./
 # optional files
 ln -s ~/fast-config/tfvars/1-vpcsc.auto.tfvars.json ./
 ln -s ~/fast-config/tfvars/2-networking-ngfw.auto.tfvars.json ./
+ln -s ~/fast-config/tfvars/2-security.auto.tfvars.json ./
 ```
 
 If you have no local output files, check the previous state's outputs for the name of your GCS outputs bucket and replace it in the example below.
@@ -141,6 +142,7 @@ gcloud storage cp gs://myprefix-prod-iac-core-0-iac-outputs/2-networking.auto.tf
 # optional files
 gcloud storage cp gs://myprefix-prod-iac-core-0-iac-outputs/tfvars/1-vpcsc.auto.tfvars.json ./
 gcloud storage cp gs://myprefix-prod-iac-core-0-iac-outputs/tfvars/2-networking-ngfw.auto.tfvars.json ./
+gcloud storage cp gs://myprefix-prod-iac-core-0-iac-outputs/tfvars/2-security.auto.tfvars.json ./
 ```
 
 Once you have one of the above outputs, copy/paste it in your terminal from within this stage's folder, leaving out the commands for files you don't have.
@@ -734,14 +736,15 @@ Internally created resources are mapped to context namespaces, and use specific 
 
 | name | description | sensitive |
 |---|---|:---:|
-| [host_project_ids](outputs.tf#L85) | Project IDs. |  |
-| [host_project_numbers](outputs.tf#L90) | Project numbers. |  |
-| [network_attachment_ids](outputs.tf#L95) | PSC network attachment ids. |  |
-| [security_policies](outputs.tf#L100) | Hierarchical security policy ids. |  |
-| [subnet_ips](outputs.tf#L105) | Subnet IP ranges. |  |
-| [subnet_private_nat_self_links](outputs.tf#L110) | Subnet private NAT self-links. |  |
-| [subnet_proxy_only_self_links](outputs.tf#L115) | Subnet proxy-only self-links. |  |
-| [subnet_psc_self_links](outputs.tf#L120) | Subnet PSC self-links. |  |
-| [subnet_self_links](outputs.tf#L125) | Subnet self-links. |  |
-| [vpc_self_links](outputs.tf#L130) | VPC self-links. |  |
+| [host_project_ids](outputs.tf#L94) | Project IDs. |  |
+| [host_project_numbers](outputs.tf#L99) | Project numbers. |  |
+| [network_attachment_ids](outputs.tf#L104) | PSC network attachment ids. |  |
+| [psc_endpoints](outputs.tf#L109) | Global PSC-for-Google-APIs forwarding rule IDs in ACM format. |  |
+| [security_policies](outputs.tf#L114) | Hierarchical security policy ids. |  |
+| [subnet_ips](outputs.tf#L119) | Subnet IP ranges. |  |
+| [subnet_private_nat_self_links](outputs.tf#L124) | Subnet private NAT self-links. |  |
+| [subnet_proxy_only_self_links](outputs.tf#L129) | Subnet proxy-only self-links. |  |
+| [subnet_psc_self_links](outputs.tf#L134) | Subnet PSC self-links. |  |
+| [subnet_self_links](outputs.tf#L139) | Subnet self-links. |  |
+| [vpc_self_links](outputs.tf#L144) | VPC self-links. |  |
 <!-- END TFDOC -->
