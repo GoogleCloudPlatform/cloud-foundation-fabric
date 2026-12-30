@@ -58,14 +58,16 @@ variable "backup_configs" {
       labels              = optional(map(string))
     })), {})
     backup_plans = optional(map(object({
-      region                            = optional(string)
-      applications                      = optional(map(list(string)))
-      deletion_policy                   = optional(string)
-      description                       = optional(string)
-      encryption_key                    = optional(string)
-      include_secrets                   = optional(bool, true)
-      include_volume_data               = optional(bool, true)
-      labels                            = optional(map(string))
+      region              = optional(string)
+      applications        = optional(map(list(string)))
+      deletion_policy     = optional(string)
+      description         = optional(string)
+      encryption_key      = optional(string)
+      include_secrets     = optional(bool, true)
+      include_volume_data = optional(bool, true)
+      labels              = optional(map(string))
+      # List of "key=value" strings so a key can repeat for OR matching.
+      namespace_labels                  = optional(list(string))
       namespaces                        = optional(list(string))
       permissive_mode                   = optional(bool)
       schedule                          = optional(string)
@@ -162,6 +164,28 @@ variable "backup_configs" {
       ])
     )
     error_message = "Invalid deletion_policy value in backup_configs."
+  }
+  validation {
+    condition = alltrue([
+      for v in values(var.backup_configs.backup_plans) : length(compact([
+        v.namespaces == null ? "" : "1",
+        v.applications == null ? "" : "1",
+        v.namespace_labels == null ? "" : "1"
+      ])) <= 1
+    ])
+    error_message = "At most one of namespaces, applications, or namespace_labels can be set per backup plan."
+  }
+  validation {
+    condition = alltrue([
+      for v in values(var.backup_configs.backup_plans) : (
+        v.namespace_labels == null || (
+          length(v.namespace_labels) > 0 && alltrue([
+            for l in v.namespace_labels : can(regex("^[^=]+=[^=]+$", l))
+          ])
+        )
+      )
+    ])
+    error_message = "Each namespace_labels entry must be a non-empty \"key=value\" string."
   }
   validation {
     condition = alltrue([

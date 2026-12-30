@@ -13,6 +13,11 @@
 # limitations under the License.
 
 values:
+  module.project-factory.module.projects["hcl-app-0"].google_compute_project_cloud_armor_tier.default[0]:
+    cloud_armor_tier: CA_STANDARD
+    deletion_policy: DELETE
+    project: foo-hcl-app-0
+    timeouts: null
   module.project-factory.module.projects["hcl-app-0"].google_project.project[0]:
     billing_account: 012345-67890A-ABCDEF
     deletion_policy: PREVENT
@@ -34,6 +39,7 @@ values:
     short_name: test
 
 counts:
+  google_compute_project_cloud_armor_tier: 1
   google_logging_project_settings: 1
   google_project: 1
   google_project_iam_member: 1
@@ -41,5 +47,5 @@ counts:
   google_tags_tag_key: 1
   google_tags_tag_value: 1
   modules: 2
-  resources: 9
+  resources: 10
   terraform_data: 2

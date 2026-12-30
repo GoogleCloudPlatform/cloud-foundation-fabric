@@ -39,8 +39,10 @@ values:
     timeouts: null
   module.dataset.google_bigquery_dataset.default:
     dataset_id: test_bq_sink
+    default_collation: null
     default_encryption_configuration: []
     default_partition_expiration_ms: null
+    default_rounding_mode: null
     default_table_expiration_ms: null
     delete_contents_on_destroy: true
     deletion_policy: DELETE
@@ -258,25 +260,6 @@ values:
         enforce: null
         parameters: null
         values: []
-    timeouts: null
-  module.project.google_org_policy_policy.default["iam.allowedPolicyMemberDomains"]:
-    dry_run_spec: []
-    name: projects/test-project/policies/iam.allowedPolicyMemberDomains
-    parent: projects/test-project
-    spec:
-    - inherit_from_parent: null
-      reset: null
-      rules:
-      - allow_all: null
-        condition: []
-        deny_all: null
-        enforce: null
-        parameters: null
-        values:
-        - allowed_values:
-          - C0xxxxxxx
-          - C0yyyyyyy
-          denied_values: null
     timeouts: null
   module.project.google_org_policy_policy.default["iam.disableServiceAccountKeyCreation"]:
     dry_run_spec: []
@@ -526,7 +509,7 @@ counts:
   google_logging_project_exclusion: 1
   google_logging_project_settings: 1
   google_logging_project_sink: 4
-  google_org_policy_policy: 7
+  google_org_policy_policy: 6
   google_project: 2
   google_project_iam_audit_config: 2
   google_project_iam_binding: 7
@@ -539,6 +522,6 @@ counts:
   google_storage_bucket_iam_member: 1
   google_storage_project_service_account: 1
   modules: 8
-  resources: 62
+  resources: 61
 
 outputs: {}

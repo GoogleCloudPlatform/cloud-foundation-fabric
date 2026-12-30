@@ -127,6 +127,7 @@ module "projects" {
   alerts              = try(each.value.alerts, null)
   asset_feeds         = each.value.asset_feeds
   auto_create_network = each.value.auto_create_network
+  cloud_armor_tier    = try(each.value.cloud_armor_tier, null)
   compute_metadata    = try(each.value.compute_metadata, {})
   # TODO: concat lists for each key
   contacts = merge(

@@ -211,6 +211,14 @@
         }
       }
     },
+    "cloud_armor_tier": {
+      "type": "string",
+      "enum": [
+        "CA_ENTERPRISE_ANNUAL",
+        "CA_ENTERPRISE_PAYGO",
+        "CA_STANDARD"
+      ]
+    },
     "contacts": {
       "type": "object",
       "additionalProperties": false,

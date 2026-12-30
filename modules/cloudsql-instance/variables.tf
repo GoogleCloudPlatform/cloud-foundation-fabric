@@ -66,6 +66,7 @@ variable "connector_enforcement" {
 variable "context" {
   description = "Context-specific interpolations."
   type = object({
+    ca_pools    = optional(map(string), {})
     kms_keys    = optional(map(string), {})
     locations   = optional(map(string), {})
     networks    = optional(map(string), {})
@@ -305,13 +306,24 @@ variable "region" {
 variable "replicas" {
   description = "Map of NAME=> {REGION, KMS_KEY, AVAILABILITY_TYPE, TIER} for additional read replicas. Set TIER to override the primary's machine type per replica. Set to null to disable replica creation."
   type = map(object({
-    region              = string
-    encryption_key_name = optional(string)
-    availability_type   = optional(string)
-    tier                = optional(string)
+    region                           = string
+    encryption_key_name              = optional(string)
+    availability_type                = optional(string)
+    tier                             = optional(string)
+    ca_pool                          = optional(string)
+    custom_subject_alternative_names = optional(list(string))
   }))
   default  = {}
   nullable = false
+  validation {
+    condition = alltrue([
+      for v in values(var.replicas) : (
+        (v.ca_pool == null && v.custom_subject_alternative_names == null) ||
+        try(var.ssl.server_ca.mode, null) == "CUSTOMER_MANAGED_CAS_CA"
+      )
+    ])
+    error_message = "Replica ca_pool and custom_subject_alternative_names require ssl.server_ca.mode to be CUSTOMER_MANAGED_CAS_CA."
+  }
 }
 
 variable "root_password" {
@@ -334,12 +346,59 @@ variable "ssl" {
     client_certificates = optional(list(string))
     # More details @ https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/sql_database_instance#ssl_mode
     mode = optional(string)
+    server_ca = optional(object({
+      ca_pool                          = optional(string)
+      custom_subject_alternative_names = optional(list(string))
+      mode                             = optional(string)
+      rotation_mode                    = optional(string)
+    }), {})
   })
   default  = {}
   nullable = false
   validation {
     condition     = var.ssl.mode == null || var.ssl.mode == "ALLOW_UNENCRYPTED_AND_ENCRYPTED" || var.ssl.mode == "ENCRYPTED_ONLY" || var.ssl.mode == "TRUSTED_CLIENT_CERTIFICATE_REQUIRED"
     error_message = "The variable mode can be ALLOW_UNENCRYPTED_AND_ENCRYPTED, ENCRYPTED_ONLY for all, or TRUSTED_CLIENT_CERTIFICATE_REQUIRED for PostgreSQL or MySQL."
+  }
+  validation {
+    condition = (
+      try(var.ssl.server_ca.mode, null) == null || contains([
+        "GOOGLE_MANAGED_INTERNAL_CA",
+        "GOOGLE_MANAGED_CAS_CA",
+        "CUSTOMER_MANAGED_CAS_CA"
+      ], coalesce(try(var.ssl.server_ca.mode, null), "NONE"))
+    )
+    error_message = "The server_ca.mode must be GOOGLE_MANAGED_INTERNAL_CA, GOOGLE_MANAGED_CAS_CA, or CUSTOMER_MANAGED_CAS_CA."
+  }
+  validation {
+    condition = (
+      try(var.ssl.server_ca.rotation_mode, null) == null || contains([
+        "NO_AUTOMATIC_ROTATION",
+        "AUTOMATIC_ROTATION_DURING_MAINTENANCE"
+      ], coalesce(try(var.ssl.server_ca.rotation_mode, null), "NONE"))
+    )
+    error_message = "The server_ca.rotation_mode must be NO_AUTOMATIC_ROTATION or AUTOMATIC_ROTATION_DURING_MAINTENANCE."
+  }
+  validation {
+    condition = (
+      try(var.ssl.server_ca.rotation_mode, null) != (
+        "AUTOMATIC_ROTATION_DURING_MAINTENANCE"
+        ) || contains([
+          "GOOGLE_MANAGED_CAS_CA",
+          "CUSTOMER_MANAGED_CAS_CA"
+      ], coalesce(try(var.ssl.server_ca.mode, null), "NONE"))
+    )
+    error_message = "AUTOMATIC_ROTATION_DURING_MAINTENANCE requires server_ca.mode to be GOOGLE_MANAGED_CAS_CA or CUSTOMER_MANAGED_CAS_CA."
+  }
+  validation {
+    condition = (
+      try(var.ssl.server_ca.mode, null) == "CUSTOMER_MANAGED_CAS_CA"
+      ? try(var.ssl.server_ca.ca_pool, null) != null
+      : (
+        try(var.ssl.server_ca.ca_pool, null) == null &&
+        try(var.ssl.server_ca.custom_subject_alternative_names, null) == null
+      )
+    )
+    error_message = "The server_ca.ca_pool is required for CUSTOMER_MANAGED_CAS_CA, and ca_pool and custom_subject_alternative_names are only valid in that mode."
   }
 }
 

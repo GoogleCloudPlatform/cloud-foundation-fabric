@@ -9,6 +9,7 @@ This module allows simplified creation and management of Google Cloud Managed Ka
 - [Simple Cluster Example](#simple-cluster-example)
 - [Cluster with Topics](#cluster-with-topics)
 - [Cluster with Kafka Connect](#cluster-with-kafka-connect)
+- [Multi-region replication](#multi-region-replication)
 - [Variables](#variables)
 - [Outputs](#outputs)
 <!-- END TOC -->
@@ -165,6 +166,10 @@ module "kafka-cluster-with-connect" {
 }
 # tftest modules=3 resources=11 inventory=connect.yaml
 ```
+
+## Multi-region replication
+
+This module is intentionally scoped to a single Managed Kafka cluster rather than wrapping a cross-region failover pair. Because `connect_clusters` (including optional `project_id` and `location` overrides) and `connect_connectors` are already exposed, implement multi-region replication in a root module or template by instantiating this module twice—once per region—and configuring a Kafka Connect cluster with a MirrorMaker 2 connector between the two clusters.
 <!-- BEGIN TFDOC -->
 ## Variables
 
