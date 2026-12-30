@@ -1,10 +1,10 @@
-# Copyright 2025 Google LLC
+# Copyright 2026 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
-#      http://www.apache.org/licenses/LICENSE-2.0
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -18,12 +18,17 @@ values:
     async_primary_disk: []
     create_snapshot_before_destroy: false
     create_snapshot_before_destroy_prefix: null
+    deletion_policy: DELETE
     description: null
     disk_encryption_key:
     - kms_key_self_link: projects/foo-prod-sec-core/locations/global/keyRings/prod-global-default/cryptoKeys/compute
       kms_key_service_account: null
       raw_key: null
+      raw_key_wo: null
+      raw_key_wo_version: null
       rsa_encrypted_key: null
+      rsa_encrypted_key_wo: null
+      rsa_encrypted_key_wo_version: null
     effective_labels:
       disk_name: data-0
       disk_type: pd-balanced
@@ -70,6 +75,10 @@ values:
       initialize_params:
       - enable_confidential_compute: null
         image: debian-cloud/debian-13
+        labels:
+          disk_name: boot
+          disk_type: pd-balanced
+        replica_zones: null
         resource_manager_tags: null
         size: 10
         source_image_encryption_key: []
@@ -80,14 +89,17 @@ values:
       kms_key_self_link: projects/foo-prod-sec-core/locations/global/keyRings/prod-global-default/cryptoKeys/compute
       mode: READ_WRITE
     can_ip_forward: false
+    deletion_policy: DELETE
     deletion_protection: false
     description: Managed by the compute-vm Terraform module.
     desired_status: null
     effective_labels:
       goog-terraform-provisioned: 'true'
     enable_display: false
+    erase_windows_vss_signature: false
     hostname: null
     instance_encryption_key: []
+    key_revocation_action_type: null
     labels: null
     machine_type: e2-micro
     metadata: null
@@ -98,13 +110,17 @@ values:
       - nat_ip: 35.10.10.10
         public_ptr_domain_name: null
       alias_ip_range: []
+      alias_ipv6_range: []
+      enable_vpc_scoped_dns: null
       ipv6_access_config: []
       network: projects/foo-dev-net-spoke-0/global/networks/dev-spoke-0
       network_ip: 10.0.0.10
       nic_type: null
       queue_count: null
       security_policy: null
+      service_class_id: null
       subnetwork: projects/foo-dev-net-spoke-0/regions/europe-west1/subnetworks/gce
+      vlan: null
     network_performance_config: []
     params: []
     partner_metadata: null
@@ -124,21 +140,24 @@ values:
       on_host_maintenance: MIGRATE
       on_instance_stop_action: []
       preemptible: false
+      preemption_notice_duration: []
       provisioning_model: STANDARD
+      skip_guest_os_shutdown: false
       termination_time: null
     scratch_disk:
     - interface: NVME
       size: 3000
     service_account:
-    - scopes:
-      - https://www.googleapis.com/auth/devstorage.read_only
-      - https://www.googleapis.com/auth/logging.write
-      - https://www.googleapis.com/auth/monitoring.write
+    - email: test-sa@example.iam.gserviceaccount.com
+      scopes:
+      - https://www.googleapis.com/auth/cloud-platform
+      - https://www.googleapis.com/auth/userinfo.email
     shielded_instance_config: []
     tags: null
     terraform_labels:
       goog-terraform-provisioned: 'true'
     timeouts: null
+    workload_identity_config: []
     zone: europe-west8-a
   google_compute_instance_iam_binding.default["$custom_roles:myrole_one"]:
     condition: []
@@ -178,29 +197,36 @@ values:
     role: organizations/366118655033/roles/myRoleOne
     zone: europe-west8-a
   google_tags_location_tag_binding.disks["data-0/bar"]:
+    deletion_policy: DELETE
     location: europe-west8-a
     tag_value: tagValues/1234567891
     timeouts: null
   google_tags_location_tag_binding.disks["data-0/baz"]:
+    deletion_policy: DELETE
     location: europe-west8-a
     tag_value: tagValues/1234567890
     timeouts: null
   google_tags_location_tag_binding.disks["data-0/foo"]:
+    deletion_policy: DELETE
     location: europe-west8-a
     tag_value: foo-test-0/dynamic_test/cc-123
     timeouts: null
   google_tags_location_tag_binding.instance["bar"]:
+    deletion_policy: DELETE
     location: europe-west8-a
     tag_value: tagValues/1234567891
     timeouts: null
   google_tags_location_tag_binding.instance["baz"]:
+    deletion_policy: DELETE
     location: europe-west8-a
     tag_value: tagValues/1234567890
     timeouts: null
   google_tags_location_tag_binding.instance["foo"]:
+    deletion_policy: DELETE
     location: europe-west8-a
     tag_value: foo-test-0/dynamic_test/cc-123
     timeouts: null
+
 counts:
   google_compute_disk: 1
   google_compute_instance: 1
@@ -210,3 +236,18 @@ counts:
   google_tags_location_tag_binding: 6
   modules: 0
   resources: 12
+
+outputs:
+  external_ip: 35.10.10.10
+  group: null
+  id: __missing__
+  instance: __missing__
+  internal_ip: 10.0.0.10
+  internal_ips: __missing__
+  login_command: gcloud compute ssh --project foo-test-0 --zone europe-west8-a test
+  self_link: __missing__
+  service_account: null
+  service_account_email: test-sa@example.iam.gserviceaccount.com
+  service_account_iam_email: serviceAccount:test-sa@example.iam.gserviceaccount.com
+  template: null
+  template_name: null
