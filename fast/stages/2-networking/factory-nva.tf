@@ -387,6 +387,8 @@ module "nva-instance" {
     networks = local.ctx_vpcs.self_links
     subnets  = local.ctx_vpcs.subnets_by_vpc
   })
+  # wait for project/folder org policies, tag bindings, IAM, and CMEK grants
+  depends_on = [module.projects]
 }
 
 resource "google_compute_instance_group" "nva" {
