@@ -107,7 +107,10 @@
           "type": "string",
           "enum": ["ABANDON", "DELETE", "PREVENT"]
         },
-        "description": { "type": "string" },
+        "description": {
+          "type": "string",
+          "description": "Description applied to the reserved global IP address only (ignored by Compute Engine on global Google APIs forwarding rules)."
+        },
         "labels": {
           "type": "object",
           "additionalProperties": false,
@@ -128,7 +131,10 @@
           "additionalProperties": false,
           "properties": {
             "namespace": { "type": "string" },
-            "region": { "type": "string" }
+            "region": {
+              "type": "string",
+              "description": "Service Directory region (defaults to us-central1 even when no_automate_dns_zone is true and servicedirectory.googleapis.com is disabled)."
+            }
           }
         }
       }
