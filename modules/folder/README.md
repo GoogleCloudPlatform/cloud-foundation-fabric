@@ -376,7 +376,7 @@ iam.allowedPolicyMemberDomains:
 
 ## Hierarchical Firewall Policy Attachments
 
-Hierarchical firewall policies can be managed via the [`net-firewall-policy`](../net-firewall-policy/) module, including support for factories. Once a policy is available, attaching it to the organization can be done either in the firewall policy module itself, or here:
+Hierarchical firewall policies can be managed via the [`net-firewall-policy`](../net-firewall-policy/) module, including support for factories. Once a policy is available, attaching it to the folder can be done either in the firewall policy module itself, or here; manage each association from one side only. GCP only supports hierarchical firewall policy attachments on organizations and folders, not directly on projects (use [`net-firewall-policy`](../net-firewall-policy/) or `firewall_policy_associations` on [`net-vpc`](../net-vpc/) for per-VPC network firewall policies):
 
 ```hcl
 module "firewall-policy" {
@@ -955,7 +955,7 @@ module "folder" {
 | [context](variables.tf#L190) | Context-specific interpolations. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [deletion_protection](variables.tf#L217) | Deletion protection setting for this folder. | <code>bool</code> |  | <code>false</code> |
 | [factories_config](variables.tf#L223) | Paths to data files and folders that enable factory functionality. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [firewall_policy](variables.tf#L235) | Hierarchical firewall policy to associate to this folder. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
+| [firewall_policy](variables.tf#L235) | Hierarchical firewall policy to associate to this folder (organizations and folders only; manage here or in `net-firewall-policy`). | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
 | [folder_create](variables.tf#L246) | Create folder. When set to false, uses id to reference an existing folder. | <code>bool</code> |  | <code>true</code> |
 | [iam](variables-iam.tf#L17) | IAM bindings in {ROLE => [MEMBERS]} format. | <code>map&#40;list&#40;string&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [iam_bindings](variables-iam.tf#L24) | Authoritative IAM bindings in {KEY => {role = ROLE, members = [], condition = {}}}. Keys are arbitrary. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |

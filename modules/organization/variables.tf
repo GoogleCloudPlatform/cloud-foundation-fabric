@@ -278,7 +278,7 @@ variable "factories_config" {
 }
 
 variable "firewall_policy" {
-  description = "Hierarchical firewall policies to associate to the organization."
+  description = "Hierarchical firewall policy to associate to the organization (organizations and folders only; manage here or in `net-firewall-policy`)."
   type = object({
     name   = string
     policy = string
