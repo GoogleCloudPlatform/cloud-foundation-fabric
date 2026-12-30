@@ -613,6 +613,11 @@ values:
   module.project-factory.module.projects["dev-ta-app0-be"].data.google_storage_project_service_account.gcs_sa[0]:
     project: test-pf-dev-ta-app0-be
     user_project: null
+  module.project-factory.module.projects["dev-ta-app0-be"].google_compute_project_cloud_armor_tier.default[0]:
+    cloud_armor_tier: CA_ENTERPRISE_PAYGO
+    deletion_policy: DELETE
+    project: test-pf-dev-ta-app0-be
+    timeouts: null
   module.project-factory.module.projects["dev-ta-app0-be"].google_essential_contacts_contact.contact["admin@example.org"]:
     email: admin@example.org
     language_tag: en
@@ -1154,6 +1159,7 @@ counts:
   google_cloud_asset_folder_feed: 1
   google_compute_firewall_policy_association: 1
   google_compute_organization_security_policy_association: 2
+  google_compute_project_cloud_armor_tier: 1
   google_compute_shared_vpc_host_project: 1
   google_compute_shared_vpc_service_project: 1
   google_data_catalog_taxonomy: 1
@@ -1195,7 +1201,7 @@ counts:
   google_tags_tag_value: 2
   google_tags_tag_value_iam_binding: 1
   modules: 42
-  resources: 138
+  resources: 139
   terraform_data: 2
 
 outputs: {}
