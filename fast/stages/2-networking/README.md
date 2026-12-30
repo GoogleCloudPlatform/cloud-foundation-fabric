@@ -736,15 +736,15 @@ Internally created resources are mapped to context namespaces, and use specific 
 
 | name | description | sensitive |
 |---|---|:---:|
-| [host_project_ids](outputs.tf#L94) | Project IDs. |  |
-| [host_project_numbers](outputs.tf#L99) | Project numbers. |  |
-| [network_attachment_ids](outputs.tf#L104) | PSC network attachment ids. |  |
-| [psc_endpoints](outputs.tf#L109) | Global PSC-for-Google-APIs forwarding rule IDs in ACM format. |  |
-| [security_policies](outputs.tf#L114) | Hierarchical security policy ids. |  |
-| [subnet_ips](outputs.tf#L119) | Subnet IP ranges. |  |
-| [subnet_private_nat_self_links](outputs.tf#L124) | Subnet private NAT self-links. |  |
-| [subnet_proxy_only_self_links](outputs.tf#L129) | Subnet proxy-only self-links. |  |
-| [subnet_psc_self_links](outputs.tf#L134) | Subnet PSC self-links. |  |
-| [subnet_self_links](outputs.tf#L139) | Subnet self-links. |  |
-| [vpc_self_links](outputs.tf#L144) | VPC self-links. |  |
+| [host_project_ids](outputs.tf#L96) | Project IDs. |  |
+| [host_project_numbers](outputs.tf#L101) | Project numbers. |  |
+| [network_attachment_ids](outputs.tf#L106) | PSC network attachment ids. |  |
+| [psc_endpoints](outputs.tf#L111) | Global PSC-for-Google-APIs forwarding rule IDs in ACM format. |  |
+| [security_policies](outputs.tf#L116) | Hierarchical security policy ids. |  |
+| [subnet_ips](outputs.tf#L121) | Subnet IP ranges. |  |
+| [subnet_private_nat_self_links](outputs.tf#L126) | Subnet private NAT self-links. |  |
+| [subnet_proxy_only_self_links](outputs.tf#L131) | Subnet proxy-only self-links. |  |
+| [subnet_psc_self_links](outputs.tf#L136) | Subnet PSC self-links. |  |
+| [subnet_self_links](outputs.tf#L141) | Subnet self-links. |  |
+| [vpc_self_links](outputs.tf#L146) | VPC self-links. |  |
 <!-- END TFDOC -->

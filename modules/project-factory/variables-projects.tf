@@ -864,6 +864,10 @@ variable "projects" {
       service_iam_grants       = optional(list(string), [])
       network_subnet_users     = optional(map(list(string)), {})
     }))
+    snapshot_settings = optional(object({
+      policy   = optional(string)
+      location = optional(string)
+    }))
     tag_bindings = optional(map(string))
     tags = optional(map(object({
       allowed_values_regex = optional(string)

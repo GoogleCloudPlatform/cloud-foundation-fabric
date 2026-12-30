@@ -30,7 +30,9 @@ locals {
         [for f in fileset(path.module, "${v.populate_from}/templates/*.tpl") : f],
         [for f in fileset(path.module, "${v.populate_from}/templates/*.yaml") : f],
         [for f in fileset(path.module, "${v.populate_from}/schemas/*.json") : f],
-        [for f in fileset(path.module, "${v.populate_from}/terraform.tfvars") : f]
+        [for f in fileset(path.module, "${v.populate_from}/terraform.tfvars") : f],
+        [for f in fileset(path.module, "${v.populate_from}/assets/**") : f],
+        [for f in fileset(path.module, "${v.populate_from}/fast_version.txt") : f]
         ) : {
         project = k
         file    = f
