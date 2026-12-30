@@ -15,6 +15,7 @@ This stage sets up VPC Service Controls (VPC-SC) for the whole organization and 
 - [Context expansion](#context-expansion)
   - [Static contexts](#static-contexts)
   - [Stage-generated contexts](#stage-generated-contexts)
+  - [Values from later stages](#values-from-later-stages)
 - [How to run this stage](#how-to-run-this-stage)
   - [Provider and Terraform variables](#provider-and-terraform-variables)
   - [Impersonating the automation service account](#impersonating-the-automation-service-account)
@@ -255,6 +256,21 @@ When this stage is used as part of a FAST installation, it consumes data made av
   set of services defined in the services factory file
 - `$storage_buckets:xxx` \
   storage buckets created in the 0-org-setup stage
+
+### Values from later stages
+
+This stage intentionally consumes stage-generated `tfvars` only from `0-org-setup`, and does not link or declare inputs from higher-level stages such as `2-networking`, `2-security`, or `2-project-factory`. Keeping the stage graph one-way avoids backward links before those stages exist, avoids `.auto.tfvars.json` key overwrites when multiple instances of a stage (such as `2-networking`) are deployed, and ensures security-critical perimeter inputs are reviewed explicitly before entering VPC-SC.
+
+When a perimeter or ingress/egress rule needs identifiers created by a later stage (for example, global PSC endpoint forwarding rule IDs exported by `2-networking` under `psc_endpoints`, or project numbers, folder IDs, and service accounts from later stages), add them manually to the matching `context` namespace in your dataset's `defaults.yaml` (or pass them via `var.context`):
+
+```yaml
+# datasets/xxx/defaults.yaml
+context:
+  psc_endpoints:
+    landing/googleapis: //compute.googleapis.com/projects/my-net-project/global/forwardingRules/1234567890123456789
+```
+
+You can then reference those entries in ingress or egress policies using `$psc_endpoints:landing/googleapis` (or the corresponding namespace prefix).
 
 ## How to run this stage
 
