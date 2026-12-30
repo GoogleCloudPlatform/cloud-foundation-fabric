@@ -458,26 +458,43 @@ variable "skip_delete" {
 }
 
 variable "snapshot_settings" {
-  description = "Default storage location policy for compute snapshots in the project. Locations are only used with the SPECIFIC_LOCATIONS policy, and accept `$locations:` context references. Only usable if compute API has been enabled."
+  description = "Default storage location policy for compute snapshots in the project. Defaults to `LOCAL_REGION` when `location` is unset, or `SPECIFIC_LOCATIONS` when `location` is set. Location accepts `$locations:` context references. Only usable if compute API has been enabled. Removing it does not reset snapshot settings in GCP."
   type = object({
-    policy    = string
-    locations = optional(list(string), [])
+    policy   = optional(string)
+    location = optional(string)
   })
   default = null
   validation {
-    condition = var.snapshot_settings == null || contains(
-      ["LOCAL_REGION", "NEAREST_MULTI_REGION", "SPECIFIC_LOCATIONS"],
-      try(var.snapshot_settings.policy, "-")
+    condition = (
+      var.snapshot_settings == null
+      ? true
+      : (
+        var.snapshot_settings.policy == null
+        ? true
+        : contains(
+          ["LOCAL_REGION", "NEAREST_MULTI_REGION", "SPECIFIC_LOCATIONS"],
+          var.snapshot_settings.policy
+        )
+      )
     )
     error_message = "Invalid snapshot storage location policy."
   }
   validation {
-    condition = var.snapshot_settings == null || (
-      (try(var.snapshot_settings.policy, null) == "SPECIFIC_LOCATIONS")
-      ==
-      (length(coalesce(try(var.snapshot_settings.locations, null), [])) > 0)
+    condition = (
+      var.snapshot_settings == null
+      ? true
+      : (
+        var.snapshot_settings.location == null
+        ? var.snapshot_settings.policy != "SPECIFIC_LOCATIONS"
+        : (
+          var.snapshot_settings.location != "" && (
+            var.snapshot_settings.policy == null ||
+            var.snapshot_settings.policy == "SPECIFIC_LOCATIONS"
+          )
+        )
+      )
     )
-    error_message = "Locations must be set if and only if the policy is SPECIFIC_LOCATIONS."
+    error_message = "Location must be non-empty and set if and only if policy is SPECIFIC_LOCATIONS (or omitted)."
   }
 }
 

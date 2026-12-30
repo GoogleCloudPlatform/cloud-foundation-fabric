@@ -224,15 +224,23 @@ resource "google_compute_snapshot_settings" "default" {
   count   = var.snapshot_settings == null ? 0 : 1
   project = local.project.project_id
   storage_location {
-    policy = var.snapshot_settings.policy
+    policy = coalesce(
+      var.snapshot_settings.policy,
+      var.snapshot_settings.location == null
+      ? "LOCAL_REGION"
+      : "SPECIFIC_LOCATIONS"
+    )
     dynamic "locations" {
-      for_each = toset([
-        for v in coalesce(var.snapshot_settings.locations, []) :
-        lookup(local.ctx.locations, v, v)
-      ])
+      for_each = var.snapshot_settings.location == null ? [] : [
+        lookup(
+          local.ctx.locations,
+          var.snapshot_settings.location,
+          var.snapshot_settings.location
+        )
+      ]
       content {
-        name     = locations.key
-        location = locations.key
+        name     = locations.value
+        location = locations.value
       }
     }
   }

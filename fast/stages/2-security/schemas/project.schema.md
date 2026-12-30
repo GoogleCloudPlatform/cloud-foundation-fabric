@@ -457,6 +457,11 @@
     <br>*additional properties: false*
     - **`^[a-z0-9-]+/[a-z0-9-]+$`**: *array*
       - items: *string*
+- **snapshot_settings**: *object*
+  <br>*additional properties: false*
+  - **policy**: *string*
+    <br>*enum: ['LOCAL_REGION', 'NEAREST_MULTI_REGION', 'SPECIFIC_LOCATIONS']*
+  - **location**: *string*
 - **tags**: *object*
   <br>*additional properties: object*
   - *object*

@@ -1858,7 +1858,7 @@ module "project" {
 
 ## Snapshot Settings
 
-The default storage location of compute snapshots created in the project can be set via the `snapshot_settings` variable, which requires the Compute Engine API. Locations are only used with the `SPECIFIC_LOCATIONS` policy.
+The default storage location of compute snapshots created in the project can be set via the `snapshot_settings` variable, which requires the Compute Engine API. Setting `location` selects `SPECIFIC_LOCATIONS` (accepting `$locations:` context references), omitting `location` defaults `policy` to `LOCAL_REGION`, and `policy` can also be set explicitly to `LOCAL_REGION`, `NEAREST_MULTI_REGION`, or `SPECIFIC_LOCATIONS`. Removing `snapshot_settings` only removes the resource from state and does not reset snapshot settings in GCP.
 
 ```hcl
 module "project" {
@@ -1871,8 +1871,7 @@ module "project" {
     "compute.googleapis.com"
   ]
   snapshot_settings = {
-    policy    = "SPECIFIC_LOCATIONS"
-    locations = [var.region]
+    location = var.region
   }
 }
 # tftest modules=1 resources=4 inventory=snapshot-settings.yaml
@@ -2746,12 +2745,12 @@ module "project" {
 | [shared_vpc_host_config](variables.tf#L401) | Configures this project as a Shared VPC host project (mutually exclusive with shared_vpc_service_project). | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
 | [shared_vpc_service_config](variables.tf#L411) | Configures this project as a Shared VPC service project (mutually exclusive with shared_vpc_host_config). | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#8230;&#125;</code> |
 | [skip_delete](variables.tf#L448) | Deprecated. Use deletion_policy. | <code>bool</code> |  | <code>null</code> |
-| [snapshot_settings](variables.tf#L460) | Default storage location policy for compute snapshots in the project. Locations are only used with the SPECIFIC_LOCATIONS policy, and accept `$locations:` context references. Only usable if compute API has been enabled. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
+| [snapshot_settings](variables.tf#L460) | Default storage location policy for compute snapshots in the project. Defaults to `LOCAL_REGION` when `location` is unset, or `SPECIFIC_LOCATIONS` when `location` is set. Location accepts `$locations:` context references. Only usable if compute API has been enabled. Removing it does not reset snapshot settings in GCP. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
 | [tag_bindings](variables-tags.tf#L89) | Tag bindings for this project, in key => tag value id format. | <code>map&#40;string&#41;</code> |  | <code>null</code> |
 | [tags](variables-tags.tf#L96) | Tags by key name. If `id` is provided, key or value creation is skipped. The `iam` attribute behaves like the similarly named one at module level. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [tags_config](variables-tags.tf#L171) | Fine-grained control on tag resource and IAM creation. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [universe](variables.tf#L484) | GCP universe where to deploy the project. The prefix will be prepended to the project id. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
-| [vpc_sc](variables.tf#L495) | VPC-SC configuration for the project, use when `ignore_changes` for resources is set in the VPC-SC module. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
+| [universe](variables.tf#L501) | GCP universe where to deploy the project. The prefix will be prepended to the project id. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
+| [vpc_sc](variables.tf#L512) | VPC-SC configuration for the project, use when `ignore_changes` for resources is set in the VPC-SC module. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>null</code> |
 | [workload_identity_pools](variables-identity-providers.tf#L17) | Workload Identity Federation pools and providers. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 
 ## Outputs

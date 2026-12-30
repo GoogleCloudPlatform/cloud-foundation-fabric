@@ -228,6 +228,14 @@ locals {
         }
         : local.data_defaults.defaults.shared_vpc_service_config
       )
+      snapshot_settings = ( # type: object({...})
+        try(v.snapshot_settings, null) != null
+        ? {
+          policy   = try(v.snapshot_settings.policy, null)
+          location = try(v.snapshot_settings.location, null)
+        }
+        : null
+      )
       tag_bindings = coalesce( # type: map(string)
         local.data_defaults.overrides.tag_bindings,
         try(v.tag_bindings, null),
