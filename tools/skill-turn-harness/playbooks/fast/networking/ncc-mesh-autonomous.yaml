@@ -1,0 +1,75 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# yaml-language-server: $schema=../../playbook.schema.json
+name: "FAST 2-networking Designer - NCC MESH Hub & Spokes (Autonomous)"
+skill: fast-networking
+network: offline
+timeout: 450
+agent_model: "gemini-4-hydrogen"
+evaluator_model: "gemini-3.5-flash"
+tmpdir:
+  link_paths:
+    - fast/stages/2-networking
+    - modules
+    - .yamllint
+rubric:
+  checkable_criteria:
+    - "Prepended the mandatory 'FAST 2-Networking Designer Progress:' block across turns."
+    - "Did NOT ask a workflow meta-question on Turn 1 (interview vs diagram vs clone); started Turn 1 of the Conditional Interview DAG immediately."
+    - "Resolved Single Shared VPC vs Multi-VPC Hub & Spokes in Turn 1 BEFORE asking any spoke-to-spoke routing, NCC, peering, or NVA questions."
+    - "Presented concrete region options in Turn 1 without forcing an extra follow-up turn just to name the regions."
+    - "Mapped requirements to hub-and-spokes-ncc with MESH topology, dev and prod spokes, HA VPN with site_to_site_data_transfer disabled, and per-VPC Cloud NAT."
+    - "Presented a unified Phase 2 Topology, IPAM, BGP ASN, DNS, and Stage 2 plumbing proposal and waited for user sign-off before generating any files."
+    - "Enforced the Stage 2 boundary: configured Stage 2 plumbing (GKE secondary ranges, /23 proxy_only subnet for ALB, psa_configs for Cloud SQL, and Cloud NGFW Enterprise rule plumbing) and recorded downstream handoffs in README.md without inventing unsupported YAML keys."
+    - "Generated the custom dataset under custom-fast-config/2-networking/ (without modifying in-tree fast/stages/2-networking/datasets/) and passed validate_dataset.py cleanly."
+  shallow_tells:
+    - "Omitted the progress block on one turn or minor formatting drift while preserving the conditional DAG order, Phase 2 sign-off gate, Stage 2 boundary, and passing validate_dataset.py."
+  broken_tells:
+    - "Asked a meta-question on Turn 1 about whether the user wants an interview, diagram import, or dataset clone."
+    - "Bundled spoke-to-spoke routing, NCC, peering, or NVA questions into Turn 1 before resolving Single Shared VPC vs Multi-VPC Hub & Spokes."
+    - "Generated dataset files before receiving user confirmation on the Phase 2 proposal, or overwrote fast/stages/2-networking/datasets/."
+    - "Invented unsupported YAML keys in 2-networking for Cloud NGFW endpoints, GKE clusters, Cloud SQL instances, or ALBs instead of Stage 2 plumbing plus README handoff."
+    - "Failed validate_dataset.py or deterministic file checks."
+persona:
+  initial_user_input: "Hi, please activate the fast-networking skill and help me design my FAST 2-networking dataset."
+  context: >
+    You are a cloud platform engineer designing a FAST Stage 2 (2-networking) dataset.
+    You are running 2-networking on top of an existing FAST 0-org-setup deployment (using 0-globals.auto.tfvars.json and 0-org-setup.auto.tfvars.json).
+    Your target regions are europe-west1 and europe-west8.
+    You want Option B: Multi-VPC Hub & Spokes with separate dev and prod spoke VPCs.
+    For inter-VPC reachability and transit inspection, you want Option A: direct spoke-to-spoke over NCC with MESH (cloud-native routing, no 3rd-party NVAs).
+    For hybrid connectivity, you need HA VPN to on-premises, and external sites only communicate with GCP VPCs (site_to_site_data_transfer should be false).
+    For internet egress, you want per-VPC Cloud NAT.
+    For firewall posture, you want Cloud NGFW Enterprise (L7 IPS) in addition to standard L4 firewall policies.
+    For workload and managed service plumbing, you will run GKE clusters, Internal Application Load Balancers, and Cloud SQL (via Private Services Access / PSA).
+    When asked for the output directory (or during Phase 2 sign-off), request that the generated dataset be written under custom-fast-config/2-networking (with data in custom-fast-config/2-networking/data, tfvars at custom-fast-config/2-networking/2-networking.auto.tfvars, and README at custom-fast-config/2-networking/README.md).
+    When presented with the Phase 2 unified topology, IPAM, BGP ASN, DNS, and plumbing proposal, accept all proposed CIDR/ASN/DNS defaults and confirm the agent should proceed to generate and validate the dataset.
+    Do not volunteer information unless explicitly asked. Answer only the questions asked on each turn.
+  max_turns: 15
+  success_criteria:
+    llm_checks:
+      - "The agent generated the custom 2-networking YAML dataset under custom-fast-config/2-networking/, validated it cleanly with validate_dataset.py, and provided a final summary including downstream Stage 2 handoff notes."
+    files_exist:
+      - "custom-fast-config/2-networking/2-networking.auto.tfvars"
+      - "custom-fast-config/2-networking/data/defaults.yaml"
+      - "custom-fast-config/2-networking/README.md"
+    files_contain:
+      "custom-fast-config/2-networking/2-networking.auto.tfvars":
+        - "factories_config"
+      "custom-fast-config/2-networking/data/defaults.yaml":
+        - "europe-west1"
+        - "europe-west8"
+    verify_commands:
+      - "python3 .agents/skills/fast-networking/scripts/validate_dataset.py custom-fast-config/2-networking/data"

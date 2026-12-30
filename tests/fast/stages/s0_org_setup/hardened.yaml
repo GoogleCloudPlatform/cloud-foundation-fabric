@@ -1006,21 +1006,25 @@ values:
     bucket: ft0-prod-iac-core-0-iac-stage-state
     force_destroy: false
     name: 1-vpcsc/
+    rapid_cache_config: []
     timeouts: null
   module.factory.module.buckets["iac-0/iac-stage-state"].google_storage_managed_folder.folder["2-networking/"]:
     bucket: ft0-prod-iac-core-0-iac-stage-state
     force_destroy: false
     name: 2-networking/
+    rapid_cache_config: []
     timeouts: null
   module.factory.module.buckets["iac-0/iac-stage-state"].google_storage_managed_folder.folder["2-project-factory/"]:
     bucket: ft0-prod-iac-core-0-iac-stage-state
     force_destroy: false
     name: 2-project-factory/
+    rapid_cache_config: []
     timeouts: null
   module.factory.module.buckets["iac-0/iac-stage-state"].google_storage_managed_folder.folder["2-security/"]:
     bucket: ft0-prod-iac-core-0-iac-stage-state
     force_destroy: false
     name: 2-security/
+    rapid_cache_config: []
     timeouts: null
   ? module.factory.module.buckets["iac-0/iac-stage-state"].google_storage_managed_folder_iam_binding.authoritative["1-vpcsc/$custom_roles:storage_viewer"]
   : bucket: ft0-prod-iac-core-0-iac-stage-state
@@ -1197,8 +1201,10 @@ values:
     condition:
     - description: null
       expression: "api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly([\n\
-        \  'roles/compute.networkUser', 'roles/composer.sharedVpcAgent',\n  'roles/container.hostServiceAgentUser',\
-        \ 'roles/vpcaccess.user'\n])\n"
+        \  'roles/composer.sharedVpcAgent',\n  'roles/compute.networkUser',\n  'roles/compute.networkViewer',\n\
+        \  'roles/container.hostServiceAgentUser',\n  'roles/dns.peer',\n  'roles/dns.reader',\n\
+        \  'roles/networkconnectivity.consumerNetworkAdmin',\n  'roles/vpcaccess.user'\n\
+        ])\n"
       title: Project factory delegated IAM grant.
     members:
     - serviceAccount:iac-pf-rw@ft0-prod-iac-core-0.iam.gserviceaccount.com
@@ -1708,9 +1714,9 @@ values:
         parameters: null
         values: []
     timeouts: null
-  module.factory.module.projects-iam["iac-0"].google_org_policy_policy.default["iam.workloadIdentityPoolProviders"]:
+  module.factory.module.projects-iam["iac-0"].google_org_policy_policy.default["iam.managed.workloadIdentityPoolProviders"]:
     dry_run_spec: []
-    name: projects/ft0-prod-iac-core-0/policies/iam.workloadIdentityPoolProviders
+    name: projects/ft0-prod-iac-core-0/policies/iam.managed.workloadIdentityPoolProviders
     parent: projects/ft0-prod-iac-core-0
     spec:
     - inherit_from_parent: null
@@ -1719,14 +1725,9 @@ values:
       - allow_all: null
         condition: []
         deny_all: null
-        enforce: null
-        parameters: null
-        values:
-        - allowed_values:
-          - https://token.actions.githubusercontent.com
-          - https://gitlab.com
-          - https://app.terraform.io
-          denied_values: null
+        enforce: 'TRUE'
+        parameters: '{"allowedProviders":["https://token.actions.githubusercontent.com","https://gitlab.com","https://app.terraform.io"]}'
+        values: []
     timeouts: null
   module.factory.module.projects-iam["iac-0"].google_project_iam_binding.authoritative["$custom_roles:cloudkms_viewer"]:
     condition: []
@@ -2914,8 +2915,8 @@ values:
     action_type: DENY
     condition: "has(resource.versionTemplate.algorithm) && resource.versionTemplate.algorithm\
       \ in [\n  'GOOGLE_SYMMETRIC_ENCRYPTION',\n  'RSA_SIGN_PSS_2048_SHA256',\n  'RSA_SIGN_PSS_3072_SHA256',\n\
-      \  'RSA_SIGN_PSS_4096_SHA256',\n  'RSA_DECRYPT_OAEP_2048_SHA256',\n  'RSA_DECRYPT_OAEP_4096_SHA256',\n\
-      \  'RSA_DECRYPT_OAEP_2048_SHA1',\n  'RSA_DECRYPT_OAEP_4096_SHA1'\n] == false"
+      \  'RSA_SIGN_PSS_4096_SHA256',\n  'RSA_DECRYPT_OAEP_2048_SHA256',\n  'RSA_DECRYPT_OAEP_4096_SHA256'\n\
+      ] == false"
     description: Ensure the algorithm for Cloud KMS keys is configured correctly
     display_name: Require Cloud KMS keys algorithm to be configured correctly
     method_types:
@@ -2943,7 +2944,13 @@ values:
     timeouts: null
   module.organization-iam[0].google_org_policy_custom_constraint.constraint["custom.cloudkmsAllowedRotationPeriod"]:
     action_type: DENY
-    condition: has(resource.rotationPeriod) && resource.rotationPeriod > duration("7776000s")
+    condition: 'resource.purpose == ''ENCRYPT_DECRYPT'' &&
+
+      !resource.importOnly &&
+
+      (!has(resource.rotationPeriod) ||
+
+      resource.rotationPeriod > duration("7776000s"))'
     description: Ensure the rotation period for Cloud KMS keys is configured correctly
     display_name: Require Cloud KMS keys to have rotation period configured correctly
     method_types:
@@ -3641,7 +3648,7 @@ values:
     timeouts: null
   module.organization-iam[0].google_org_policy_custom_constraint.constraint["custom.gkeRequireRegionalClusters"]:
     action_type: DENY
-    condition: resource.location.matches("^[a-z]+(-[a-z, 1-9]+)$") == false
+    condition: resource.location.matches("^[a-z]+-[a-z]+[0-9]+$") == false
     description: Enforce the creation of regional GKE clusters
     display_name: Require regional GKE cluster
     method_types:
@@ -4596,6 +4603,8 @@ values:
         deny_all: null
         enforce: null
         parameters: null
+        values:
+        - denied_values: null
     timeouts: null
   module.organization-iam[0].google_org_policy_policy.default["compute.restrictDedicatedInterconnectUsage"]:
     dry_run_spec: []
@@ -4610,6 +4619,8 @@ values:
         deny_all: null
         enforce: null
         parameters: null
+        values:
+        - denied_values: null
     timeouts: null
   module.organization-iam[0].google_org_policy_policy.default["compute.restrictLoadBalancerCreationForTypes"]:
     dry_run_spec: []
@@ -4642,6 +4653,8 @@ values:
         deny_all: null
         enforce: null
         parameters: null
+        values:
+        - denied_values: null
     timeouts: null
   module.organization-iam[0].google_org_policy_policy.default["compute.restrictSharedVpcHostProjects"]:
     dry_run_spec: []
@@ -4656,6 +4669,8 @@ values:
         deny_all: null
         enforce: null
         parameters: null
+        values:
+        - denied_values: null
     timeouts: null
   module.organization-iam[0].google_org_policy_policy.default["compute.restrictVpcPeering"]:
     dry_run_spec: []
@@ -6050,6 +6065,8 @@ values:
         deny_all: null
         enforce: null
         parameters: null
+        values:
+        - denied_values: null
       - allow_all: null
         condition:
         - description: null
@@ -6061,6 +6078,8 @@ values:
         deny_all: null
         enforce: null
         parameters: null
+        values:
+        - denied_values: null
     timeouts: null
   module.organization-iam[0].google_org_policy_policy.default["gcp.restrictNonCmekServices"]:
     dry_run_spec: []
@@ -6173,6 +6192,7 @@ values:
           - deploymentmanager.googleapis.com
           - dns.googleapis.com
           - essentialcontacts.googleapis.com
+          - externalexposure.googleapis.com
           - geminicloudassist.googleapis.com
           - gkebackup.googleapis.com
           - gkeconnect.googleapis.com
@@ -6915,6 +6935,18 @@ values:
     - serviceAccount:iac-org-ro@ft0-prod-iac-core-0.iam.gserviceaccount.com
     org_id: '1234567890'
     role: roles/resourcemanager.tagViewer
+  module.organization-iam[0].google_organization_iam_binding.authoritative["roles/securitycenter.muteConfigsEditor"]:
+    condition: []
+    members:
+    - serviceAccount:iac-security-rw@ft0-prod-iac-core-0.iam.gserviceaccount.com
+    org_id: '1234567890'
+    role: roles/securitycenter.muteConfigsEditor
+  module.organization-iam[0].google_organization_iam_binding.authoritative["roles/securitycenter.muteConfigsViewer"]:
+    condition: []
+    members:
+    - serviceAccount:iac-security-ro@ft0-prod-iac-core-0.iam.gserviceaccount.com
+    org_id: '1234567890'
+    role: roles/securitycenter.muteConfigsViewer
   ? module.organization-iam[0].google_organization_iam_binding.authoritative["roles/securitycentermanagement.customModulesEditor"]
   : condition: []
     members:
@@ -7459,7 +7491,7 @@ values:
       description: Detect if any non regional GKE clusters are used
       predicate:
       - description: null
-        expression: (!resource.location.matches("^[a-z]+(-[a-z, 1-9]+)$"))
+        expression: (!resource.location.matches("^[a-z]+-[a-z]+[0-9]+$"))
         location: null
         title: null
       recommendation: Ensure GKE clusters are configured to be regional
@@ -8450,7 +8482,7 @@ counts:
   google_org_policy_custom_constraint: 86
   google_org_policy_policy: 161
   google_organization_iam_audit_config: 1
-  google_organization_iam_binding: 43
+  google_organization_iam_binding: 45
   google_organization_iam_custom_role: 16
   google_project: 3
   google_project_iam_binding: 64
@@ -8473,7 +8505,7 @@ counts:
   google_tags_tag_value_iam_binding: 4
   local_file: 9
   modules: 54
-  resources: 657
+  resources: 659
   terraform_data: 4
 
 outputs:

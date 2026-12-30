@@ -1,0 +1,152 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+values:
+  google_privileged_access_manager_entitlement.default["sa-access"]:
+    additional_notification_targets: []
+    approval_workflow:
+    - manual_approvals:
+      - require_approver_justification: false
+        steps:
+        - approvals_needed: 1
+          approver_email_recipients: null
+          approvers:
+          - principals:
+            - principalSet://cloudresourcemanager.googleapis.com/projects/12345/type/ServiceAccount
+            - serviceAccount:service-12345@compute-system.iam.gserviceaccount.com
+    eligible_users:
+    - principals:
+      - principalSet://cloudresourcemanager.googleapis.com/projects/12345/type/ServiceAccount
+      - serviceAccount:service-12345@compute-system.iam.gserviceaccount.com
+    entitlement_id: sa-access
+    location: global
+    max_request_duration: 3600s
+    parent: projects/my-project
+    privileged_access:
+    - gcp_iam_access:
+      - resource: //cloudresourcemanager.googleapis.com/projects/my-project
+        resource_type: cloudresourcemanager.googleapis.com/Project
+        role_bindings:
+        - condition_expression: null
+          role: roles/viewer
+    requester_justification_config:
+    - not_mandatory: []
+      unstructured:
+      - {}
+    timeouts: null
+  google_project_iam_audit_config.default["allServices"]:
+    audit_log_config:
+    - exempted_members:
+      - principalSet://cloudresourcemanager.googleapis.com/projects/12345/type/ServiceAccount
+      - serviceAccount:service-12345@compute-system.iam.gserviceaccount.com
+      log_type: ADMIN_READ
+    project: my-project
+    service: allServices
+  google_project_iam_member.service_agents["compute-system"]:
+    condition: []
+    member: serviceAccount:service-12345@compute-system.iam.gserviceaccount.com
+    project: my-project
+    role: roles/compute.serviceAgent
+  google_project_service.project_services["compute.googleapis.com"]:
+    deletion_policy: DELETE
+    disable_dependent_services: false
+    disable_on_destroy: false
+    project: my-project
+    service: compute.googleapis.com
+    timeouts: null
+
+counts:
+  google_privileged_access_manager_entitlement: 1
+  google_project_iam_audit_config: 1
+  google_project_iam_member: 1
+  google_project_service: 1
+  modules: 0
+  resources: 4
+
+outputs:
+  alert_ids: {}
+  asset_search_results: {}
+  bigquery_reservations:
+    assignments: {}
+    reservations: {}
+  capability_configs: {}
+  custom_role_id: {}
+  custom_roles: {}
+  default_service_accounts:
+    compute: 12345-compute@developer.gserviceaccount.com
+    gae: my-project@appspot.gserviceaccount.com
+  id: my-project
+  kms_autokeys: {}
+  model_armor_template_ids: {}
+  name: my-project
+  network_tag_keys: {}
+  network_tag_values: {}
+  notification_channel_names: {}
+  notification_channels: {}
+  number: 12345
+  organization_policies_ids: {}
+  project_id: my-project
+  quota_configs: {}
+  quotas: {}
+  scc_custom_sha_modules_ids: {}
+  scc_mute_configs: {}
+  service_agents:
+    cloudservices:
+      api: null
+      display_name: Google APIs Service Agent
+      email: 12345@cloudservices.gserviceaccount.com
+      iam_email: serviceAccount:12345@cloudservices.gserviceaccount.com
+      is_primary: false
+      name: cloudservices
+      role: null
+    cloudsvc:
+      api: null
+      display_name: Google APIs Service Agent
+      email: 12345@cloudservices.gserviceaccount.com
+      iam_email: serviceAccount:12345@cloudservices.gserviceaccount.com
+      is_primary: false
+      name: cloudservices
+      role: null
+    compute:
+      api: compute.googleapis.com
+      display_name: Compute Engine Service Agent
+      email: service-12345@compute-system.iam.gserviceaccount.com
+      iam_email: serviceAccount:service-12345@compute-system.iam.gserviceaccount.com
+      is_primary: false
+      name: compute-system
+      role: roles/compute.serviceAgent
+    compute-system:
+      api: compute.googleapis.com
+      display_name: Compute Engine Service Agent
+      email: service-12345@compute-system.iam.gserviceaccount.com
+      iam_email: serviceAccount:service-12345@compute-system.iam.gserviceaccount.com
+      is_primary: false
+      name: compute-system
+      role: roles/compute.serviceAgent
+    compute-usage:
+      api: compute.googleapis.com
+      display_name: Compute Usage Export Service Agent
+      email: service-12345@gcp-sa-compute-usage.iam.gserviceaccount.com
+      iam_email: serviceAccount:service-12345@gcp-sa-compute-usage.iam.gserviceaccount.com
+      is_primary: false
+      name: compute-usage
+      role: null
+  services:
+  - compute.googleapis.com
+  sink_writer_identities: {}
+  tag_keys: {}
+  tag_values: {}
+  workload_identity_pool_ids: {}
+  workload_identity_provider_ids: {}
+  workload_identity_providers: {}

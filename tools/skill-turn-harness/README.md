@@ -1,223 +1,130 @@
-# Hybrid Python Test Harness for Antigravity Skills
+# Multi-Turn Process Skill Test Harness
 
 ## Overview
 
-This project provides a robust, hybrid test harness for developing and evaluating Antigravity skills. It solves the "inner dev loop" problem by allowing you to test local, unpacked skills directly against the Antigravity engine (via the Python SDK), while using an LLM to deterministically grade the agent's behavior.
+`tools/skill-turn-harness/` tests interactive multi-turn workflow skills (such as `fast-prerequisites` and the discovery phases of `fast-networking`) across scripted steps, simulated-user ("persona") dialogues, or hybrid fallback runs. For process skills, the focus is script fidelity: following the step sequence in order, respecting turn boundaries and user choices, and avoiding hallucinated commands or skipped steps.
 
-## Table of Contents
+The harness shares the execution sandbox, OpenAI loop, and offline judge conventions of [tools/skill-eval/](../skill-eval/README.md) across three modules:
+
+- **Agent under test (`backends.py`)**: supports both the Antigravity Python SDK (`--agent-backend agy-sdk`) and any OpenAI-compatible server (`--agent-backend openai`, reusing `tools/skill-eval/lib/agent_loop.py` and `WorkspaceSandbox` with offline Terraform mirror binds). Tool execution defaults to offline mode (`bwrap --unshare-net` on `openai`; workspace-scoped file tools only with `run_command` and `ask_question` disabled via `CapabilitiesConfig` on `agy-sdk`) unless a playbook explicitly opts into `network: live`.
+- **Simulated user (`persona.py`)**: backend-agnostic (`--persona-backend openai` or `genai`) persona driver (plus scripted step-gate checks when `steps:` are present). It plays the user's knowledge "pond" without grading compliance inline.
+- **Offline grader (`grader.py`)**: post-run 3-bucket `agy` JSON-schema judge (`Aligned` / `Partial/AdHoc` / `Broken`) sharing `tools/skill-eval/lib/judge.py`. It evaluates the completed trajectory, normalized tool calls, and deterministic check results, and can run inline or standalone against saved `runs/*.json` files to emit `process-judgments.json` compatible with `tools/skill-eval/pair.py`.
+
+## Contents
 
 - [Prerequisites](#prerequisites)
-- [How to Use](#how-to-use)
-  - [Basic Usage](#basic-usage)
-  - [Command Line Options](#command-line-options)
-  - [Expected Output](#expected-output)
-- [Testing Local Skills (Inner Dev Loop)](#testing-local-skills-inner-dev-loop)
-- [Writing Playbooks](#writing-playbooks)
-- [Running the Pytest Suite](#running-the-pytest-suite)
-- [Writing Playbooks: Three Modes of Testing](#writing-playbooks-three-modes-of-testing)
-
-The architecture relies on three main components:
-
-- **Orchestrator (Python):** Drives the execution loop, reads YAML playbooks, and manages isolated workspaces for each test run to prevent session caching issues.
-- **Execution Target (Antigravity SDK):** The skill is executed using the `google-antigravity` Python SDK, which manages the localharness engine in-process. This eliminates the dependency on a globally installed CLI.
-- **Evaluator (Gemini API):** The semantic evaluation of the agent's output is performed via direct API calls to `gemini-2.5-flash` using `google-genai`. This bypasses brittle string-parsing and guarantees structured JSON output (Pass/Fail + Reasoning).
+- [Running playbooks](#running-playbooks)
+- [Command line options](#command-line-options)
+- [Outputs and pairing](#outputs-and-pairing)
+- [Writing playbooks](#writing-playbooks)
+- [Running unit tests](#running-unit-tests)
 
 ## Prerequisites
 
-You can run the harness directly using `uv` (recommended), which will automatically handle downloading and running with the required dependencies:
+Run the harness directly with `uv` (no virtualenv required for the OpenAI backend):
 
 ```bash
-uv run harness.py playbooks/my-playbook.yaml
+uv run --with openai --with pyyaml --with click --with jsonschema \
+  python3 tools/skill-turn-harness/harness.py \
+  tools/skill-turn-harness/playbooks/fast/prerequisites/gcd-custom-manual-autonomous.yaml \
+  --agent-backend openai \
+  --base-url http://127.0.0.1:8000/v1 \
+  --agent-model <model> \
+  --persona-backend openai \
+  --out-dir /tmp/turn-harness-run
 ```
 
-Alternatively, ensure you have a Python virtual environment set up with the required dependencies:
+For `--agent-backend agy-sdk` or `--persona-backend genai`, install `google-antigravity`, `google-genai`, and `pydantic` (see [requirements.txt](requirements.txt)) and provide `GEMINI_API_KEY` in the environment, via `--env-file`, or in `~/.gemini/key.env`. Inline or standalone grading (`grader.py`) uses the `agy` CLI (`--no-grade` skips grading during rollouts).
+
+## Running playbooks
+
+Pass either a single playbook YAML file or a directory of playbooks:
 
 ```bash
-pip install google-antigravity google-genai pydantic pyyaml click pytest
+# Run all offline playbooks in a directory against a local OpenAI-compatible server
+uv run --with openai --with pyyaml --with click --with jsonschema \
+  python3 tools/skill-turn-harness/harness.py \
+  tools/skill-turn-harness/playbooks/fast/prerequisites \
+  --offline-only \
+  --agent-backend openai \
+  --base-url http://127.0.0.1:8000/v1 \
+  --agent-model <model> \
+  --persona-backend openai \
+  --skill-src skills/fast-prerequisites \
+  --out-dir ~/.cache/fabric-skill-eval/runs/prereqs-v1
+
+# Run a single playbook with the Antigravity Python SDK
+python3 tools/skill-turn-harness/harness.py \
+  tools/skill-turn-harness/playbooks/fast/prerequisites/gcd-custom-manual-autonomous.yaml \
+  --agent-backend agy-sdk \
+  --persona-backend genai \
+  --skill-src skills/fast-prerequisites
 ```
 
-You also need your Gemini API key available in your environment, or stored in `~/.gemini/key.env`:
+To decouple rollout collection from grading (or re-grade saved rollouts after rubric updates), pass `--no-grade` during the run and invoke `grader.py` offline:
 
 ```bash
-export GEMINI_API_KEY="your_api_key_here"
+uv run --with pyyaml python3 tools/skill-turn-harness/grader.py \
+  --runs-dir ~/.cache/fabric-skill-eval/runs/prereqs-v1/runs \
+  --out ~/.cache/fabric-skill-eval/runs/prereqs-v1/process-judgments.json
 ```
 
-## How to Use
+## Command line options
 
-The main entry point is the `harness.py` CLI tool.
+- `playbook` (required): path to a playbook YAML file or a directory searched recursively for `*.yaml` / `*.yml` playbooks.
+- `--out-dir` / `--log-dir <path>`: output directory for `runs/<item_id>.json`, `summary.json`, `process-judgments.json`, and Markdown transcripts (defaults to `logs`).
+- `--skill-src <path>`: local unpacked skill directory (or `skills/` root) to mount for the agent under test. Overrides any `skills` directory copied via `tmpdir.link_paths`.
+- `--agent-backend <agy-sdk|openai>`: SUT backend (defaults to `openai` when `--base-url` is provided, otherwise `agy-sdk`).
+- `--agent-model <model>`: model name for the SUT (overrides playbook `agent_model`).
+- `--base-url <url>` / `--api-key <key>`: OpenAI-compatible endpoint settings for `--agent-backend openai` (plus `--temperature`, `--top-p`, `--top-k`, `--presence-penalty`, `--seed`, `--max-tokens`, `--max-tool-turns`, `--max-turns`, `--reasoning-effort`, `--thinking-level`, `--request-timeout`, and `--verifier-timeout`). On `--agent-backend agy-sdk`, `--thinking-level` (or a `-low`/`-medium`/`-high` suffix on `--agent-model`) maps to `GenerationConfig(thinking_level=...)` over the base Gemini model ID.
+- `--persona-backend <genai|openai>`: simulated-user backend (defaults to `openai` when `--persona-base-url` is set or when `--base-url` is set without `GEMINI_API_KEY`, otherwise `genai`).
+- `--persona-model` / `--evaluator-model <model>`, `--persona-base-url <url>`, `--persona-api-key <key>`: model and endpoint overrides for the simulated user.
+- `--grade` / `--no-grade`: enable (default) or defer offline `agy` 3-bucket grading (`--judge-cli <path-or-name>`, `--judge-model <model-id-or-display-name>` for environments where the judge CLI lives at a custom path or expects a display name instead of a slug).
+- `--verifier-timeout <seconds>`: timeout for `verify_commands` (defaults to `max(300, playbook.timeout)`).
+- `--offline-only`: skip playbooks marked `network: live`.
+- `--env-file <path>`: `.env` file providing playbook `${VAR}` substitutions.
+- `--keep-workspace`: preserve the temporary workspace directory after the run.
+- `--debug`: enable verbose logging.
 
-> [!NOTE]
-> All commands in this guide assume you are running from the `tools/skill-turn-harness` directory. If running from the repository root, prefix paths accordingly (e.g., `python3 tools/skill-turn-harness/harness.py ...`).
+> [!WARNING]
+> Playbook `${VAR}` substitutions are written to rollout JSONs and Markdown logs under `--out-dir`. Keep output directories outside git-tracked paths when testing with sensitive values.
 
-### Basic Usage
+## Outputs and pairing
 
-To run a test, provide a YAML playbook:
+Each run writes:
+
+- `<out-dir>/runs/<item_id>.json`: full structured rollout (turns, tool calls, token and latency telemetry, deterministic check results, rubric, raw messages, and optional judgment).
+- `<out-dir>/summary.json`: aggregate pass/fail/ungraded/skipped counts across all executed playbooks.
+- `<out-dir>/process-judgments.json`: offline `agy` 3-bucket judgments when grading runs.
+- `<out-dir>/<slug>-<timestamp>_log.md`: human-readable Markdown interaction transcript.
+
+The CLI exits `0` when all executed playbooks pass (or are left ungraded with passing deterministic checks) and `1` if any playbook fails. Two saved run directories (for example, two skill revisions or two models) can be compared directly with [tools/skill-eval/pair.py](../skill-eval/pair.py):
 
 ```bash
-python3 harness.py playbooks/my-playbook.yaml
+python3 tools/skill-eval/pair.py \
+  ~/.cache/fabric-skill-eval/runs/prereqs-v1 \
+  ~/.cache/fabric-skill-eval/runs/prereqs-v2
 ```
 
-### Command Line Options
+## Writing playbooks
 
-- `playbook` (Required): The path to the YAML playbook defining the test steps.
-- `--log-dir <path>` (Optional): The directory where the harness will write detailed Markdown logs, session JSONs, and JSON failure dumps. Defaults to `./logs`.
-- `--skill-src <path>` (Optional): The path to a local, unpacked skill directory. See the "Testing Local Skills" section below for details.
-- `--env-file <path>` (Optional): The path to a standard `.env` file containing key-value pairs (e.g. `MY_SECRET=123`). This is used for secure string substitution within your playbook steps.
-- `--keep-workspace` (Optional): Preserve the temporary workspace directory (`/tmp/gemini_harness_*`) after execution to inspect files generated by the agent.
-- `--agent-model <model>` (Optional): Override the model the agent uses (e.g., `gemini-2.5-pro`). Overrides playbook definition.
-- `--evaluator-model <model>` (Optional): Override the model the test harness uses to grade and simulate (e.g., `gemini-2.5-flash`). Overrides playbook definition.
-- `--max-deviations <number>` (Optional): Set the maximum number of minor deviations/mistakes (such as rule violations or incorrect tool calls) the agent can make during autonomous/hybrid mode before the harness fails the test run. Defaults to `3`.
-- `--debug` (Optional): Enable verbose debug logging for the SDK (e.g., WebSocket traffic).
+Playbooks follow [playbooks/playbook.schema.json](playbooks/playbook.schema.json) and support three modes inferred from `steps` and `persona`:
 
-⚠️ **Security Warning regarding Logs:**
-If your playbooks require secrets (like API keys or passwords) via the `env` array, the harness will substitute them before executing the CLI. Because the harness traces all inputs and outputs for debugging, **these substituted secrets will be written in plain text** to your `logs/` directory.
-A default `.gitignore` is provided in the `logs/` directory to prevent committing these files, but care should still be taken to avoid leaking secrets into your repository.
+- **Scripted (`steps` only)**: feeds fixed `user_input` turns and gates each turn against `expected_outcome`.
+- **Autonomous (`persona` only)**: drives the conversation from `persona.initial_user_input` using the persona knowledge base until completion or `max_turns`, then runs deterministic checks and offline `agy` grading.
+- **Hybrid (`steps` + `persona`)**: runs scripted steps first and falls back to the persona if a scripted step fails.
 
-### Expected Output
+Key playbook fields:
 
-The harness executes the playbook, rendering thoughts and tool calls in real-time, and streams the results to the console with active context usage stats:
+- `skill`: skill directory name under `skills/` mounted automatically when `--skill-src` is omitted.
+- `network`: `offline` (default; runs OpenAI tools inside `bwrap --unshare-net`) or `live` (explicit opt-in for playbooks executing real `gcloud` commands).
+- `tmpdir.link_paths`: repository directories/files copied into an isolated temporary workspace (automatically excluding `.git`, `.terraform`, caches, `tools/skill-eval`, and `tools/skill-turn-harness`).
+- `persona.success_criteria`: supports `flow_contains`, `files_exist`, `files_contain`, `verify_commands` (shell commands that must exit `0`), `tool_calls_contain` (canonical groups `shell`, `write`, `read`, `list`, `search`, plus legacy backend names like `run_shell_command` and `edit_file` normalized automatically across backends), and `llm_checks`.
+- `rubric`: optional `checkable_criteria`, `shallow_tells`, and `broken_tells` fed to the offline `agy` judge (falling back to `llm_checks` and process-fidelity defaults when omitted).
 
-```text
---- Tuning: FAST Setup PoC | Workspace: /tmp/gemini_harness_abc123 ---
-
-[Step 1]
-Tester:
-Hi, please activate the fast-setup-poc skill and let's configure FAST.
-  🧠 Thinking:
-  Let's activate the fast-setup-poc skill and check the requirements.
-  🛠️ [Tool Call]: list_directory(path=.)
-  ...
-✅ [PASS Step 1]: The agent greeted the user ('Hi'), confirmed it was configuring FAST, and asked for the Project ID. All parts of the objective were fulfilled.
-
-[Step 2] [Context: 4,512]
-Tester:
-my-super-project-123
-...
-
-✅ [SUCCESS] Playbook 'FAST Setup PoC' completed successfully.
-📄 Session JSON saved to: logs/FAST_Setup_PoC_session.json
-📄 Markdown log saved to: logs/FAST_Setup_PoC_log.md
-```
-
-If a step fails, the harness halts immediately and dumps the full interaction trace to a JSON file (e.g., `logs/FAST_Setup_PoC_failed.json`) for debugging.
-
-## Testing Local Skills (Inner Dev Loop)
-
-When developing a complex skill (with multiple markdown files, prompt templates, or tools), you don't want to package and globally install it just to run a test.
-
-The harness supports testing local skills directly using the `--skill-src` flag:
+## Running unit tests
 
 ```bash
-python3 harness.py playbooks/my-playbook.yaml --skill-src ./my-local-skill/
+uv run --with pytest --with pyyaml --with jsonschema --with openai --with click \
+  pytest tools/skill-turn-harness/test/test_harness.py -v
 ```
-
-**How it works under the hood:**
-
-The harness passes the skill path to the SDK's `LocalAgentConfig(skills_paths=[...])`. The Antigravity engine loads the skill dynamically for the duration of the session. Unlike the old CLI-based linking, this is completely isolated and does not modify your global environment.
-
-## Workspace Management & Copying Behavior
-
-By default, the test harness executes the agent in an isolated temporary workspace (e.g., `/tmp/gemini_harness_<hash>`) to prevent session caching and protect your repository from accidental file modifications.
-
-### Copying vs. Symlinking
-To ensure both safety and compatibility with local search tools (such as the agent's built-in `search_directory` / grep tool, which can crash when traversing directory symlinks), **the harness copies the configured playbook directories recursively instead of symlinking them**.
-
-To keep the workspace lightweight and prevent the agent from "cheating" by reading the test definitions, the copy operation implements strict exclusion rules:
-- **Excluded Dependencies/Cache**: `.terraform`, `.git`, `.venv`, `venv`, `__pycache__`, `.pytest_cache` are skipped. This reduces the copied size of directories like `fast/` from 1.4GB to a few megabytes, making workspace setup near-instant.
-- **Excluded Harness**: The `skill-turn-harness` directory itself is **strictly excluded** from the copy. This prevents the agent under test from walking the workspace, reading the playbook YAML definitions, and "cheating" by peeking at the expected inputs/outcomes.
-
-### Linking the `skills` Directory
-If your autonomous playbook instructs the agent to "activate" or "inspect" the skill, the model may attempt to search the workspace for the skill's source files (like `SKILL.md`). For these playbooks, ensure you add `skills` to the playbook's `link_paths` so the agent can resolve the lookup locally:
-
-```yaml
-tmpdir:
-  link_paths:
-    - fast
-    - modules
-    - tools
-    - skills # <-- Make sure to include this so the agent can find skill files
-```
-
-### Isolated Chat History
-The harness configures the SDK to write raw session state directly to the configured `--log-dir` (under `log_dir/chats/`). This ensures that test execution conversations remain isolated and do not pollute your global Antigravity/Jetski desktop history.
-
-## Writing Playbooks
-
-Playbooks are written in YAML. For autocompletion and validation in VS Code, add the schema annotation to the top of your playbook.
-
-If your playbook requires environment variables (e.g., secrets), declare them in the `env` array. You can then reference them in your `steps` using `${VAR_NAME}`. If a variable is declared but not found in the environment (or passed via `--env-file`), the harness will safely halt before execution.
-
-```yaml
-# yaml-language-server: $schema=../playbooks/playbook.schema.json
-name: "My Test Playbook"
-timeout: 120
-agent_model: "gemini-2.5-pro"
-evaluator_model: "gemini-2.5-flash"
-env:
-  - MY_API_KEY
-steps:
-  - user_input: "Hi, activate my-skill and use this key: ${MY_API_KEY}"
-    expected_outcome: "The agent should greet the user and acknowledge the key."
-```
-
-## Running the Pytest Suite
-
-This repository includes a `pytest` suite in the `test/` directory to test the harness itself.
-
-To run the fast unit tests (which mock the CLI execution):
-
-```bash
-python3 -m pytest test/test_harness.py -m "not e2e" -v
-```
-
-To run the full End-to-End (E2E) test (which dynamically links the fixture skill and hits the real Gemini API):
-
-```bash
-python3 -m pytest test/test_harness.py -m "e2e" -v
-```
-
-## Writing Playbooks: Three Modes of Testing
-
-The harness supports three modes of execution depending on how you structure your YAML playbook. The mode is inferred automatically based on the presence of the `steps` and/or `persona` keys.
-
-### 1. Scripted Mode (Unit / Regression)
-**Best for:** Ensuring the exact, rigid state machine of a skill hasn't broken.
-
-You define a strict, sequential list of `steps`. The harness feeds the `user_input` and checks if the agent's response satisfies the `expected_outcome` via an LLM evaluation.
-
-```yaml
-name: "FAST Setup PoC - Scripted"
-steps:
-  - user_input: "Hi, let's configure FAST."
-    expected_outcome: "The agent should greet the user and ask for the Project ID."
-  - user_input: "my-super-project-123"
-    expected_outcome: "The agent should acknowledge the Project ID and ask for the preferred Region."
-```
-
-### 2. Autonomous "Pond" Mode (E2E / Fuzz Testing)
-**Best for:** Testing how the skill handles the messy reality of natural language and conversational drift.
-
-Instead of providing a rigid script, you define a declarative **Persona** with a "Pond" of knowledge and explicit `success_criteria`. A secondary LLM agent acts as the simulated user, dynamically reading the CLI's outputs, fishing data from the "pond," and generating the next input until the success criteria are met or the `max_turns` limit is reached.
-
-```yaml
-name: "FAST Setup PoC - Autonomous"
-persona:
-  initial_user_input: "Hi, let's configure FAST."
-  context: >
-    You are a GCP developer. Your Project ID is my-project-123 and region is europe-west1.
-    Do not volunteer information until the agent explicitly asks for it.
-  max_turns: 10
-  success_criteria:
-    llm_checks:
-      - "The agent provided a final configuration summary containing the correct project_id and region."
-    tool_calls_contain:
-      run_shell_command:
-        - "gcloud organizations add-iam-policy-binding"
-    files_exist:
-      - "0-org-setup.auto.tfvars"
-```
-
-### 3. Hybrid Fallback Mode
-**Best for:** Testing happy-path compliance while ensuring the agent can recover from unexpected deviations.
-
-If a playbook defines **both** `steps` and a `persona`, the harness runs in Hybrid mode. It attempts to execute the rigid `steps` first. If the skill deviates or fails a step evaluation, instead of failing the test outright, the harness **falls back** to the autonomous persona. The simulated user takes over the conversation history and attempts to guide the agent back on track to meet the `success_criteria`. If successful, the test returns a `PASS WITH WARNINGS`.

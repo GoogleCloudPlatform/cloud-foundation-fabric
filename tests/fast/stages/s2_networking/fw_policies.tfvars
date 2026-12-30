@@ -26,6 +26,9 @@ storage_buckets = {
   "iac-0/iac-outputs" = "test"
 }
 context = {
+  cidr_ranges = {
+    rfc1918-172 = "172.16.0.0/12"
+  }
   locations = {
     region1 = "europe-west1"
   }

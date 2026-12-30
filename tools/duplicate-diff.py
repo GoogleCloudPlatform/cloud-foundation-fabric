@@ -104,6 +104,11 @@ duplicates = [
         "modules/project/variables-model-armor.tf",
     ],
     [
+        "modules/organization/variables-scc.tf",
+        "modules/folder/variables-scc.tf",
+        "modules/project/variables-scc.tf",
+    ],
+    [
         "modules/folder/schemas/pam-entitlements.schema.json",
         "modules/project/schemas/pam-entitlements.schema.json",
         "modules/organization/schemas/pam-entitlements.schema.json",
@@ -120,6 +125,13 @@ duplicates = [
         "fast/stages/2-security/schemas/project.schema.json",
     ],
     [
+        "fast/stages/0-org-setup/schemas/scc-mute-config.schema.json",
+        "modules/folder/schemas/scc-mute-config.schema.json",
+        "modules/project/schemas/scc-mute-config.schema.json",
+        "modules/organization/schemas/scc-mute-config.schema.json",
+    ],
+    [
+        "fast/stages/0-org-setup/schemas/scc-sha-custom-modules.schema.json",
         "modules/folder/schemas/scc-sha-custom-modules.schema.json",
         "modules/project/schemas/scc-sha-custom-modules.schema.json",
         "modules/organization/schemas/scc-sha-custom-modules.schema.json",

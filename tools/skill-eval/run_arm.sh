@@ -14,7 +14,8 @@
 # limitations under the License.
 #
 # Uniform arm wrapper for tools/skill-eval/.
-# Logs GPU clocks, free -g, and a 30s thermal CSV beside runs/<arm>/ when available.
+# Writes arm artifacts under ${FABRIC_SKILL_EVAL_RUNS_DIR:-${FABRIC_SKILL_EVAL_CACHE_DIR:-$HOME/.cache/fabric-skill-eval}/runs}/<arm>/
+# and logs GPU clocks, free -g, and a 30s thermal CSV there when available.
 #
 # usage:
 #   tools/skill-eval/run_arm.sh <arm-label> [eval_runner.py args...]
@@ -38,7 +39,8 @@ if [ ! -f "$RUNNER_PY" ]; then
   exit 2
 fi
 
-OUT="$EVALS_ROOT/runs/$ARM"
+RUNS_ROOT="${FABRIC_SKILL_EVAL_RUNS_DIR:-${FABRIC_SKILL_EVAL_CACHE_DIR:-$HOME/.cache/fabric-skill-eval}/runs}"
+OUT="$RUNS_ROOT/$ARM"
 mkdir -p "$OUT"
 THERM="$OUT/thermal-$(date +%Y%m%d-%H%M).csv"
 echo "time,gpu_temp_c,power_w,sm_mhz,gpu_util,throttle,acpi_max_c,nvme_c" > "$THERM"
@@ -55,7 +57,7 @@ TPID=$!
 trap 'kill "$TPID" 2>/dev/null' EXIT
 
 clocks=$(nvidia-smi --query-gpu=clocks.sm --format=csv,noheader 2>/dev/null || echo "n/a")
-echo "=== start $(date +%FT%T); arm=$ARM; clocks $clocks; free: $(free -g | sed -n 2p)"
+echo "=== start $(date +%FT%T); arm=$ARM; out=$OUT; clocks $clocks; free: $(free -g | sed -n 2p)"
 uv run --no-project --with pyyaml --with jsonschema --with openai python3 "$RUNNER_PY" \
   --manifest "$MANIFEST" \
   --resume \

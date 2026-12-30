@@ -28,3 +28,8 @@ tests:
       - fast_inputs.yaml
     extra_dirs:
       - ../../../tests/fast/stages/s2_project_factory/data-fast-inputs
+  output_files:
+    inventory:
+      - output_files.yaml
+    extra_dirs:
+      - ../../../tests/fast/stages/s2_project_factory/data-output-files

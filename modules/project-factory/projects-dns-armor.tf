@@ -15,7 +15,6 @@
  */
 
 resource "google_network_security_dns_threat_detector" "dns_threat_detector" {
-  provider = google-beta
   for_each = {
     for k, v in local.projects_input : k => v
     if try(v.dns_threat_detector.enabled, false)

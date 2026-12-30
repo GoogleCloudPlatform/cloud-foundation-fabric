@@ -35,6 +35,11 @@ locals {
       for kk, vv in v : "${local._ctx_p}${k}:${kk}" => vv
     } if !endswith(k, "_vars")
   }
+  encryption_key = (
+    var.encryption_key == null
+    ? null
+    : lookup(local.ctx.kms_keys, var.encryption_key, var.encryption_key)
+  )
   has_deployment_spec = (
     var.agent_runtime_config.container_concurrency != null ||
     var.agent_runtime_config.max_instances != null ||
@@ -77,7 +82,16 @@ resource "google_storage_bucket" "default" {
   project                     = local.project_id
   location                    = local.location
   uniform_bucket_level_access = var.bucket_config.uniform_bucket_level_access
+  public_access_prevention    = "enforced"
   force_destroy               = !var.enable_deletion_protection
+
+  dynamic "encryption" {
+    for_each = local.encryption_key == null ? [] : [""]
+
+    content {
+      default_kms_key_name = local.encryption_key
+    }
+  }
 }
 
 resource "google_storage_bucket_object" "dependencies" {

@@ -1,0 +1,129 @@
+{
+  "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/networks/prod-landing-0": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "compute.googleapis.com/Network",
+    "name": "//compute.googleapis.com/projects/acme-prod-net-landing-0/global/networks/prod-landing-0",
+    "resource": {
+      "data": {
+        "autoCreateSubnetworks": false,
+        "creationTimestamp": "2023-01-27T12:19:18.407-08:00",
+        "description": "Terraform-managed.",
+        "id": "8100000000000000005",
+        "mtu": 1500,
+        "name": "prod-landing-0",
+        "networkFirewallPolicyEnforcementOrder": "AFTER_CLASSIC_FIREWALL",
+        "routingConfig": {
+          "bgpBestPathSelectionMode": "LEGACY",
+          "routingMode": "GLOBAL"
+        },
+        "selfLink": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/networks/prod-landing-0",
+        "selfLinkWithId": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/networks/8100000000000000099",
+        "subnetworks": [
+          "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/net"
+        ]
+      },
+      "discoveryDocumentUri": "https://www.googleapis.com/discovery/v1/apis/compute/v1/rest",
+      "discoveryName": "Network",
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000010",
+      "version": "v1"
+    },
+    "updateTime": "2026-11-27T11:05:11.747436Z"
+  },
+  "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/net": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "compute.googleapis.com/Subnetwork",
+    "name": "//compute.googleapis.com/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/net",
+    "resource": {
+      "data": {
+        "creationTimestamp": "2023-03-11T00:14:05.487-08:00",
+        "description": "Terraform-managed.",
+        "enableFlowLogs": false,
+        "fingerprint": "synthetic-etag",
+        "gatewayAddress": "10.0.8.1",
+        "id": "8100000000000000015",
+        "ipCidrRange": "10.0.8.0/24",
+        "logConfig": {
+          "aggregationInterval": "INTERVAL_5_SEC",
+          "enable": false,
+          "flowSampling": 1,
+          "metadata": "INCLUDE_ALL_METADATA"
+        },
+        "name": "net",
+        "network": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/networks/prod-landing-0",
+        "privateIpGoogleAccess": true,
+        "privateIpv6GoogleAccess": "DISABLE_GOOGLE_ACCESS",
+        "purpose": "PRIVATE",
+        "region": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8",
+        "selfLink": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/regions/europe-west8/subnetworks/net",
+        "stackType": "IPV4_ONLY"
+      },
+      "discoveryDocumentUri": "https://www.googleapis.com/discovery/v1/apis/compute/v1/rest",
+      "discoveryName": "Subnetwork",
+      "location": "europe-west8",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000010",
+      "version": "v1"
+    },
+    "updateTime": "2025-11-21T08:37:42.419590Z"
+  },
+  "//networkconnectivity.googleapis.com/projects/acme-prod-net-landing-0/locations/global/hubs/core-hub": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "networkconnectivity.googleapis.com/Hub",
+    "name": "//networkconnectivity.googleapis.com/projects/acme-prod-net-landing-0/locations/global/hubs/core-hub",
+    "resource": {
+      "data": {
+        "createTime": "2026-01-10T08:00:00Z",
+        "description": "Core enterprise NCC hub.",
+        "name": "projects/acme-prod-net-landing-0/locations/global/hubs/core-hub",
+        "presetTopology": "MESH",
+        "routingVpcs": [
+          {
+            "uri": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/networks/prod-landing-0"
+          }
+        ],
+        "state": "ACTIVE",
+        "uniqueId": "8200000000000000001"
+      },
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000010",
+      "version": "v1"
+    }
+  },
+  "//networkconnectivity.googleapis.com/projects/acme-prod-net-landing-0/locations/global/spokes/spoke-landing-0": {
+    "ancestors": [
+      "projects/200000000010",
+      "folders/100000000001",
+      "organizations/123456789012"
+    ],
+    "assetType": "networkconnectivity.googleapis.com/Spoke",
+    "name": "//networkconnectivity.googleapis.com/projects/acme-prod-net-landing-0/locations/global/spokes/spoke-landing-0",
+    "resource": {
+      "data": {
+        "createTime": "2026-01-10T08:05:00Z",
+        "description": "Landing VPC spoke.",
+        "hub": "https://networkconnectivity.googleapis.com/v1/projects/acme-prod-net-landing-0/locations/global/hubs/core-hub",
+        "linkedVpcNetwork": {
+          "uri": "https://www.googleapis.com/compute/v1/projects/acme-prod-net-landing-0/global/networks/prod-landing-0"
+        },
+        "name": "projects/acme-prod-net-landing-0/locations/global/spokes/spoke-landing-0",
+        "state": "ACTIVE",
+        "uniqueId": "8200000000000000002"
+      },
+      "location": "global",
+      "parent": "//cloudresourcemanager.googleapis.com/projects/200000000010",
+      "version": "v1"
+    }
+  }
+}

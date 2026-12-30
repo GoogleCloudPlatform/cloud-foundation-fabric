@@ -28,9 +28,11 @@
   - **nics**: *array*
     - items: *reference([nic](#refs-nic))*
   - **metadata**: *object*
-  - **confidential_compute**: *boolean*
+  - **confidential_compute**: *string*
+    <br>*enum: ['SEV', 'SEV_SNP']*
   - **encryption**: *object*
   - **scheduling_config**: *reference([scheduling_config](#refs-scheduling_config))*
+  - **service_account**: *(object|null)*
   - **shielded_config**: *object*
 - **scheduling_config**<a name="refs-scheduling_config"></a>: *object*
   <br>*additional properties: false*
@@ -47,6 +49,11 @@
   - **min_node_cpus**: *number*
   - **node_affinities**: *object*
     <br>*additional properties: object*
+    - *object*
+      <br>*additional properties: false*
+      - **in**: *boolean*
+      - ⁺**values**: *array*
+        - items: *string*
   - **on_host_maintenance**: *string*
     <br>*enum: ['MIGRATE', 'TERMINATE']*
   - **provisioning_model**: *string*

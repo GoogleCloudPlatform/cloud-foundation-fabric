@@ -37,7 +37,6 @@ locals {
 }
 
 resource "google_compute_network_attachment" "default" {
-  provider              = google-beta
   for_each              = local.network_attachments
   name                  = each.key
   project               = local.project_id

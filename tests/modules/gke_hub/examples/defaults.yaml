@@ -36,7 +36,21 @@ values:
         management: null
         version: v1
       mesh: []
-      policycontroller: []
+      policycontroller:
+      - policy_controller_hub_config:
+        - constraint_violation_limit: null
+          deployment_configs:
+          - component: admission
+            container_resources: []
+            pod_toleration: []
+            replica_count: 2
+          exemptable_namespaces: null
+          install_spec: INSTALL_SPEC_ENABLED
+          log_denies_enabled: null
+          mutation_enabled: null
+          policy_content: []
+          referential_rules_enabled: null
+        version: v1.17.3
     labels: null
     location: global
     name: configmanagement
@@ -68,7 +82,21 @@ values:
         management: null
         version: v1
       mesh: []
-      policycontroller: []
+      policycontroller:
+      - policy_controller_hub_config:
+        - constraint_violation_limit: null
+          deployment_configs:
+          - component: admission
+            container_resources: []
+            pod_toleration: []
+            replica_count: 2
+          exemptable_namespaces: null
+          install_spec: INSTALL_SPEC_ENABLED
+          log_denies_enabled: null
+          mutation_enabled: null
+          policy_content: []
+          referential_rules_enabled: null
+        version: v1.17.3
     labels: null
     location: global
     name: servicemesh

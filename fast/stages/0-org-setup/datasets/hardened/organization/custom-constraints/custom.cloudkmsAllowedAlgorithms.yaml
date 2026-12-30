@@ -14,6 +14,9 @@
 
 # yaml-language-server: $schema=../../../../schemas/custom-constraint.schema.json
 
+# RSA_DECRYPT_OAEP_{2048,4096}_SHA1 are excluded because SHA-1 is
+# cryptographically weak, deprecated, and flagged by hardened compliance
+# baselines; keep SHA-256 and symmetric algorithms only.
 custom.cloudkmsAllowedAlgorithms:
   action_type: DENY
   condition: |-
@@ -23,9 +26,7 @@ custom.cloudkmsAllowedAlgorithms:
       'RSA_SIGN_PSS_3072_SHA256',
       'RSA_SIGN_PSS_4096_SHA256',
       'RSA_DECRYPT_OAEP_2048_SHA256',
-      'RSA_DECRYPT_OAEP_4096_SHA256',
-      'RSA_DECRYPT_OAEP_2048_SHA1',
-      'RSA_DECRYPT_OAEP_4096_SHA1'
+      'RSA_DECRYPT_OAEP_4096_SHA256'
     ] == false
   description: Ensure the algorithm for Cloud KMS keys is configured correctly
   display_name: Require Cloud KMS keys algorithm to be configured correctly

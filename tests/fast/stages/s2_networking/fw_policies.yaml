@@ -41,6 +41,7 @@ values:
       src_fqdns: null
       src_ip_ranges:
       - 10.0.0.0/8
+      - 172.16.0.0/12
       src_networks: null
       src_region_codes: null
       src_secure_tags: []
@@ -87,6 +88,8 @@ counts:
 outputs:
   host_project_ids: {}
   host_project_numbers: {}
+  network_attachment_ids: {}
+  security_policies: {}
   subnet_ips: {}
   subnet_private_nat_self_links: {}
   subnet_proxy_only_self_links: {}

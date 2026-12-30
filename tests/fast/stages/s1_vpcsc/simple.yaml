@@ -99,6 +99,7 @@ values:
     - egress_policies:
       - egress_from:
         - identities:
+          - principalSet://cloudresourcemanager.googleapis.com/folders/1234567890/type/ServiceAgent
           - user:user@fast.example.com
           identity_type: null
           source_restriction: SOURCE_RESTRICTION_DISABLED
@@ -126,6 +127,7 @@ values:
           identity_type: null
           sources:
           - access_level: '*'
+            psc_endpoint: []
             resource: null
         ingress_to:
         - operations:
@@ -141,6 +143,7 @@ values:
           identity_type: null
           sources:
           - access_level: '*'
+            psc_endpoint: []
             resource: null
         ingress_to:
         - operations:

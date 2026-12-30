@@ -23,8 +23,7 @@ variable "service_account_config" {
     email        = optional(string)
     name         = optional(string)
     roles = optional(list(string), [
-      "roles/aiplatform.user",
-      "roles/storage.objectViewer"
+      "roles/aiplatform.user"
     ])
   })
   nullable = false

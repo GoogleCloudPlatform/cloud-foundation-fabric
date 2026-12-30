@@ -32,7 +32,6 @@ locals {
 }
 
 resource "google_network_security_security_profile" "default" {
-  provider    = google-beta
   for_each    = local.security_profiles
   name        = each.key
   description = each.value.description
@@ -62,7 +61,6 @@ resource "google_network_security_security_profile" "default" {
 }
 
 resource "google_network_security_security_profile" "url_filtering" {
-  provider    = google-beta
   for_each    = local.url_filtering_profiles
   name        = "url-${each.key}"
   description = var.security_profiles[each.key].description
@@ -85,7 +83,6 @@ resource "google_network_security_security_profile" "url_filtering" {
 }
 
 resource "google_network_security_security_profile_group" "default" {
-  provider    = google-beta
   for_each    = var.security_profiles
   name        = each.key
   description = each.value.description

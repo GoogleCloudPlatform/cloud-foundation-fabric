@@ -44,7 +44,7 @@
   - **allow_all_restricted_services**: *boolean*
   - **allowed_service_patterns**: *object*
     <br>*additional properties: oneof*
-    - **None**: *(null)*
+    - *(null)*
     - *object*
       <br>*additional properties: false*
       - **x_goog_allowed_resources**: *string*

@@ -1,0 +1,184 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+values:
+  module.ilb-l7.google_compute_backend_service.default["default"]:
+    affinity_cookie_ttl_sec: null
+    backend:
+    - balancing_mode: UTILIZATION
+      capacity_scaler: 1
+      custom_metrics: []
+      description: Terraform managed.
+      group: projects/myprj/zones/europe-west1-a/instanceGroups/my-ig-ew1
+      preference: ''
+      traffic_duration: ''
+    - balancing_mode: UTILIZATION
+      capacity_scaler: 1
+      custom_metrics: []
+      description: Terraform managed.
+      group: projects/myprj/zones/europe-west4-a/instanceGroups/my-ig-ew4
+      preference: ''
+      traffic_duration: ''
+    circuit_breakers: []
+    compression_mode: null
+    connection_draining_timeout_sec: 300
+    consistent_hash: []
+    custom_metrics: []
+    custom_request_headers: null
+    custom_response_headers: null
+    deletion_policy: DELETE
+    description: Terraform managed.
+    dynamic_forwarding: []
+    edge_security_policy: null
+    enable_cdn: null
+    external_managed_migration_state: null
+    external_managed_migration_testing_percentage: null
+    iap:
+    - enabled: false
+      oauth2_client_id: null
+      oauth2_client_id_wo: null
+      oauth2_client_id_wo_version: null
+      oauth2_client_secret: null
+      oauth2_client_secret_wo: null
+      oauth2_client_secret_wo_version: null
+    ip_address_selection_policy: null
+    load_balancing_scheme: INTERNAL_MANAGED
+    locality_lb_policies: []
+    locality_lb_policy: null
+    max_stream_duration: []
+    name: ilb-test-default
+    network_pass_through_lb_traffic_policy: []
+    outlier_detection: []
+    params: []
+    project: project-id
+    protocol: HTTPS
+    security_policy: null
+    security_settings: []
+    service_lb_policy: null
+    strong_session_affinity_cookie: []
+    timeouts: null
+    tls_settings: []
+  module.ilb-l7.google_compute_global_forwarding_rule.forwarding_rules["europe-west1"]:
+    allow_psc_global_access: null
+    backend_service: null
+    deletion_policy: DELETE
+    description: Terraform managed.
+    external_managed_backend_bucket_migration_state: null
+    external_managed_backend_bucket_migration_testing_percentage: null
+    ip_protocol: TCP
+    ip_version: null
+    labels: null
+    load_balancing_scheme: INTERNAL_MANAGED
+    metadata_filters: []
+    name: ilb-test-europe-west1
+    network: https://www.googleapis.com/compute/v1/projects/xxx/global/networks/aaa
+    no_automate_dns_zone: null
+    port_range: '443'
+    project: project-id
+    source_ip_ranges: null
+    subnetwork: subnet_self_link
+    timeouts: null
+  module.ilb-l7.google_compute_global_forwarding_rule.forwarding_rules["europe-west4"]:
+    allow_psc_global_access: null
+    backend_service: null
+    deletion_policy: DELETE
+    description: Terraform managed.
+    external_managed_backend_bucket_migration_state: null
+    external_managed_backend_bucket_migration_testing_percentage: null
+    ip_protocol: TCP
+    ip_version: null
+    labels: null
+    load_balancing_scheme: INTERNAL_MANAGED
+    metadata_filters: []
+    name: ilb-test-europe-west4
+    network: https://www.googleapis.com/compute/v1/projects/xxx/global/networks/aaa
+    no_automate_dns_zone: null
+    port_range: '443'
+    project: project-id
+    source_ip_ranges: null
+    subnetwork: subnet_self_link
+    timeouts: null
+  module.ilb-l7.google_compute_health_check.default["default"]:
+    check_interval_sec: 5
+    deletion_policy: DELETE
+    description: Terraform managed.
+    grpc_health_check: []
+    grpc_tls_health_check: []
+    healthy_threshold: 2
+    http2_health_check: []
+    http_health_check:
+    - host: null
+      port: null
+      port_name: null
+      port_specification: USE_SERVING_PORT
+      proxy_header: NONE
+      request_path: /
+      response: null
+    https_health_check: []
+    name: ilb-test-default
+    project: project-id
+    source_regions: null
+    ssl_health_check: []
+    tcp_health_check: []
+    timeout_sec: 5
+    timeouts: null
+    unhealthy_threshold: 2
+  module.ilb-l7.google_compute_ssl_policy.default[0]:
+    custom_features: null
+    deletion_policy: DELETE
+    description: Terraform managed.
+    min_tls_version: TLS_1_2
+    name: ilb-test
+    post_quantum_key_exchange: null
+    profile: MODERN
+    project: project-id
+    timeouts: null
+  module.ilb-l7.google_compute_target_https_proxy.default[0]:
+    certificate_manager_certificates:
+    - projects/myprj/locations/global/certificates/certificate
+    certificate_map: null
+    deletion_policy: DELETE
+    description: Terraform managed.
+    http_keep_alive_timeout_sec: null
+    name: ilb-test
+    project: project-id
+    quic_override: NONE
+    server_tls_policy: null
+    ssl_certificates: null
+    timeouts: null
+  module.ilb-l7.google_compute_url_map.default:
+    default_custom_error_response_policy: []
+    default_route_action: []
+    default_url_redirect: []
+    deletion_policy: DELETE
+    description: Terraform managed.
+    header_action: []
+    host_rule: []
+    name: ilb-test
+    path_matcher: []
+    project: project-id
+    test: []
+    timeouts: null
+
+counts:
+  google_compute_backend_service: 1
+  google_compute_global_forwarding_rule: 2
+  google_compute_health_check: 1
+  google_compute_ssl_policy: 1
+  google_compute_target_https_proxy: 1
+  google_compute_url_map: 1
+  modules: 1
+  resources: 7
+
+outputs: {}

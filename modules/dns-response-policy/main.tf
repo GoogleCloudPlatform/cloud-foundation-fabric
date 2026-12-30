@@ -46,7 +46,6 @@ locals {
 }
 
 resource "google_dns_response_policy" "default" {
-  provider             = google-beta
   count                = var.policy_create ? 1 : 0
   project              = local.project_id
   description          = var.description

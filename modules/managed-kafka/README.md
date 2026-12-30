@@ -79,7 +79,7 @@ module "kafka-cluster-with-topics" {
 
 ## Cluster with Kafka Connect
 
-This example demonstrates creating a Kafka cluster, a Kafka Connect cluster, and a connector. Note that Connect resources require the `google-beta` provider.
+This example demonstrates creating a Kafka cluster, a Kafka Connect cluster, and a connector.
 
 ```hcl
 

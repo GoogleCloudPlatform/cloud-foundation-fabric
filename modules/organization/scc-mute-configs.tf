@@ -27,7 +27,8 @@ locals {
     k => {
       description = try(v.description, null)
       filter      = v.filter
-      type        = try(v.type, "DYNAMIC")
+      location    = coalesce(try(v.location, null), "global")
+      type        = coalesce(try(v.type, null), "DYNAMIC")
     }
   }
   _scc_mute_configs = merge(
@@ -44,13 +45,17 @@ locals {
 }
 
 resource "google_scc_v2_organization_mute_config" "scc_mute_configs" {
-  for_each       = local.scc_mute_configs
-  organization   = replace(var.organization_id, "organizations/", "")
-  location       = "global"
+  for_each     = local.scc_mute_configs
+  organization = replace(var.organization_id, "organizations/", "")
+  location = lookup(
+    local.ctx.locations, each.value.location, each.value.location
+  )
   mute_config_id = each.key
   description    = each.value.description
-  filter         = each.value.filter
-  type           = each.value.type
+  filter = templatestring(
+    each.value.filter, var.context.condition_vars
+  )
+  type = each.value.type
 
   depends_on = [
     google_organization_iam_binding.authoritative,

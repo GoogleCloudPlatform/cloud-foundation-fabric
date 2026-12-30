@@ -15,6 +15,7 @@ The variable space of this module closely mirrors that of  [net-lb-app-ext](../n
     - [HTTP backends](#http-backends)
     - [HTTPS backends](#https-backends)
     - [HTTP to HTTPS redirect](#http-to-https-redirect)
+  - [SSL Policy](#ssl-policy)
   - [Backend Authenticated TLS](#backend-authenticated-tls)
   - [Health Checks](#health-checks)
   - [Backend Types and Management](#backend-types-and-management)
@@ -230,6 +231,42 @@ module "ralb-test-0" {
 }
 
 # tftest modules=5 resources=16 fixtures=fixtures/ssl-certificate.tf,fixtures/compute-vm-group-bc.tf e2e
+```
+
+### SSL Policy
+
+An existing SSL policy can be attached to the HTTPS proxy via its id in `https_proxy_config.ssl_policy`, which is the preferred approach when a policy is shared by multiple load balancers. Alternatively, the module can create and attach a dedicated regional policy via `https_proxy_config.ssl_policy_config`; the policy name defaults to the load balancer name.
+
+```hcl
+module "ralb-0" {
+  source     = "./fabric/modules/net-lb-app-ext-regional"
+  project_id = var.project_id
+  name       = "ralb-test-0"
+  vpc_config = { network = var.vpc.self_link }
+  region     = var.region
+  backend_service_configs = {
+    default = {
+      backends = [
+        { group = module.compute-vm-group-b.group.id },
+        { group = module.compute-vm-group-c.group.id }
+      ]
+      protocol = "HTTP"
+    }
+  }
+  https_proxy_config = {
+    ssl_policy_config = {
+      min_tls_version = "TLS_1_2"
+      profile         = "MODERN"
+    }
+  }
+  protocol = "HTTPS"
+  ssl_certificates = {
+    certificate_ids = [
+      "projects/myprj/regions/europe-west8/sslCertificates/my-cert"
+    ]
+  }
+}
+# tftest modules=3 resources=10 fixtures=fixtures/compute-vm-group-bc.tf inventory=ssl-policy.yaml
 ```
 
 ### Backend Authenticated TLS
@@ -839,7 +876,7 @@ For deploying changes to load balancer configuration please refer to [net-lb-app
 | [backend-service.tf](./backend-service.tf) | Backend service resources. | <code>google_compute_region_backend_service</code> |
 | [groups.tf](./groups.tf) | None | <code>google_compute_instance_group</code> |
 | [health-check.tf](./health-check.tf) | Health check resource. | <code>google_compute_region_health_check</code> |
-| [main.tf](./main.tf) | Module-level locals and resources. | <code>google_compute_forwarding_rule</code> · <code>google_compute_region_ssl_certificate</code> · <code>google_compute_region_target_http_proxy</code> · <code>google_compute_region_target_https_proxy</code> |
+| [main.tf](./main.tf) | Module-level locals and resources. | <code>google_compute_forwarding_rule</code> · <code>google_compute_region_ssl_certificate</code> · <code>google_compute_region_ssl_policy</code> · <code>google_compute_region_target_http_proxy</code> · <code>google_compute_region_target_https_proxy</code> |
 | [negs.tf](./negs.tf) | NEG resources. | <code>google_compute_network_endpoint</code> · <code>google_compute_network_endpoint_group</code> · <code>google_compute_region_network_endpoint</code> · <code>google_compute_region_network_endpoint_group</code> |
 | [outputs.tf](./outputs.tf) | Module outputs. |  |
 | [urlmap.tf](./urlmap.tf) | URL map resources. | <code>google_compute_region_url_map</code> |
@@ -853,10 +890,10 @@ For deploying changes to load balancer configuration please refer to [net-lb-app
 
 | name | description | type | required | default |
 |---|---|:---:|:---:|:---:|
-| [name](variables.tf#L90) | Load balancer name. | <code>string</code> | ✓ |  |
-| [project_id](variables.tf#L216) | Project id. | <code>string</code> | ✓ |  |
-| [region](variables.tf#L234) | Region where the load balancer is created. | <code>string</code> | ✓ |  |
-| [vpc_config](variables.tf#L254) | VPC-level configuration. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
+| [name](variables.tf#L147) | Load balancer name. | <code>string</code> | ✓ |  |
+| [project_id](variables.tf#L273) | Project id. | <code>string</code> | ✓ |  |
+| [region](variables.tf#L291) | Region where the load balancer is created. | <code>string</code> | ✓ |  |
+| [vpc_config](variables.tf#L311) | VPC-level configuration. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> | ✓ |  |
 | [address](variables.tf#L17) | Optional IP address used for the forwarding rule. | <code>string</code> |  | <code>null</code> |
 | [backend_service_configs](variables-backend-service.tf#L19) | Backend service level configuration. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [context](variables.tf#L23) | Context-specific interpolations. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
@@ -865,12 +902,12 @@ For deploying changes to load balancer configuration please refer to [net-lb-app
 | [health_check_configs](variables-health-check.tf#L19) | Optional auto-created health check configurations, use the output self-link to set it in the auto healing policy. Refer to examples for usage. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#8230;&#125;</code> |
 | [http_proxy_config](variables.tf#L57) | HTTP proxy configuration. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [https_proxy_config](variables.tf#L68) | HTTPS proxy connfiguration. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [labels](variables.tf#L84) | Labels set on resources. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
-| [neg_configs](variables.tf#L95) | Optional network endpoint groups to create. Can be referenced in backends via key or outputs. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
-| [network_tier_standard](variables.tf#L199) | Use standard network tier. | <code>bool</code> |  | <code>true</code> |
-| [ports](variables.tf#L206) | Optional ports for HTTP load balancer. | <code>list&#40;string&#41;</code> |  | <code>null</code> |
-| [protocol](variables.tf#L221) | Protocol supported by this load balancer. | <code>string</code> |  | <code>&#34;HTTP&#34;</code> |
-| [ssl_certificates](variables.tf#L239) | SSL target proxy certificates (only if protocol is HTTPS) for existing, custom, and managed certificates. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [labels](variables.tf#L141) | Labels set on resources. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> |
+| [neg_configs](variables.tf#L152) | Optional network endpoint groups to create. Can be referenced in backends via key or outputs. | <code>map&#40;object&#40;&#123;&#8230;&#125;&#41;&#41;</code> |  | <code>&#123;&#125;</code> |
+| [network_tier_standard](variables.tf#L256) | Use standard network tier. | <code>bool</code> |  | <code>true</code> |
+| [ports](variables.tf#L263) | Optional ports for HTTP load balancer. | <code>list&#40;string&#41;</code> |  | <code>null</code> |
+| [protocol](variables.tf#L278) | Protocol supported by this load balancer. | <code>string</code> |  | <code>&#34;HTTP&#34;</code> |
+| [ssl_certificates](variables.tf#L296) | SSL target proxy certificates (only if protocol is HTTPS) for existing, custom, and managed certificates. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |
 | [urlmap_config](variables-urlmap.tf#L19) | The URL map configuration. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#8230;&#125;</code> |
 
 ## Outputs
@@ -886,7 +923,8 @@ For deploying changes to load balancer configuration please refer to [net-lb-app
 | [health_check_ids](outputs.tf#L55) | Autogenerated health check ids. |  |
 | [id](outputs.tf#L62) | Fully qualified forwarding rule id. |  |
 | [neg_ids](outputs.tf#L67) | Autogenerated network endpoint group ids. |  |
-| [url_map_id](outputs.tf#L85) | Fully qualified URL map ID (resource path) for use in IAM conditions and API calls. |  |
+| [ssl_policy_id](outputs.tf#L85) | Id of the SSL policy created by the module, if any. |  |
+| [url_map_id](outputs.tf#L90) | Fully qualified URL map ID (resource path) for use in IAM conditions and API calls. |  |
 
 ## Fixtures
 

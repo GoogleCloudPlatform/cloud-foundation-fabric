@@ -96,10 +96,9 @@ resource "google_compute_network" "network" {
 }
 
 resource "google_compute_network_peering" "local" {
-  provider = google-beta
-  count    = var.peering_config == null ? 0 : 1
-  name     = "${var.name}-${local.peer_network}"
-  network  = local.network.self_link
+  count   = var.peering_config == null ? 0 : 1
+  name    = "${var.name}-${local.peer_network}"
+  network = local.network.self_link
   peer_network = lookup(
     local.ctx.networks,
     var.peering_config.peer_vpc_self_link,
@@ -110,7 +109,6 @@ resource "google_compute_network_peering" "local" {
 }
 
 resource "google_compute_network_peering" "remote" {
-  provider = google-beta
   count = (
     var.peering_config != null && try(var.peering_config.create_remote_peer, true)
     ? 1
@@ -129,14 +127,12 @@ resource "google_compute_network_peering" "remote" {
 }
 
 resource "google_compute_shared_vpc_host_project" "shared_vpc_host" {
-  provider   = google-beta
   count      = var.shared_vpc_host ? 1 : 0
   project    = local.project_id
   depends_on = [local.network]
 }
 
 resource "google_compute_shared_vpc_service_project" "service_projects" {
-  provider = google-beta
   for_each = toset(
     var.shared_vpc_host && var.shared_vpc_service_projects != null
     ? var.shared_vpc_service_projects

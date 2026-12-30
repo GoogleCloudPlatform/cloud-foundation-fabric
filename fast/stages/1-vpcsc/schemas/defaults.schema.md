@@ -18,6 +18,7 @@
     <br>*additional properties: string*
   - **identity_sets**: *object*
     <br>*additional properties: array*
+    - items: *string*
   - **organization_ids**: *object*
     <br>*additional properties: string*
   - **project_numbers**: *object*
@@ -26,8 +27,10 @@
     <br>*additional properties: string*
   - **resource_sets**: *object*
     <br>*additional properties: array*
+    - items: *string*
   - **service_sets**: *object*
     <br>*additional properties: array*
+    - items: *string*
 - **output_files**: *object*
   <br>*additional properties: false*
   - **local_path**: *string*
@@ -39,7 +42,7 @@
   <br>*additional properties: false*
   - **`^(?:roles/|\$custom_roles:|organizations/[0-9]+/roles/|([a-z0-9.]+:)?projects/[a-z0-9-]+/roles/)`**: *array*
     - items: *string*
-      <br>*pattern: ^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:||\$iam_principals:[a-z0-9_-]+)*
+      <br>*pattern: ^(?:domain:|group:|serviceAccount:|user:|principal:|principalSet:|\$iam_principals:[a-z0-9_-]+)*
 - **iam_bindings**<a name="refs-iam_bindings"></a>: *object*
   <br>*additional properties: false*
   - **`^[a-z0-9_-]+$`**: *object*

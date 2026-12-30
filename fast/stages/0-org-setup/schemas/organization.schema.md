@@ -147,6 +147,8 @@
           - **location**: *string*
           - **title**: *string*
 - **pam_entitlements**: *reference([pam_entitlements](#refs-pam_entitlements))*
+- **scc_mute_configs**: *reference([scc_mute_configs](#refs-scc_mute_configs))*
+- **scc_sha_custom_modules**: *reference([scc_sha_custom_modules](#refs-scc_sha_custom_modules))*
 - **service_agents_config**: *object*
   <br>*additional properties: false*
   - **create_agents**: *boolean*
@@ -154,6 +156,22 @@
     - items: *string*
 - **tags**: *object*
   <br>*additional properties: object*
+  - *object*
+    <br>*additional properties: false*
+    - **description**: *string*
+    - **iam**: *reference([iam](#refs-iam))*
+    - **iam_bindings**: *reference([iam_bindings](#refs-iam_bindings))*
+    - **iam_bindings_additive**: *reference([iam_bindings_additive](#refs-iam_bindings_additive))*
+    - **id**: *string*
+    - **values**: *object*
+      <br>*additional properties: object*
+      - *object*
+        <br>*additional properties: false*
+        - **description**: *string*
+        - **iam**: *reference([iam](#refs-iam))*
+        - **iam_bindings**: *reference([iam_bindings](#refs-iam_bindings))*
+        - **iam_bindings_additive**: *reference([iam_bindings_additive](#refs-iam_bindings_additive))*
+        - **id**: *string*
 - **workforce_identity_pools**: *object*
   <br>*additional properties: false*
   - **`^[a-z][a-z0-9-]+[a-z0-9]$`**: *object*
@@ -182,6 +200,34 @@
         - **disabled**: *boolean*
         - **detailed_audit_logging**: *boolean*
         - **identity_provider**: *object*
+          - *oneof*
+            - *object*
+              <br>*additional properties: false*
+              - ⁺**oidc**: *object*
+                <br>*additional properties: false*
+                - ⁺**issuer_uri**: *string*
+                - ⁺**client_id**: *string*
+                - **client_secret**: *object*
+                  <br>*additional properties: false*
+                  - **value**: *string*
+                  - **path**: *string*
+                  - **wo_version**: *number*
+                - **jwks_json**: *string*
+                - **web_sso_config**: *object*
+                  <br>*additional properties: false*
+                  - **response_type**: *string*
+                    <br>*default: CODE*, *enum: ['CODE', 'ID_TOKEN']*
+                  - **assertion_claims_behavior**: *string*
+                    <br>*default: ONLY_ID_TOKEN_CLAIMS*, *enum: ['MERGE_USER_INFO_OVER_ID_TOKEN_CLAIMS', 'ONLY_ID_TOKEN_CLAIMS']*
+                  - **additional_scopes**: *array*
+                    - items: *string*
+            - *object*
+              <br>*additional properties: false*
+              - ⁺**saml**: *object*
+                <br>*additional properties: false*
+                <br>*one of required: `idp_metadata_xml` | `idp_metadata_xml_path`*
+                - **idp_metadata_xml**: *string*
+                - **idp_metadata_xml_path**: *string*
         - **oauth2_client_config**: *object*
           <br>*additional properties: false*
           - **extended_attributes**: *reference([wfif_oauth2_client_attrs](#refs-wfif_oauth2_client_attrs))*
@@ -197,7 +243,7 @@
           - **description**: *string*
           - **hard_delete**: *boolean*
         - **scim_usage**: *string*
-          <br>*enum: ['ENABLED_FOR_GROUPS']*
+          <br>*enum: ['ENABLED_FOR_GROUPS', 'ENABLED_FOR_USERS_GROUPS']*
 
 ## Definitions
 
@@ -227,7 +273,7 @@
     - ⁺**member**: *string*
       <br>*pattern: ^(?:\$[a-z_-]+:|domain:|group:|serviceAccount:|user:|principal:|principalSet:)*
     - ⁺**role**: *string*
-      <br>*pattern: ^[a-zA-Z0-9_/\.]+$*
+      <br>*pattern: ^(?:roles/|\$custom_roles:|organizations/[0-9]+/roles/|([a-z0-9.]+:)?projects/[a-z0-9-]+/roles/)*
     - **condition**: *object*
       <br>*additional properties: false*
       - ⁺**expression**: *string*
@@ -313,3 +359,31 @@
   - **attributes_type**: *string*
     <br>*enum: ['AZURE_AD_GROUPS_MAIL', 'AZURE_AD_GROUPS_ID']*
   - **query_filter**: *string*
+- **scc_mute_configs**<a name="refs-scc_mute_configs"></a>: *object*
+  <br>*additional properties: false*
+  - **`^[a-z]([a-z0-9-]*[a-z0-9])?$`**: *object*
+    <br>*additional properties: false*
+    - **description**: *string*
+    - ⁺**filter**: *string*
+    - **location**: *string*
+      <br>*default: global*
+    - **type**: *string*
+      <br>*default: DYNAMIC*, *enum: ['DYNAMIC', 'STATIC']*
+- **scc_sha_custom_modules**<a name="refs-scc_sha_custom_modules"></a>: *object*
+  <br>*additional properties: false*
+  - **`^[a-z][a-zA-Z0-9_]*$`**: *object*
+    <br>*additional properties: false*
+    - **description**: *string*
+    - **enablement_state**: *string*
+      <br>*default: ENABLED*, *enum: ['ENABLED', 'DISABLED']*
+    - **location**: *string*
+      <br>*default: global*
+    - ⁺**predicate**: *object*
+      <br>*additional properties: false*
+      - ⁺**expression**: *string*
+    - ⁺**recommendation**: *string*
+    - ⁺**resource_selector**: *object*
+      <br>*additional properties: false*
+      - ⁺**resource_types**: *array*
+        - items: *string*
+    - ⁺**severity**: *string*

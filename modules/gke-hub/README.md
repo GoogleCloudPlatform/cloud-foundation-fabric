@@ -506,6 +506,19 @@ module "hub" {
         }
       }
     }
+
+    # Policy Controller configuration
+    policycontroller = {
+      version = "v1.17.3"
+      policy_controller_hub_config = {
+        install_spec = "INSTALL_SPEC_ENABLED"
+        deployment_configs = {
+          admission = {
+            replica_count = 2
+          }
+        }
+      }
+    }
   }
 
   # Individual cluster configurations (these will override fleet defaults if specified)

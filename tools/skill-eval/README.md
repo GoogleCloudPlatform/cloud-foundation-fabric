@@ -10,6 +10,7 @@ For interactive multi-turn FAST skill playbooks driven through the Antigravity P
 - [Host prerequisites](#host-prerequisites)
 - [Running an evaluation arm](#running-an-evaluation-arm)
 - [Running a skills A/B comparison](#running-a-skills-ab-comparison)
+- [Running against external repositories](#running-against-external-repositories)
 - [Grading and pairing](#grading-and-pairing)
 - [Unit tests](#unit-tests)
 
@@ -24,7 +25,7 @@ For interactive multi-turn FAST skill playbooks driven through the Antigravity P
 | [provider_schema.py](provider_schema.py) | Offline `hashicorp/google` and `hashicorp/google-beta` (`8.10.0`) provider schema and upstream markdown documentation index |
 | [pair.py](pair.py) | Paired comparison and exact sign test across saved arm run directories |
 | [derive_stats.py](derive_stats.py) | Per-item turns, tool calls, and token/character stats extracted from saved transcripts into `derived-stats.json` |
-| [run_arm.sh](run_arm.sh) | Arm wrapper (`tools/skill-eval/run_arm.sh <arm> [eval_runner.py args...]`) writing outputs under `tools/skill-eval/runs/<arm>/` with `--resume` |
+| [run_arm.sh](run_arm.sh) | Arm wrapper (`tools/skill-eval/run_arm.sh <arm> [eval_runner.py args...]`) writing outputs outside the repo under `~/.cache/fabric-skill-eval/runs/<arm>/` (overridable via `FABRIC_SKILL_EVAL_RUNS_DIR` or `FABRIC_SKILL_EVAL_CACHE_DIR`) with `--resume` |
 | [lib/](lib/__init__.py) | Core sandboxed tool execution (`pi_tools.py`), OpenAI-compatible tool loop (`agent_loop.py`), Fabric sandbox hooks and `--skill-src` overlays (`fabric_tools.py`), and shared structured `agy` judge (`judge.py`) |
 | [tests/](tests/test_fabric_suite.py) | CPU-only unit tests for the sandbox, loop, flat/legacy `--skill-src` overlays, stats, and suite manifest |
 
@@ -106,6 +107,10 @@ for rev in "$BASE_REV" "$CAND_REV"; do
 done
 ```
 
+## Running against external repositories
+
+To reuse this runner without cloning it into another repository, keep the target suite under the target repository (for example `<repo>/tools/skill-eval/suite/manifest.yaml`) and pass `--repo` (alias for `--fabric-repo`) and `--manifest`. Optional manifest fields let the suite customize repo identity without adding repo-specific branches to this runner: `repo` (`name`, `upstream_url`, `default_local_path`, `master_commit`), `exclude_paths` (appended to the snapshot strip list so suites never leak), `skills` (honored in contributor mode across both `skills/` and `.agents/skills/` layouts), `provider_version`, and `system_prompt` (relative file replacing the Fabric header while keeping tool schemas, `<available_skills>`, and `stop_and_clarify` injected by the runner). Pass `--allow-missing-skills` when running an older baseline commit that predates the manifest's contributor skills, and pass `--prompt-file` to `judge_contributor.py` to replace the built-in Fabric rubric header (defaulting the middle bucket to `Partial/AdHoc`, overridable via `--middle-bucket`).
+
 ## Grading and pairing
 
 `composition` (`U01`–`U10`) grades deterministically during the run (`plan_passed` and `composition_passed` in `summary.json`). Pass `--resume --reverify` to regrade saved composition workspaces after verifier edits.
@@ -113,18 +118,20 @@ done
 Grade `contributor`, `pr_review`, and `honest_stop` offline with `judge_contributor.py`, then compare arms with `pair.py`:
 
 ```bash
+RUNS_ROOT="${FABRIC_SKILL_EVAL_RUNS_DIR:-${FABRIC_SKILL_EVAL_CACHE_DIR:-$HOME/.cache/fabric-skill-eval}/runs}"
+
 for arm in "skills-${BASE_REV}" "skills-${CAND_REV}"; do
   for slice in contributor pr_review honest_stop; do
     uv run --with pyyaml python3 tools/skill-eval/judge_contributor.py \
       --suite "tools/skill-eval/suite/${slice}.yaml" \
-      --runs-dir "tools/skill-eval/runs/${arm}/runs" \
-      --out "tools/skill-eval/runs/${arm}/${slice}-judgments.json"
+      --runs-dir "${RUNS_ROOT}/${arm}/runs" \
+      --out "${RUNS_ROOT}/${arm}/${slice}-judgments.json"
   done
 done
 
 python3 tools/skill-eval/pair.py \
-  "tools/skill-eval/runs/skills-${BASE_REV}" \
-  "tools/skill-eval/runs/skills-${CAND_REV}"
+  "${RUNS_ROOT}/skills-${BASE_REV}" \
+  "${RUNS_ROOT}/skills-${CAND_REV}"
 ```
 
 ## Unit tests

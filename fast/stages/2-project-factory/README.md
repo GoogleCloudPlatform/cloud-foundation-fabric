@@ -346,6 +346,12 @@ services:
   # enable all services used by service accounts in this project
 ```
 
+Generated provider files intentionally set only `impersonate_service_account` (no `billing_project` or `user_project_override`). Client-based APIs (such as Discovery Engine or Cloud DLP) check API enablement and quota against the impersonated service account's home project by default, returning `403 SERVICE_DISABLED` if the API is only enabled on the target project:
+
+- Enable the required APIs in the controlling project (preferred for centralized control), or use a dedicated controlling project per team or domain.
+- Or create the automation service accounts inside the target project itself so their home project matches the workload APIs.
+- Or override at runtime with `USER_PROJECT_OVERRIDE=true` and `GOOGLE_BILLING_PROJECT=<project-id>` (see [`modules/ai-applications`](../../../modules/ai-applications/README.md)), granting `roles/serviceusage.serviceUsageConsumer` on that project to both read-write and read-only service accounts (otherwise reads fail with `403 USER_PROJECT_DENIED`). Local ADC settings (`gcloud auth application-default set-quota-project` and `GOOGLE_CLOUD_QUOTA_PROJECT`) do not apply to impersonated service account calls or CI/WIF.
+
 Once a controlling project is in place, it can be used in any other project declaration to host service accounts and bucket for automation. The service accounts can be used in IAM bindings in the same file by referring to their name via substitutions, as shown here.
 
 ```yaml
@@ -378,6 +384,11 @@ automation:
         - $iam_principals:service_accounts/dev-ta-app-0/automation/ro
         - group:devops@example.org
 ```
+
+> [!NOTE]
+> Newly created per-project automation service accounts and impersonation bindings (`roles/iam.serviceAccountTokenCreator`) typically take 1 to 2 minutes (occasionally up to 7 minutes) to propagate across Google Cloud IAM. If a downstream stage fails immediately with permission errors when impersonating a newly provisioned service account, wait briefly and retry.
+
+Set `deletion_policy: PREVENT` on projects you want to protect from accidental deletion (such as shared or controlling projects). Managed buckets default to `force_destroy: false`, so removing a project YAML file (after clearing cross-project references) or running `terraform destroy` fails while any bucket still holds objects, including `automation.bucket` or per-project state buckets retaining `default.tfstate` or noncurrent versions. After confirming the downstream state is empty, either delete all object versions (`gcloud storage rm -a 'gs://<bucket>/**'`) or apply `force_destroy: true` on the bucket first, then destroy or remove the project. Shared state buckets using managed folders also require emptying `<project>/` prefixes before folder removal.
 
 ### Generated provider and Terraform variables for projects
 
@@ -442,8 +453,11 @@ output_files:
       # at least one of the ro or rw matches needs to be defined
       ro: automation/ro
       rw: automation/rw
-    # which bucket is used for the provider backend
+    # which bucket is used for the provider backend, or $storage_buckets:_self_/<bucket-key>
+    # for per-project buckets
     storage_bucket: $storage_buckets:iac-0/iac-shared-state
+    # set the project key as backend prefix by default, disable for per-project buckets
+    # set_prefix: true
     # create managed folders in the bucket by default and set IAM on them
     # storage_folders_create: true
 ```
@@ -480,10 +494,17 @@ Using the second example, these file names will be in the local filesystem (the 
 - `~/fast-config/projects/providers/dev-foo-0-rw-providers.tf`
 - `~/fast-config/projects/tfvars/dev-foo-0.auto.tfvars.json`
 
+To resolve a dedicated state bucket created inside each project instead of a single shared state bucket, set `providers_pattern.storage_bucket` to `$storage_buckets:_self_/<bucket-key>` (for example `$storage_buckets:_self_/tfstate` or `$storage_buckets:_self_/automation/tf-state`):
+
+- each project resolves `$storage_buckets:<project-key>/<bucket-key>` against the merged stage and factory storage buckets map
+- projects that do not define `<bucket-key>` are skipped without emitting provider or tfvars files
+- managed folder creation is skipped automatically when `_self_` is used
+- set `set_prefix: false` alongside `_self_` when each per-project bucket stores state at the bucket root
+
 Pattern-based files make specific assumptions:
 
 - service accounts can only refer to project-factory generated service accounts in each project definition
-- the backend prefix is always set, as the same bucket is used for all provider files
+- the backend prefix is set by default (`set_prefix: true`), and can be disabled with `set_prefix: false` when using per-project state buckets
 
 ### Scaling with workspaces
 
@@ -528,8 +549,8 @@ To migrate an existing `default` workspace deployment to workspace-based dataset
 | [context](variables.tf#L17) | Context-specific interpolations. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |  |
 | [custom_roles](variables-fast.tf#L34) | Custom roles defined at the org level, in key => id format. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> | <code>0-org-setup</code> |
 | [data_defaults](variables-projects.tf#L17) | Optional default values used when corresponding project or folder data from files are missing. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |  |
-| [data_merges](variables-projects.tf#L93) | Optional values that will be merged with corresponding data from files. Combines with `data_defaults`, file data, and `data_overrides`. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |  |
-| [data_overrides](variables-projects.tf#L112) | Optional values that override corresponding data from files. Takes precedence over file data and `data_defaults`. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |  |
+| [data_merges](variables-projects.tf#L94) | Optional values that will be merged with corresponding data from files. Combines with `data_defaults`, file data, and `data_overrides`. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |  |
+| [data_overrides](variables-projects.tf#L113) | Optional values that override corresponding data from files. Takes precedence over file data and `data_defaults`. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |  |
 | [factories_config](variables.tf#L43) | Path to folder with YAML resource description data files. | <code>object&#40;&#123;&#8230;&#125;&#41;</code> |  | <code>&#123;&#125;</code> |  |
 | [folder_ids](variables-fast.tf#L42) | Folders created in the bootstrap stage. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> | <code>0-org-setup</code> |
 | [host_project_ids](variables-fast.tf#L58) | Host project for the shared VPC. | <code>map&#40;string&#41;</code> |  | <code>&#123;&#125;</code> | <code>2-networking</code> |

@@ -4,7 +4,7 @@
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
-#      http://www.apache.org/licenses/LICENSE-2.0
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -15,60 +15,122 @@
 values:
   google_compute_address.published_services["svc-one"]:
     address_type: INTERNAL
+    deletion_policy: DELETE
     description: Terraform managed.
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    ip_collection: null
+    ip_version: null
+    ipv6_endpoint_type: null
+    labels: null
     name: svc-one
+    network: null
     project: foo-test-0
     region: europe-west8
     subnetwork: https://www.googleapis.com/compute/v1/projects/foo-dev-net-spoke-0/regions/europe-west8/subnetworks/gce
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts: null
   google_compute_forwarding_rule.published_services["svc-existing"]:
+    all_ports: null
+    allow_global_access: null
     allow_psc_global_access: null
+    backend_service: null
+    deletion_policy: DELETE
     description: null
     ip_address: https://www.googleapis.com/compute/v1/projects/foo-test-0/regions/europe-west8/addresses/existing-psc
+    ip_collection: null
+    is_mirroring_collector: null
+    labels: null
     load_balancing_scheme: ''
     name: svc-existing
+    no_automate_dns_zone: null
+    ports: null
     project: foo-test-0
     recreate_closed_psc: true
     region: europe-west8
+    service_label: null
+    source_ip_ranges: null
     subnetwork: https://www.googleapis.com/compute/v1/projects/foo-dev-net-spoke-0/regions/europe-west8/subnetworks/gce
     target: projects/foo-producer/regions/europe-west8/serviceAttachments/svc-0
+    timeouts: null
   google_compute_forwarding_rule.published_services["svc-one"]:
+    all_ports: null
+    allow_global_access: null
     allow_psc_global_access: true
+    backend_service: null
+    deletion_policy: DELETE
     description: null
+    ip_collection: null
+    is_mirroring_collector: null
+    labels: null
     load_balancing_scheme: ''
     name: svc-one
+    no_automate_dns_zone: null
+    ports: null
     project: foo-test-0
     recreate_closed_psc: true
     region: europe-west8
+    service_label: null
+    source_ip_ranges: null
     subnetwork: https://www.googleapis.com/compute/v1/projects/foo-dev-net-spoke-0/regions/europe-west8/subnetworks/gce
     target: projects/foo-producer/regions/europe-west8/serviceAttachments/svc-0
+    timeouts: null
   google_compute_global_address.global_apis["googleapis"]:
     address: 10.0.32.32
     address_type: INTERNAL
-    description: Terraform managed.
+    deletion_policy: DELETE
+    description: Global Google APIs endpoint.
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    ip_version: null
+    labels: null
     name: googleapis
     network: https://www.googleapis.com/compute/v1/projects/foo-dev-net-spoke-0/global/networks/dev-spoke-0
     project: foo-test-0
     purpose: PRIVATE_SERVICE_CONNECT
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts: null
   google_compute_global_forwarding_rule.global_apis["googleapis"]:
+    allow_psc_global_access: null
+    backend_service: null
+    deletion_policy: DELETE
     description: null
+    external_managed_backend_bucket_migration_state: null
+    external_managed_backend_bucket_migration_testing_percentage: null
+    ip_version: null
+    labels: null
     load_balancing_scheme: ''
+    metadata_filters: []
     name: googleapis
     network: https://www.googleapis.com/compute/v1/projects/foo-dev-net-spoke-0/global/networks/dev-spoke-0
+    no_automate_dns_zone: null
+    port_range: null
     project: foo-test-0
     service_directory_registrations:
     - namespace: psc-ns
       service_directory_region: europe-west8
+    source_ip_ranges: null
     target: all-apis
+    timeouts: null
   google_network_connectivity_regional_endpoint.regional_apis["storage"]:
     access_type: GLOBAL
     address: projects/foo-test-0/regions/europe-west8/addresses/existing-psc
+    deletion_policy: DELETE
     description: Terraform managed.
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    labels: null
     location: europe-west8
     name: storage
     network: projects/foo-dev-net-spoke-0/global/networks/dev-spoke-0
     project: foo-test-0
     subnetwork: projects/foo-dev-net-spoke-0/regions/europe-west8/subnetworks/gce
     target_google_api: storage.europe-west8.rep.googleapis.com
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts: null
 
 counts:
   google_compute_address: 1
@@ -78,3 +140,9 @@ counts:
   google_network_connectivity_regional_endpoint: 1
   modules: 0
   resources: 6
+
+outputs:
+  addresses: __missing__
+  global_apis: __missing__
+  published_services: __missing__
+  regional_apis: __missing__

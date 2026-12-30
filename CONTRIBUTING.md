@@ -84,7 +84,7 @@ pytest tests/examples
 
 Once everything looks good, add/commit any pending changes then push and open a PR on GitHub. We typically enforce a set of design and style conventions, so please make sure you have familiarized yourself with the following sections and implemented them in your code, to avoid lengthy review cycles.
 
-When naming your Pull Request, do not use Conventional Commits guidelines (e.g., do not use `feat(net-vpc): add NCC support`). Instead, use short, capitalized, imperative titles with no trailing dot, such as "Add NCC support to `modules/net-vpc`". Keep the title concise and explain the details of the change in the PR description.
+When naming your Pull Request, do not use Conventional Commits guidelines (e.g., do not use `feat(net-vpc): add NCC support`). Instead, use short, capitalized, imperative titles with no trailing dot, such as "Add NCC support to `modules/net-vpc`". Keep the title concise. In the PR description, lead with what changed and why without recapping the diff; fill in the checklist in [`.github/pull_request_template.md`](.github/pull_request_template.md) with any live E2E results, unrun local checks, or caveats instead of adding a verification section listing passing CI commands.
 
 HINT: if you work on high-latency or low-bandwidth network use `TF_PLUGIN_CACHE_DIR` environment variable to dramatically speed up the tests, for example:
 
@@ -97,6 +97,8 @@ Or just add into your [terraformrc](https://developer.hashicorp.com/terraform/cl
 ```
 plugin_cache_dir = "$HOME/.terraform.d/plugin-cache"
 ```
+
+Tests (`pytest` and `tools/generate_plan_summary.py`) use the committed provider lockfiles in `tools/lockfile/terraform.lock.hcl` and `tools/lockfile/tofu.lock.hcl`, so local runs match CI provider versions automatically. If a new test requires a provider that is not in `tools/lockfile/`, add it to `tools/lockfile/default-versions_override.tf` (or `tools/lockfile/main.tf`) and regenerate both lockfiles with `uv run tools/versions.py --update-lockfile`.
 
 ## Developer's handbook
 

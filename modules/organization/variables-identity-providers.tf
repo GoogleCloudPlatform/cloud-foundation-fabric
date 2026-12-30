@@ -54,7 +54,8 @@ variable "workforce_identity_pools" {
           }))
         }))
         saml = optional(object({
-          idp_metadata_xml = string
+          idp_metadata_xml      = optional(string)
+          idp_metadata_xml_path = optional(string)
         }))
       })
       oauth2_client_config = optional(object({
@@ -191,10 +192,27 @@ variable "workforce_identity_pools" {
   validation {
     condition = alltrue(flatten([
       for pool in values(var.workforce_identity_pools) : [
-        for prov in values(pool.providers) :
-        prov.scim_usage == null || prov.scim_usage == "ENABLED_FOR_GROUPS"
+        for prov in values(pool.providers) : (
+          prov.identity_provider.saml == null || (
+            (prov.identity_provider.saml.idp_metadata_xml == null) !=
+            (prov.identity_provider.saml.idp_metadata_xml_path == null)
+          )
+        )
       ]
     ]))
-    error_message = "Supported scim_usage values are: ENABLED_FOR_GROUPS."
+    error_message = "Exactly one of idp_metadata_xml and idp_metadata_xml_path must be set for SAML providers."
+  }
+  validation {
+    condition = alltrue(flatten([
+      for pool in values(var.workforce_identity_pools) : [
+        for prov in values(pool.providers) : (
+          prov.scim_usage == null || contains(
+            ["ENABLED_FOR_GROUPS", "ENABLED_FOR_USERS_GROUPS"],
+            prov.scim_usage
+          )
+        )
+      ]
+    ]))
+    error_message = "Supported scim_usage values are: ENABLED_FOR_GROUPS, ENABLED_FOR_USERS_GROUPS."
   }
 }

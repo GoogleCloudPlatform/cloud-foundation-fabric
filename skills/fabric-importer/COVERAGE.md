@@ -30,8 +30,12 @@ Fabric ref it was verified against; re-verify on bumps (see
 | BigQuery datasets | bigquery-dataset | **V** | Datasets, import IDs, `description = null` alignment verified (tables/views/routines unverified) |
 | Pub/Sub topics | pubsub | **V** | Topics, import IDs, sink reference graduation verified (subscriptions/schemas unverified) |
 | DNS zones | dns | **V** | Private zones, VPC reference link verified |
-| DNS policies / response policies | dns | **N** | Named in `examples/import-manifest.fast-networking.yaml`; no mapping rules yet |
-| NCC spokes (linked-VPC) | raw resource — **capability gap**: no Fabric module (`ncc-spoke-ra` is router-appliance only) | **V** (raw) | Upstream-issue candidate, lift with `moved {}` when a module appears |
+| DNS server policies | dns | **N** | Named in `examples/import-manifest.fast-networking.yaml`; no mapping rules yet |
+| DNS response policies / rules | dns-response-policy | **C** | Mapping rules and address entries documented in cookbook and `address-map.yaml` |
+| Compute addresses (global PSC/PSA, regional internal) | net-address | **V** | Verified r19 (`psc_addresses`, `psa_addresses`, `internal_addresses`); empty-description `coalesce()` ForceNew trap documented |
+| PSC consumer endpoints | net-psc-endpoint | **C** | Mapping rules and address/endpoint entries documented in cookbook and `address-map.yaml` |
+| VPC firewall rules (legacy) | net-vpc-firewall | **C** | Custom rules and four `default_rules_config` addresses documented in cookbook and `address-map.yaml` |
+| NCC hubs / spokes (linked-VPC, standalone) | raw resource — **capability gap**: `ncc-spoke-ra` unconditionally creates an RA spoke and router | **V** (raw) | Upstream-issue candidate, lift with `moved {}` when a standalone hub/VPC-spoke module appears |
 | Cloud Routers / NAT | net-cloudnat | **V** | Integrated router + NAT verified |
 | Firewall policies | net-firewall-policy | **C** | Mapping rules documented in cookbook (Hierarchical, Global, and Regional Network policies) |
 | VPN / Interconnect attachments | net-vpn-*, net-vlan-attachment | **C** | Mapping rules documented in cookbook |
@@ -51,7 +55,8 @@ Fabric ref it was verified against; re-verify on bumps (see
 - **Additive IAM default**: all V-level IAM rows above were verified
   under **authoritative** emission (`iam` / `iam_bindings` maps), which
   is now the opt-in (`emission.iam: authoritative`). The additive
-  default (`iam_bindings_additive` → `google_*_iam_member.bindings`)
+  default (`iam_bindings_additive` → `google_*_iam_member.bindings`, or
+  `google_kms_crypto_key_iam_member.members` in `modules/kms`)
   is at **C**: addresses and import-ID formats derived from module
   source and provider docs, not yet exercised live. First verified
   additive round graduates it and re-stamps.

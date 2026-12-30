@@ -374,14 +374,18 @@ class TestVerifyPlanClassify(unittest.TestCase):
     real_write = _rc(
         'google_project', ['update'], before={
             'terraform_labels': {},
-            'labels': {}
+            'labels': {},
+            'effective_labels': {},
         }, after={
             'terraform_labels': {
                 'owner': 'someone-else'
             },
             'labels': {
                 'owner': 'someone-else'
-            }
+            },
+            'effective_labels': {
+                'owner': 'someone-else'
+            },
         })
     self.assertEqual(verify_plan.classify(real_write, rules)[0], 'residual')
 
@@ -1811,13 +1815,16 @@ class TestNonCaiEnumeration(unittest.TestCase):
       'type matches: logging.googleapis.com/OrganizationSettings. See '
       'https://cloud.google.com/asset-inventory/docs/supported-asset-types')
 
-  def _collect(self, manifest, handler):
+  def _collect(self, manifest, handler, rest_handler=None):
     real = inventory.run_json
+    real_rest = inventory.rest_get_json
     inventory.run_json = handler
+    inventory.rest_get_json = rest_handler or (lambda url, **kw: [])
     try:
       return inventory.collect(manifest)
     finally:
       inventory.run_json = real
+      inventory.rest_get_json = real_rest
 
   def test_unsupported_type_is_diagnosed_not_just_reported(self):
 
@@ -1969,11 +1976,17 @@ class TestNonCaiEnumeration(unittest.TestCase):
     and CAI should never be consulted for a type known to be absent from
     it."""
     calls = []
+    rest_calls = []
 
     def handler(cmd, **kwargs):
       del kwargs
       calls.append(' '.join(cmd))
-      if 'policies' in cmd:
+      return []
+
+    def rest_handler(url, **kwargs):
+      del kwargs
+      rest_calls.append(url)
+      if 'denypolicies' in url:
         return [{
             'name': 'policies/cloudresourcemanager.googleapis.com%2F'
                     'organizations%2F1/denypolicies/deny-external'
@@ -1992,11 +2005,12 @@ class TestNonCaiEnumeration(unittest.TestCase):
                       'levels': ['organization']
                   }]
               }]
-          }, handler)
+          }, handler, rest_handler=rest_handler)
     self.assertEqual(len(entries), 1)
     self.assertRegex(entries[0]['key'], r'^//iam\.googleapis\.com/')
     self.assertFalse([c for c in calls if 'asset' in c and 'DenyPolicy' in c])
-    self.assertIn('built-in gcloud', buf.getvalue())
+    self.assertTrue(any('denypolicies' in u for u in rest_calls))
+    self.assertIn('built-in REST', buf.getvalue())
     self.assertEqual(inventory.NATIVE_SWEEPS[0]['source'], 'builtin')
 
   def test_a_manifest_block_overrides_the_built_in(self):
@@ -4847,6 +4861,828 @@ class TestAddressMap(unittest.TestCase):
         f.write(tf)
       _, unknown = address_map.check_workspace(entries, t)
     self.assertEqual(len(unknown), 1)
+
+  def test_workspace_check_ignores_dot_terraform_moved_and_comments(self):
+    entries = {
+        'a':
+            self._entry(address='module.<instance>.google_thing.default[0]'),
+        'b':
+            self._entry(
+                address=
+                'module.org.google_org_policy_policy.default["<constraint>"]'),
+    }
+    tf = (
+        'moved {\n'
+        '  from = google_thing.old\n'
+        '  to   = google_thing.new\n'
+        '}\n'
+        'resource "google_thing" "x" {\n'
+        '  to = "not-an-import"\n'
+        '}\n'
+        'import {\n'
+        '  to = module.org.google_org_policy_policy.default["iam.disableServiceAccountKeyCreation"] # trailing comment\n'
+        '  id = "organizations/111/policies/iam.disableServiceAccountKeyCreation"\n'
+        '}\n')
+    with tempfile.TemporaryDirectory() as t:
+      with open(os.path.join(t, 'main.tf'), 'w', encoding='utf-8') as f:
+        f.write(tf)
+      dot_tf = os.path.join(t, '.terraform', 'modules', 'm')
+      os.makedirs(dot_tf)
+      with open(os.path.join(dot_tf, 'mod.tf'), 'w', encoding='utf-8') as f:
+        f.write('import {\n  to = google_unmapped_vendor.x\n  id = "1"\n}\n')
+      targets, unknown = address_map.check_workspace(entries, t)
+    self.assertEqual(len(targets), 1)
+    self.assertEqual(
+        targets[0][2],
+        'module.org.google_org_policy_policy.default["iam.disableServiceAccountKeyCreation"]',
+    )
+    self.assertEqual(unknown, [])
+
+
+class TestHardeningRegressions(unittest.TestCase):
+  """Regression tests for script correctness, security, and edge cases."""
+
+  def test_org_policy_custom_constraints_prefix_stripped_consistently(self):
+    legacy = [{
+        'assetType': 'cloudresourcemanager.googleapis.com/Organization',
+        'name': '//cloudresourcemanager.googleapis.com/organizations/111',
+        'ancestors': ['organizations/111'],
+        'orgPolicy': [{
+            'constraint': 'customConstraints/custom.exampleRule'
+        }],
+    }]
+    res = [{
+        'assetType':
+            'orgpolicy.googleapis.com/Policy',
+        'name':
+            '//orgpolicy.googleapis.com/organizations/111/policies/custom.exampleRule',
+    }]
+    svc = [{'constraint': 'customConstraints/custom.exampleRule'}]
+    k_legacy = inventory._normalize_org_policies(legacy)[0]['key']
+    k_res = inventory._normalize_org_policies_from_resources(res)[0]['key']
+    k_svc = inventory._normalize_org_policies_from_service(
+        svc, container='organizations/111')[0]['key']
+    self.assertEqual(k_legacy, k_res)
+    self.assertEqual(k_svc, k_res)
+
+  def test_soft_deleted_iam_role_filtered_by_default_and_retained_with_flag(
+      self):
+    active_role = {
+        'assetType': 'iam.googleapis.com/Role',
+        'name': '//iam.googleapis.com/organizations/111/roles/activeRole',
+        'ancestors': ['organizations/111'],
+        'resource': {
+            'data': {
+                'deleted': False
+            }
+        },
+    }
+    deleted_role = {
+        'assetType': 'iam.googleapis.com/Role',
+        'name': '//iam.googleapis.com/organizations/111/roles/deletedRole',
+        'ancestors': ['organizations/111'],
+        'resource': {
+            'data': {
+                'deleted': True
+            }
+        },
+    }
+    manifest = {
+        'scopes': [{
+            'root':
+                'organizations/111',
+            'types': [{
+                'type': 'iam.googleapis.com/Role',
+                'levels': ['organization']
+            }],
+        }]
+    }
+    with mock.patch.object(inventory, 'run_gcloud_json',
+                           return_value=[active_role, deleted_role]):
+      entries, reg, _ = inventory.collect(manifest, include_deleted=False)
+      self.assertEqual([e['key'] for e in entries], [active_role['name']])
+      self.assertEqual(reg.deleted_roles, {deleted_role['name']})
+      entries_all, _, _ = inventory.collect(manifest, include_deleted=True)
+      self.assertEqual(len(entries_all), 2)
+      survey_entries = inventory.survey('organizations/111',
+                                        include_deleted=False)
+      self.assertEqual([e['key'] for e in survey_entries],
+                       [active_role['name']])
+
+  def test_validate_native_spec_blocks_mutating_verbs_and_forbidden_flags(self):
+    # Mutating verb masked by trailing `list` must fail.
+    with self.assertRaises(SystemExit):
+      inventory.validate_native_spec(
+          'x/Y', {
+              'command': ['compute', 'instances', 'delete', 'list'],
+              'key': '{item.name}',
+          })
+    # Space-separated flag value after read verb must pass.
+    inventory.validate_native_spec(
+        'x/Y', {
+            'command': ['iam', 'policies', 'list', '--kind', 'denypolicies'],
+            'key': '{item.name}',
+        })
+    # Boolean flag before a space-separated value flag must pass.
+    inventory.validate_native_spec(
+        'x/Y', {
+            'command': [
+                'iam', 'policies', 'list', '--show-deleted', '--kind',
+                'denypolicies'
+            ],
+            'key': '{item.name}',
+        })
+    # Boolean flag or `--` cannot mask a trailing mutating verb or positional.
+    for bad_cmd in (
+        ['iam', 'policies', 'list', '--show-deleted', 'delete'],
+        ['iam', 'policies', 'list', '--', 'delete'],
+        ['iam', 'policies', 'list', '--', 'extra'],
+    ):
+      with self.assertRaises(SystemExit):
+        inventory.validate_native_spec('x/Y', {
+            'command': bad_cmd,
+            'key': '{item.name}',
+        })
+    # Newly forbidden flags in command must fail.
+    for flag in ('--flags-file=/tmp/f.yaml', '--account=a@example.com',
+                 '--configuration=alt'):
+      with self.assertRaises(SystemExit):
+        inventory.validate_native_spec('x/Y', {
+            'command': ['logging', 'sinks', 'list', flag],
+            'key': '{item.name}',
+        })
+    # Forbidden flags and impersonation in container_arg must fail.
+    for carg in ('--filter=name:{container}',
+                 '--impersonate-service-account={container_id}'):
+      with self.assertRaises(SystemExit):
+        inventory.validate_native_spec(
+            'x/Y', {
+                'command': ['logging', 'sinks', 'list'],
+                'container_arg': carg,
+                'key': '{item.name}',
+            })
+
+  def test_org_policy_collect_excludes_deleted_containers_and_children(self):
+    deleted_folder = {
+        'assetType': 'cloudresourcemanager.googleapis.com/Folder',
+        'name': '//cloudresourcemanager.googleapis.com/folders/222',
+        'ancestors': ['folders/222', 'organizations/111'],
+        'resource': {
+            'data': {
+                'lifecycleState': 'DELETE_REQUESTED'
+            }
+        },
+    }
+    child_project = {
+        'assetType': 'cloudresourcemanager.googleapis.com/Project',
+        'name': '//cloudresourcemanager.googleapis.com/projects/333',
+        'ancestors': ['projects/333', 'folders/222', 'organizations/111'],
+        'resource': {
+            'data': {
+                'projectId': 'child-proj',
+                'projectNumber': '333',
+                'lifecycleState': 'ACTIVE',
+            }
+        },
+    }
+    pol_on_deleted = {
+        'assetType':
+            'cloudresourcemanager.googleapis.com/Project',
+        'name':
+            '//cloudresourcemanager.googleapis.com/projects/333',
+        'ancestors': ['projects/333', 'folders/222', 'organizations/111'],
+        'orgPolicy': [{
+            'constraint': 'constraints/iam.disableServiceAccountKeyCreation'
+        }],
+    }
+    manifest = {
+        'scopes': [{
+            'root': 'organizations/111',
+            'types': [{
+                'type': 'org-policy',
+                'levels': ['folder', 'project']
+            }],
+        }]
+    }
+
+    def fake_gcloud(args):
+      if '--asset-types=cloudresourcemanager.googleapis.com/Folder,cloudresourcemanager.googleapis.com/Project' in args:
+        return [deleted_folder, child_project]
+      if '--content-type=org-policy' in args:
+        return [pol_on_deleted]
+      return []
+
+    with mock.patch.object(inventory, 'run_gcloud_json',
+                           side_effect=fake_gcloud), \
+         mock.patch.object(inventory, 'run_json', return_value=[]):
+      entries, _, _ = inventory.collect(manifest, include_deleted=False)
+    self.assertEqual(entries, [])
+
+  def test_inventory_cli_missing_or_malformed_manifest_exits_1(self):
+    buf = io.StringIO()
+    with mock.patch.object(
+        sys, 'argv',
+        ['inventory.py', 'collect', '--manifest', '/nonexistent/m.yaml'
+        ]), contextlib.redirect_stderr(buf):
+      with self.assertRaises(SystemExit) as ctx:
+        inventory.main()
+    self.assertEqual(ctx.exception.code, 1)
+    self.assertIn('ERROR:', buf.getvalue())
+    with tempfile.NamedTemporaryFile('w', suffix='.yaml', delete=False) as f:
+      f.write(':\n  - [bad\n')
+      bad_path = f.name
+    try:
+      buf = io.StringIO()
+      with mock.patch.object(
+          sys, 'argv', ['inventory.py', 'collect', '--manifest', bad_path
+                       ]), contextlib.redirect_stderr(buf):
+        with self.assertRaises(SystemExit) as ctx:
+          inventory.main()
+      self.assertEqual(ctx.exception.code, 1)
+      self.assertIn('ERROR:', buf.getvalue())
+    finally:
+      os.unlink(bad_path)
+
+  def test_coverage_strips_block_comments_tracks_braces_and_prunes_dot_terraform(
+      self):
+    tf = ('/*\n'
+          'import {\n'
+          '  to = google_folder.commented_out\n'
+          '  id = "folders/999"\n'
+          '}\n'
+          '*/\n'
+          'import_var = {\n'
+          '  to = google_folder.not_an_import\n'
+          '}\n'
+          'import {\n'
+          '  for_each = {\n'
+          '    to = "nested-key"\n'
+          '  }\n'
+          '  to = module.folders.google_folder.this /* inline */\n'
+          '  id = "folders/123"\n'
+          '}\n')
+    with tempfile.TemporaryDirectory() as t:
+      with open(os.path.join(t, 'imports.tf'), 'w', encoding='utf-8') as f:
+        f.write(tf)
+      dot_tf = os.path.join(t, '.terraform', 'modules', 'm')
+      os.makedirs(dot_tf)
+      with open(os.path.join(dot_tf, 'mod.tf'), 'w', encoding='utf-8') as f:
+        f.write(
+            'import {\n  to = google_folder.vendor\n  id = "folders/0"\n}\n')
+      blocks = coverage.parse_import_blocks(t)
+    self.assertEqual(blocks,
+                     {'module.folders.google_folder.this': 'folders/123'})
+
+  def test_coverage_waivers_null_and_missing_file(self):
+    with tempfile.TemporaryDirectory() as t:
+      inv_path = os.path.join(t, 'inv.json')
+      with open(inv_path, 'w', encoding='utf-8') as f:
+        json.dump([{
+            'key': 'k1',
+            'asset_type': 't',
+            'level': 'organization'
+        }], f)
+      with open(os.path.join(t, 'main.tf'), 'w', encoding='utf-8') as f:
+        f.write('import {\n  to = google_folder.a\n  id = "folders/1"\n}\n')
+      with open(os.path.join(t, 'coverage-map.yaml'), 'w',
+                encoding='utf-8') as f:
+        yaml.safe_dump({'k1': ['google_folder.a']}, f)
+      # Missing --waivers file exits 1 cleanly.
+      code, _, err = _run_main(coverage, [
+          '--inventory', inv_path, '--workspace', t, '--waivers',
+          os.path.join(t, 'does-not-exist.yaml')
+      ])
+      self.assertEqual(code, 1)
+      self.assertIn('waivers file not found', err)
+      # `waivers: null` does not crash.
+      w_path = os.path.join(t, 'waivers.yaml')
+      with open(w_path, 'w', encoding='utf-8') as f:
+        f.write('waivers:\n')
+      code, out, _ = _run_main(
+          coverage,
+          ['--inventory', inv_path, '--workspace', t, '--waivers', w_path])
+      self.assertEqual(code, 0)
+      self.assertIn('RECONCILED', out)
+
+  def test_verify_plan_unchanged_empty_unknown_block_not_false_residual(self):
+    rules = verify_plan.load_rules(verify_plan.DEFAULT_RULES)
+    rc = _rc(
+        'google_compute_instance',
+        ['update'],
+        before={
+            'terraform_labels': {},
+            'labels': {},
+            'effective_labels': {
+                'goog-managed': 'true'
+            },
+            'network_interface': [{
+                'network': 'default'
+            }],
+        },
+        after={
+            'terraform_labels': {
+                'goog-managed': 'true'
+            },
+            'labels': {},
+            'effective_labels': {
+                'goog-managed': 'true'
+            },
+            'network_interface': [{
+                'network': 'default'
+            }],
+        },
+        unknown={'network_interface': [{}]},
+    )
+    verdict, detail = verify_plan.classify(rc, rules)
+    self.assertEqual(verdict, 'benign')
+    self.assertEqual(detail['paths'], ['terraform_labels'])
+
+  def test_verify_plan_kms_and_live_labels_benign_rules(self):
+    rules = verify_plan.load_rules(verify_plan.DEFAULT_RULES)
+    kms_benign = _rc('google_kms_crypto_key', ['update'],
+                     before={'skip_initial_version_creation': None},
+                     after={'skip_initial_version_creation': False})
+    self.assertEqual(verify_plan.classify(kms_benign, rules)[0], 'benign')
+    kms_real = _rc('google_kms_crypto_key', ['update'],
+                   before={'skip_initial_version_creation': None},
+                   after={'skip_initial_version_creation': True})
+    self.assertEqual(verify_plan.classify(kms_real, rules)[0], 'residual')
+
+    live_labels = _rc(
+        'google_storage_bucket',
+        ['update'],
+        before={
+            'labels': {},
+            'terraform_labels': {},
+            'effective_labels': {
+                'env': 'prod'
+            },
+        },
+        after={
+            'labels': {
+                'env': 'prod'
+            },
+            'terraform_labels': {
+                'env': 'prod'
+            },
+            'effective_labels': {
+                'env': 'prod'
+            },
+        },
+    )
+    self.assertEqual(verify_plan.classify(live_labels, rules)[0], 'benign')
+
+  def test_verify_plan_missing_file_bad_changes_and_symlink_rules(self):
+    code, _, err = _run_main(verify_plan, ['/nonexistent/plan.json'])
+    self.assertEqual(code, 1)
+    self.assertIn('ERROR:', err)
+    bad_plan = json.dumps({'format_version': '1.2', 'resource_changes': 'nope'})
+    code, _, err = _run_main(verify_plan, [], stdin_text=bad_plan)
+    self.assertEqual(code, 1)
+    self.assertIn('resource_changes', err)
+    with tempfile.TemporaryDirectory() as t:
+      link = os.path.join(t, 'rules-link.yaml')
+      os.symlink(verify_plan.DEFAULT_RULES, link)
+      code, out, _ = _run_main(verify_plan, ['--rules', link],
+                               stdin_text=_plan_json([_CLEAN_IMPORT_RC]))
+      self.assertEqual(code, 0)
+      self.assertNotIn('ADVISORY ONLY', out)
+
+  def test_manifest_from_state_managed_folder_removed_and_new_types_mapped(
+      self):
+    self.assertNotIn('google_storage_managed_folder',
+                     manifest_from_state.TF_TYPE_MAP)
+    self.assertEqual(
+        manifest_from_state.TF_TYPE_MAP['google_compute_address'],
+        ('compute.googleapis.com/Address', 'project', {}),
+    )
+    self.assertEqual(
+        manifest_from_state.TF_TYPE_MAP['google_project_iam_policy'],
+        ('iam', 'project', {}),
+    )
+    self.assertEqual(
+        manifest_from_state.TF_TYPE_MAP['google_storage_bucket_iam_policy'],
+        ('storage.googleapis.com/Bucket', 'project', {
+            'iam': True
+        }),
+    )
+
+
+class TestSnapshotAndRestApi(unittest.TestCase):
+  """Tests always-persisted snapshot sidecar and direct GCP REST API helper."""
+
+  def setUp(self):
+    inventory.API_CALLS.clear()
+    inventory.SWEEP_FAILURES.clear()
+    inventory.SUPPRESSED_SWEEPS.clear()
+    inventory._REST_AUTH.reset()
+
+  def tearDown(self):
+    inventory.API_CALLS.clear()
+    inventory.SWEEP_FAILURES.clear()
+    inventory.SUPPRESSED_SWEEPS.clear()
+    inventory._REST_AUTH.reset()
+
+  def test_default_snapshot_path_derivation(self):
+    self.assertEqual(
+        inventory._default_snapshot_path('/tmp/run/inventory.json'),
+        '/tmp/run/snapshot.json',
+    )
+    self.assertEqual(
+        inventory._default_snapshot_path('inventory.json'),
+        'snapshot.json',
+    )
+    self.assertEqual(
+        inventory._default_snapshot_path('/tmp/run/i01.json'),
+        '/tmp/run/i01-snapshot.json',
+    )
+    self.assertIsNone(inventory._default_snapshot_path('-'))
+    self.assertIsNone(inventory._default_snapshot_path(os.devnull))
+    self.assertEqual(
+        inventory._default_snapshot_path('-', '/tmp/custom.json'),
+        '/tmp/custom.json',
+    )
+
+  def test_collect_persists_snapshot_with_richest_org_policy_and_pam_strip(
+      self):
+    folder = {
+        'assetType': 'cloudresourcemanager.googleapis.com/Folder',
+        'name': '//cloudresourcemanager.googleapis.com/folders/10',
+        'ancestors': ['folders/10', 'organizations/1'],
+        'resource': {
+            'data': {
+                'displayName': 'Team A',
+                'parent': 'organizations/1',
+            }
+        },
+    }
+    org_iam = {
+        'assetType': 'cloudresourcemanager.googleapis.com/Organization',
+        'name': '//cloudresourcemanager.googleapis.com/organizations/1',
+        'ancestors': ['organizations/1'],
+        'iamPolicy': {
+            'bindings': [
+                {
+                    'role': 'roles/viewer',
+                    'members': ['group:admins@example.com'],
+                },
+                {
+                    'role': 'roles/editor',
+                    'members': ['user:temp@example.com'],
+                    'condition': {
+                        'title':
+                            'PAM grant',
+                        'expression':
+                            'request.time < timestamp("2099-01-01T00:00:00Z")',
+                    },
+                },
+            ]
+        },
+    }
+    pam_grant = {
+        'assetType': 'privilegedaccessmanager.googleapis.com/Grant',
+        'name': '//privilegedaccessmanager.googleapis.com/organizations/1/'
+                'locations/global/entitlements/e1/grants/g1',
+        'resource': {
+            'data': {
+                'state': 'ACTIVE',
+                'requester': 'temp@example.com',
+                'privilegedAccess': {
+                    'gcpIamAccess': {
+                        'resource': '//cloudresourcemanager.googleapis.com/'
+                                    'organizations/1',
+                        'roleBindings': [{
+                            'role': 'roles/editor'
+                        }],
+                    }
+                },
+            }
+        },
+    }
+    cai_v1_pol = {
+        'assetType':
+            'cloudresourcemanager.googleapis.com/Organization',
+        'name':
+            '//cloudresourcemanager.googleapis.com/organizations/1',
+        'ancestors': ['organizations/1'],
+        'orgPolicy': [{
+            'constraint': 'constraints/compute.disableSerialPortAccess',
+            'booleanPolicy': {
+                'enforced': True
+            },
+        }],
+    }
+    cai_v2_pol = {
+        'assetType': 'orgpolicy.googleapis.com/Policy',
+        'name': '//orgpolicy.googleapis.com/organizations/1/policies/'
+                'compute.disableSerialPortAccess',
+        'ancestors': ['organizations/1'],
+        'resource': {
+            'data': {
+                'name': 'organizations/1/policies/'
+                        'compute.disableSerialPortAccess',
+                'spec': {
+                    'rules': [{
+                        'enforce': True
+                    }]
+                },
+            }
+        },
+    }
+    rest_v2_pols = [
+        {
+            'name': 'organizations/1/policies/compute.disableSerialPortAccess',
+            'spec': {
+                'rules': [{
+                    'enforce': True
+                }]
+            },
+            'dryRunSpec': {
+                'rules': [{
+                    'enforce': False
+                }]
+            },
+        },
+        {
+            'name':
+                'organizations/1/policies/iam.disableServiceAccountKeyCreation',
+            'dryRunSpec': {
+                'rules': [{
+                    'enforce': True
+                }]
+            },
+        },
+    ]
+
+    def fake_gcloud(args):
+      if '--content-type=iam-policy' in args:
+        return [org_iam]
+      if f'--asset-types={inventory.PAM_GRANT_TYPE}' in args:
+        return [pam_grant]
+      if '--content-type=org-policy' in args:
+        return [cai_v1_pol]
+      if '--asset-types=orgpolicy.googleapis.com/Policy' in args:
+        return [cai_v2_pol]
+      return [folder]
+
+    manifest = {
+        'scopes': [{
+            'name':
+                'org',
+            'root':
+                'organizations/1',
+            'levels': ['organization'],
+            'types': [
+                {
+                    'type': 'cloudresourcemanager.googleapis.com/Folder',
+                    'levels': ['organization']
+                },
+                {
+                    'type': 'iam',
+                    'levels': ['organization']
+                },
+                {
+                    'type': 'org-policy',
+                    'levels': ['organization']
+                },
+            ],
+        }]
+    }
+    snap = {}
+    with mock.patch.object(inventory, 'run_gcloud_json',
+                           side_effect=fake_gcloud), \
+         mock.patch.object(inventory, 'rest_get_json',
+                           return_value=rest_v2_pols):
+      with contextlib.redirect_stderr(io.StringIO()):
+        entries, _, _ = inventory.collect(manifest, snapshot_out=snap)
+
+    self.assertEqual(set(snap), {e['key'] for e in entries})
+    # Folder keeps its CAI payload.
+    f_key = '//cloudresourcemanager.googleapis.com/folders/10'
+    self.assertEqual(snap[f_key]['resource']['data']['displayName'], 'Team A')
+    # IAM snapshot has PAM grant binding stripped.
+    iam_key = '//cloudresourcemanager.googleapis.com/organizations/1#iam'
+    self.assertEqual(
+        [b['role'] for b in snap[iam_key]['iamPolicy']['bindings']],
+        ['roles/viewer'],
+    )
+    # Org policy merges dryRunSpec from REST v2 into CAI v2 envelope.
+    p1 = ('//cloudresourcemanager.googleapis.com/organizations/1'
+          '#org-policy/compute.disableSerialPortAccess')
+    self.assertEqual(snap[p1]['assetType'], 'orgpolicy.googleapis.com/Policy')
+    self.assertIn('dryRunSpec', snap[p1]['resource']['data'])
+    # Dry-run-only policy absent from CAI is persisted straight from REST v2.
+    p2 = ('//cloudresourcemanager.googleapis.com/organizations/1'
+          '#org-policy/iam.disableServiceAccountKeyCreation')
+    self.assertIn('dryRunSpec', snap[p2])
+
+  def test_cli_collect_writes_sibling_snapshot_by_default(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      mpath = os.path.join(tmp, 'import-manifest.yaml')
+      opath = os.path.join(tmp, 'inventory.json')
+      spath = os.path.join(tmp, 'snapshot.json')
+      with open(mpath, 'w', encoding='utf-8') as f:
+        yaml.safe_dump(
+            {
+                'scopes': [{
+                    'name':
+                        's',
+                    'root':
+                        'organizations/1',
+                    'types': [{
+                        'type': 'cloudresourcemanager.googleapis.com/Folder',
+                        'levels': ['organization'],
+                    }],
+                }]
+            }, f)
+      folder = {
+          'assetType': 'cloudresourcemanager.googleapis.com/Folder',
+          'name': '//cloudresourcemanager.googleapis.com/folders/10',
+          'ancestors': ['folders/10', 'organizations/1'],
+          'resource': {
+              'data': {
+                  'displayName': 'Team A'
+              }
+          },
+      }
+      with mock.patch.object(inventory, 'run_gcloud_json',
+                             return_value=[folder]), \
+           mock.patch('sys.argv', [
+               'inventory.py', 'collect', '--manifest', mpath, '--out', opath
+           ]):
+        with contextlib.redirect_stderr(io.StringIO()):
+          inventory.main()
+      self.assertTrue(os.path.isfile(opath))
+      self.assertTrue(os.path.isfile(spath))
+      inv = json.loads(open(opath, encoding='utf-8').read())
+      snap = json.loads(open(spath, encoding='utf-8').read())
+      self.assertIn('snapshot', inv['_meta'])
+      self.assertIn('snapshot_sha256', inv['_meta'])
+      self.assertEqual(
+          list(snap.keys()),
+          ['//cloudresourcemanager.googleapis.com/folders/10'],
+      )
+
+  def test_rest_auth_refreshes_expired_token_and_resolves_current_project(self):
+    auth = inventory._RestAuth()
+    calls = []
+
+    def fake_val(args):
+      calls.append(args)
+      if args == ['config', 'get-value', 'auth/impersonate_service_account']:
+        return '(unset)'
+      if args == ['auth', 'application-default', 'print-access-token']:
+        return f'tok-{len(calls)}'
+      if args == ['config', 'get-value', 'billing/quota_project']:
+        return 'CURRENT_PROJECT'
+      if args == ['config', 'get-value', 'core/project']:
+        return 'my-quota-proj'
+      return ''
+
+    with mock.patch.object(auth, '_gcloud_value', side_effect=fake_val), \
+         mock.patch.dict(os.environ, {}, clear=False):
+      os.environ.pop('CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT', None)
+      os.environ.pop('GOOGLE_CLOUD_QUOTA_PROJECT', None)
+      t1 = auth.get_token()
+      t2 = auth.get_token()
+      self.assertEqual(t1, t2)
+      # Simulate token aging past REST_TOKEN_MAX_AGE -> proactive refresh.
+      auth._token_fetched_at -= inventory.REST_TOKEN_MAX_AGE + 10
+      t3 = auth.get_token()
+      self.assertNotEqual(t1, t3)
+      self.assertEqual(auth.get_quota_project(), 'my-quota-proj')
+
+  def test_rest_get_json_paginates_and_retries_401_once(self):
+    import urllib.error
+
+    seen_tokens = []
+    page_calls = {'n': 0}
+
+    class _Resp:
+
+      def __init__(self, body):
+        self._body = json.dumps(body).encode('utf-8')
+
+      def read(self):
+        return self._body
+
+      def __enter__(self):
+        return self
+
+      def __exit__(self, *args):
+        return False
+
+    def fake_urlopen(req, timeout=60):
+      del timeout
+      seen_tokens.append(req.get_header('Authorization'))
+      page_calls['n'] += 1
+      if page_calls['n'] == 1:
+        raise urllib.error.HTTPError(req.full_url, 401, 'Unauthorized', {},
+                                     io.BytesIO(b'expired'))
+      if 'pageToken=p2' in req.full_url:
+        return _Resp({'policies': [{'name': 'organizations/1/policies/b'}]})
+      return _Resp({
+          'policies': [{
+              'name': 'organizations/1/policies/a'
+          }],
+          'nextPageToken': 'p2',
+      })
+
+    tokens = iter(['tok-expired', 'tok-fresh'])
+    with mock.patch.object(inventory._REST_AUTH, 'get_token',
+                           side_effect=lambda force_refresh=False: next(tokens)
+                           if force_refresh or not seen_tokens else 'tok-fresh'), \
+         mock.patch.object(inventory._REST_AUTH, 'get_quota_project',
+                           return_value='qp-1'), \
+         mock.patch('urllib.request.urlopen', side_effect=fake_urlopen):
+      items = inventory.rest_get_json(
+          'https://orgpolicy.googleapis.com/v2/organizations/1/policies',
+          items_field='policies',
+      )
+    self.assertEqual(len(items), 2)
+    self.assertEqual(seen_tokens[0], 'Bearer tok-expired')
+    self.assertEqual(seen_tokens[1], 'Bearer tok-fresh')
+    self.assertIn('GET orgpolicy.googleapis.com/v2 x1',
+                  inventory.api_call_summary())
+    self.assertIn('1 API call(s)', inventory.api_call_summary())
+
+  def test_rest_get_json_suppresses_disabled_service_403(self):
+    import urllib.error
+
+    def fake_urlopen(req, timeout=60):
+      del timeout
+      raise urllib.error.HTTPError(
+          req.full_url, 403, 'Forbidden', {},
+          io.BytesIO(b'{"error":{"message":"SERVICE_DISABLED"}}'))
+
+    with mock.patch.object(inventory._REST_AUTH, 'get_token',
+                           return_value='tok'), \
+         mock.patch.object(inventory._REST_AUTH, 'get_quota_project',
+                           return_value='qp-1'), \
+         mock.patch('urllib.request.urlopen', side_effect=fake_urlopen):
+      with contextlib.redirect_stderr(io.StringIO()):
+        items = inventory.rest_get_json(
+            'https://orgpolicy.googleapis.com/v2/organizations/1/policies',
+            items_field='policies',
+            ignore_errors=True,
+            allow_disabled_service=True,
+        )
+    self.assertEqual(items, [])
+    self.assertEqual(len(inventory.SUPPRESSED_SWEEPS), 1)
+    self.assertEqual(inventory.SWEEP_FAILURES, [])
+
+  def test_validate_native_spec_rest_rules(self):
+    # Valid REST enumerator passes.
+    inventory.validate_native_spec(
+        'iam.googleapis.com/DenyPolicy', {
+            'rest': {
+                'url': 'https://iam.googleapis.com/v2/policies/'
+                       'cloudresourcemanager.googleapis.com%2F{container_url}/'
+                       'denypolicies',
+                'items_field': 'policies',
+            },
+            'key': '//iam.googleapis.com/{item.name}',
+        })
+    # Non-HTTPS, non-googleapis host, forbidden query param, missing token,
+    # and declaring both command+rest must all fail closed.
+    bad_specs = [
+        {
+            'rest': {
+                'url': 'http://orgpolicy.googleapis.com/v2/{container}/policies'
+            },
+            'key': '{item.name}',
+        },
+        {
+            'rest': {
+                'url': 'https://evil.example.com/v2/{container}/policies'
+            },
+            'key': '{item.name}',
+        },
+        {
+            'rest': {
+                'url':
+                    'https://orgpolicy.googleapis.com/v2/{container}/policies?filter=a'
+            },
+            'key': '{item.name}',
+        },
+        {
+            'rest': {
+                'url':
+                    'https://orgpolicy.googleapis.com/v2/organizations/1/policies'
+            },
+            'key': '{item.name}',
+        },
+        {
+            'command': ['logging', 'sinks', 'list'],
+            'rest': {
+                'url': 'https://logging.googleapis.com/v2/{container}/sinks'
+            },
+            'key': '{item.name}',
+        },
+    ]
+    for spec in bad_specs:
+      with self.assertRaises(SystemExit):
+        inventory.validate_native_spec('x/Y', spec)
 
 
 if __name__ == '__main__':

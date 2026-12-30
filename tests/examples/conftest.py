@@ -24,13 +24,29 @@ import pytest
 from .utils import File, TerraformExample, YamlExample, get_tftest_directive, get_readme_examples
 
 FABRIC_ROOT = Path(__file__).parents[2]
+EXCLUDED_DIRS = frozenset({
+    'node_modules',
+    'scratch',
+    'tests',
+    'tools',
+    'venv',
+})
+
+
+def _iter_readmes(root):
+  """Yield README.md paths under root, pruning hidden and excluded dirs."""
+  for dirpath, dirnames, filenames in os.walk(root):
+    dirnames[:] = sorted(
+        d for d in dirnames if not d.startswith('.') and d not in EXCLUDED_DIRS)
+    if 'README.md' in filenames:
+      yield Path(dirpath) / 'README.md'
 
 
 def pytest_generate_tests(metafunc, test_group='example',
                           filter_tests=lambda x: 'skip' not in x):
   """Find all README.md files and collect code examples tagged for testing."""
   if test_group in metafunc.fixturenames:
-    readmes = FABRIC_ROOT.glob('**/README.md')
+    readmes = _iter_readmes(FABRIC_ROOT)
     examples = []
     ids = []
 

@@ -19,15 +19,21 @@ values:
     version_template:
     - algorithm: EC_SIGN_P384_SHA384
       protection_level: HSM
+  module.kms.google_kms_crypto_key.default["key-b"]:
+    name: key-b
+    purpose: KEY_ENCAPSULATION
+    version_template:
+    - algorithm: ML_KEM_1024
+      protection_level: SOFTWARE
   module.kms.google_kms_key_ring.default[0]:
     location: europe-west8
     name: test-test
     project: project-id
 
 counts:
-  google_kms_crypto_key: 1
+  google_kms_crypto_key: 2
   google_kms_key_ring: 1
   modules: 1
-  resources: 2
+  resources: 3
 
 outputs: {}

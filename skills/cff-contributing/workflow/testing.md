@@ -2,6 +2,8 @@
 
 Fabric tests primarily at plan time using `pytest` and `tftest` to ensure configurations plan cleanly and do not regress when modules or providers change.
 
+Test runs copy the committed lockfile from `tools/lockfile/terraform.lock.hcl` (or `tools/lockfile/tofu.lock.hcl` when `TERRAFORM=tofu`) and verify that every provider used by the test matches it. Local `pytest` and `tools/generate_plan_summary.py` runs therefore use the same provider versions as CI. Adding a new provider to a test requires adding it under `tools/lockfile/` and regenerating the lockfiles with `uv run tools/versions.py --update-lockfile`.
+
 ## Choosing the Right Test Format
 
 - **README `# tftest` examples (preferred for modules):** Every HCL fenced block in `README.md` is automatically tested unless marked `# tftest skip`. Update an existing example or add a new one whenever you introduce or change module behavior.

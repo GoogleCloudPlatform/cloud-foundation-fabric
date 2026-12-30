@@ -64,7 +64,7 @@ locals {
   })
   # normalize defaults
   defaults = {
-    folder_name = try(local._defaults.global.folder_id, "networking")
+    folder_name = try(local._defaults.global.folder_name, "networking")
     stage_name  = try(local._defaults.global.stage_name, "2-networking")
   }
   output_files = {

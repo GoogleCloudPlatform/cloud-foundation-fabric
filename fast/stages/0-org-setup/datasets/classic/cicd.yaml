@@ -23,7 +23,6 @@ org-setup:
     type: github
     apply_branches:
       - master
-      - fast-dev
   service_accounts:
     apply: $iam_principals:service_accounts/iac-0/iac-org-cicd-rw
     plan: $iam_principals:service_accounts/iac-0/iac-org-cicd-ro

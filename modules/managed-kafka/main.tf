@@ -55,7 +55,6 @@ resource "google_managed_kafka_topic" "topics" {
 }
 
 resource "google_managed_kafka_connect_cluster" "connect_clusters" {
-  provider           = google-beta
   for_each           = var.connect_clusters
   kafka_cluster      = google_managed_kafka_cluster.cluster.id
   connect_cluster_id = each.key
@@ -78,7 +77,6 @@ resource "google_managed_kafka_connect_cluster" "connect_clusters" {
 }
 
 resource "google_managed_kafka_connector" "connectors" {
-  provider        = google-beta
   for_each        = var.connect_connectors
   connector_id    = each.key
   project         = google_managed_kafka_connect_cluster.connect_clusters[each.value.connect_cluster].project

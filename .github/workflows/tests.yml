@@ -36,7 +36,7 @@ env:
   GOOGLE_APPLICATION_CREDENTIALS: "/home/runner/credentials.json"
   PYTEST_ADDOPTS: "--color=yes"
   PYTHON_VERSION: "3.13"
-  TF_PLUGIN_CACHE_DIR: "/home/runner/.terraform.d/plugin-cache"
+  PROVIDER_CACHE_DIR: "/home/runner/.terraform.d/plugin-cache"
   TFTEST_COPY: 1
   DEFAULT_TERRAFORM_FLAVOUR: terraform
   DEFAULT_TERRAFORM_VERSION: ${{ inputs.terraform_version || '1.12.2' }}
@@ -82,35 +82,29 @@ jobs:
           tofu_version: ${{ env.TERRAFORM_VERSION }}
           tofu_wrapper: false
 
-      - name: Build lockfile and fetch providers
-        shell: bash
-        run: |
-          mkdir -p ${{ env.TF_PLUGIN_CACHE_DIR }}
-          echo 'plugin_cache_dir = "${{ env.TF_PLUGIN_CACHE_DIR }}"' | tee -a /home/runner/.terraformrc
-          echo 'disable_checkpoint = true' | tee -a /home/runner/.terraformrc
-          sed -i -e 's/>=\(.*# tftest\)/=\1/g' tools/lockfile/versions.tf tools/lockfile/versions.tofu
-
-          # change terraform version to the one that is running
-          sed -i "s/required_version = .\*$/required_version = \">= ${TERRAFORM_VERSION}\"/g" \
-            tools/lockfile/versions.tf
-
-          cd tools/lockfile
-          ${{ matrix.flavour }} init -upgrade=true
-
-      - name: Upload Terraform provider cache
+      - name: Restore/save Terraform provider cache
+        id: provider-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ env.TF_PLUGIN_CACHE_DIR }}
+          path: ${{ env.PROVIDER_CACHE_DIR }}
           # yamllint disable-line rule:line-length
-          key: ${{ runner.os }}-${{ matrix.flavour }}-${{ env.TERRAFORM_VERSION }}-${{ hashFiles('tools/lockfile/.terraform.lock.hcl') }}
+          key: ${{ runner.os }}-${{ matrix.flavour }}-${{ env.TERRAFORM_VERSION }}-${{ hashFiles(format('tools/lockfile/{0}.lock.hcl', matrix.flavour)) }}
 
-      - name: Upload lockfile
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: lockfile-${{ runner.os }}-${{ matrix.flavour }}-${{ env.TERRAFORM_VERSION }}
-          path: tools/lockfile/.terraform.lock.hcl
-          overwrite: true
-          include-hidden-files: true
+      - name: Fetch providers using committed lockfile
+        if: steps.provider-cache.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          TF_PLUGIN_CACHE_DIR: ${{ env.PROVIDER_CACHE_DIR }}
+        run: |
+          mkdir -p "${PROVIDER_CACHE_DIR}"
+          cat <<EOF > /home/runner/.terraformrc
+          plugin_cache_dir = "${PROVIDER_CACHE_DIR}"
+          disable_checkpoint = true
+          EOF
+
+          cp "tools/lockfile/${{ matrix.flavour }}.lock.hcl" tools/lockfile/.terraform.lock.hcl
+          cd tools/lockfile
+          ${{ matrix.flavour }} init -input=false -lockfile=readonly
 
   examples-project-templates:
     runs-on: ubuntu-latest
@@ -288,7 +282,7 @@ jobs:
       - name: Run schema tests
         run: |
           pytest -vv --tb=line --junit-xml=test-results-raw.xml --ignore=tools \
-            -k "(tests and schemas) or (fast and schema) or (examples and yaml)"
+            -k "(tests and schemas) or (fast and schema) or (examples and yaml) or (examples and prepare_files)"
 
       - name: Create report
         uses: ./.github/actions/post-fabric-tests

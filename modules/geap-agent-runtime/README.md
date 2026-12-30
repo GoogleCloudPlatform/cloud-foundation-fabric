@@ -89,6 +89,8 @@ module "agent_runtime" {
 
 You can also manually serialize your agent by using the [cloudpickle library](https://github.com/cloudpipe/cloudpickle) and pass the `pickle.pkl`, `dependencies.tar.gz` and `requirements.txt` files to the module.
 
+The module does not grant `roles/storage.objectViewer` by default. If the agent identity needs read access to the staging bucket or external GCS buckets, grant `roles/storage.objectViewer` directly on the target bucket (for example using the `bucket` and `identity` outputs) or add it explicitly via `service_account_config.roles`.
+
 ```hcl
 module "agent_runtime" {
   source     = "./fabric/modules/geap-agent-runtime"
@@ -138,7 +140,7 @@ module "agent_runtime" {
 
 ## Unmanaged deployments
 
-If you want to use the module just to bootstrap the infrastructure and then manage the code updates yourself, you can set the `managed` variable to `false`.
+If you want to use the module just to bootstrap the infrastructure and then manage code and runtime deployments yourself (ignoring drift on `description`, `class_methods`, `deployment_spec.env`, and code source/package/container attributes), you can set the `managed` variable to `false`.
 
 ```hcl
 module "agent_runtime" {
@@ -163,7 +165,7 @@ module "agent_runtime" {
 
 ## Identities
 
-By default, the module creates agents with unique **agent identities**.
+By default, the module creates agents with unique **agent identities** and grants `roles/aiplatform.user` on the project. Additional roles (such as `roles/storage.objectViewer` on staging or data buckets) are left to the caller to bind at the appropriate scope or configure via `service_account_config.roles`.
 
 If you want, you can choose instead to use a custom service account, by changing the `identity_type` to `SERVICE_ACCOUNT`.
 
@@ -300,6 +302,32 @@ module "agent_runtime" {
   encryption_key = "projects/project-id/locations/europe-west8/keyRings/my-keyring/cryptoKeys/my-key"
 }
 # tftest inventory=encryption.yaml
+```
+
+When using serialized object deployment, the same `encryption_key` is also applied to the staging GCS bucket.
+
+```hcl
+module "agent_runtime" {
+  source     = "./fabric/modules/geap-agent-runtime"
+  name       = "my-agent"
+  project_id = var.project_id
+  region     = var.region
+
+  agent_runtime_config = {
+    agent_framework = "google-adk"
+  }
+
+  deployment_config = {
+    package_config = {
+      pickle_path       = "assets/src/pickle.pkl"
+      dependencies_path = "assets/src/dependencies.tar.gz"
+      requirements_path = "assets/src/requirements.txt"
+    }
+  }
+
+  encryption_key = "projects/project-id/locations/europe-west8/keyRings/my-keyring/cryptoKeys/my-key"
+}
+# tftest inventory=encryption-pickle.yaml
 ```
 
 ## Define environment variables and use secrets
@@ -511,6 +539,7 @@ module "agent_runtime" {
 | name | description | sensitive |
 |---|---|:---:|
 | [agent](outputs.tf#L17) | The GEAP Agent Runtime object. |  |
-| [id](outputs.tf#L22) | Fully qualified GEAP Agent Runtime id. |  |
-| [identity](outputs.tf#L27) | The agent identity. |  |
+| [bucket](outputs.tf#L22) | The staging GCS bucket resource, when auto-created. |  |
+| [id](outputs.tf#L27) | Fully qualified GEAP Agent Runtime id. |  |
+| [identity](outputs.tf#L32) | The agent identity. |  |
 <!-- END TFDOC -->

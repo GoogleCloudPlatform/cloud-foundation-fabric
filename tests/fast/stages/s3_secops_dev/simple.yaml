@@ -22,7 +22,7 @@ counts:
   google_org_policy_policy: 1
   google_project: 1
   google_project_iam_custom_role: 2
-  google_project_iam_member: 5
+  google_project_iam_member: 6
   google_project_service: 9
   google_project_service_identity: 5
   google_secret_manager_secret: 2
@@ -31,7 +31,7 @@ counts:
   google_service_account_key: 1
   google_storage_bucket_object: 1
   modules: 4
-  resources: 42
+  resources: 43
   restful_resource: 6
 
 outputs:

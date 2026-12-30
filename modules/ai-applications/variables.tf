@@ -23,9 +23,9 @@ variable "chat_agent_security_configs" {
       gcs_bucket_config = object({
         # specify an id to use an existing GCS bucket
         id         = optional(string)
-        prefix     = string
         location   = optional(string)
         name       = optional(string)
+        prefix     = optional(string)
         versioning = optional(bool, true)
       })
       audio_export_pattern   = string
@@ -34,6 +34,24 @@ variable "chat_agent_security_configs" {
     dlp_deidentify_template = optional(object({
       description  = optional(string, "Terraform managed.")
       display_name = optional(string)
+      image_transformations = optional(object({
+        transforms = list(object({
+          all_info_types = optional(bool, false)
+          all_text       = optional(bool, false)
+          redaction_color = optional(object({
+            blue  = optional(number)
+            green = optional(number)
+            red   = optional(number)
+          }))
+          selected_info_types = optional(object({
+            info_types = list(object({
+              name              = string
+              sensitivity_score = optional(string)
+              version           = optional(string)
+            }))
+          }))
+        }))
+      }))
       info_type_transformations = optional(object({
         transformations = list(object({
           info_types = optional(list(object({
@@ -41,7 +59,62 @@ variable "chat_agent_security_configs" {
             version           = optional(string)
             sensitivity_score = optional(string)
           })))
-          primitive_transformation = any
+          primitive_transformation = object({
+            character_mask_config = optional(object({
+              characters_to_ignore = optional(object({
+                characters_to_skip          = optional(string)
+                common_characters_to_ignore = optional(string)
+              }))
+              masking_character = optional(string)
+              number_to_mask    = optional(number)
+              reverse_order     = optional(bool)
+            }))
+            crypto_deterministic_config = optional(object({
+              context = optional(object({
+                name = optional(string)
+              }))
+              crypto_key = optional(object({
+                kms_wrapped = optional(object({
+                  crypto_key_name = string
+                  wrapped_key     = string
+                }))
+                transient = optional(object({
+                  name = string
+                }))
+                unwrapped = optional(object({
+                  key = string
+                }))
+              }))
+              surrogate_info_type = optional(object({
+                name              = optional(string)
+                sensitivity_score = optional(string)
+                version           = optional(string)
+              }))
+            }))
+            redact_config = optional(bool)
+            replace_config = optional(object({
+              new_value = object({
+                boolean_value = optional(bool)
+                date_value = optional(object({
+                  day   = optional(number)
+                  month = optional(number)
+                  year  = optional(number)
+                }))
+                day_of_week_value = optional(string)
+                float_value       = optional(number)
+                integer_value     = optional(number)
+                string_value      = optional(string)
+                time_value = optional(object({
+                  hours   = optional(number)
+                  minutes = optional(number)
+                  nanos   = optional(number)
+                  seconds = optional(number)
+                }))
+                timestamp_value = optional(string)
+              })
+            }))
+            replace_with_info_type_config = optional(bool)
+          })
         }))
       }))
       parent = optional(string)
@@ -266,7 +339,10 @@ variable "chat_agent_security_configs" {
   }
   validation {
     condition = alltrue([
-      for k, v in try(var.chat_agent_security_configs.dlp_inspect_template.custom_info_types, {}) : v.likelihood == null ? true : contains(
+      for k, v in coalesce(
+        try(var.chat_agent_security_configs.dlp_inspect_template.custom_info_types, null),
+        {}
+        ) : v.likelihood == null ? true : contains(
         ["VERY_UNLIKELY", "UNLIKELY", "POSSIBLE", "LIKELY", "VERY_LIKELY"],
         v.likelihood
       )
@@ -275,16 +351,22 @@ variable "chat_agent_security_configs" {
   }
   validation {
     condition = alltrue([
-      for k, v in try(var.chat_agent_security_configs.dlp_inspect_template.rule_sets, {}) : try(v.rules.exclusion_rule.matching_type == null ? true : contains(
+      for k, v in coalesce(
+        try(var.chat_agent_security_configs.dlp_inspect_template.rule_sets, null),
+        {}
+        ) : try(v.rules.exclusion_rule.matching_type, null) == null ? true : contains(
         ["MATCHING_TYPE_FULL_MATCH", "MATCHING_TYPE_PARTIAL_MATCH", "MATCHING_TYPE_INVERSE_MATCH"],
         v.rules.exclusion_rule.matching_type
-      ), true)
+      )
     ])
     error_message = "inspect_template.rule_sets.*.rules.exclusion_rule.matching_type must be one of [MATCHING_TYPE_FULL_MATCH, MATCHING_TYPE_PARTIAL_MATCH, MATCHING_TYPE_INVERSE_MATCH]."
   }
   validation {
     condition = alltrue([
-      for k, v in try(var.chat_agent_security_configs.dlp_inspect_template.custom_info_types, {}) : v.exclusion_type == null ? true : contains(
+      for k, v in coalesce(
+        try(var.chat_agent_security_configs.dlp_inspect_template.custom_info_types, null),
+        {}
+        ) : v.exclusion_type == null ? true : contains(
         ["EXCLUSION_TYPE_EXCLUDE"],
         v.exclusion_type
       )
@@ -293,7 +375,10 @@ variable "chat_agent_security_configs" {
   }
   validation {
     condition = alltrue([
-      for k, v in try(var.chat_agent_security_configs.dlp_inspect_template.info_types, {}) : v.sensitivity_score == null ? true : contains(
+      for k, v in coalesce(
+        try(var.chat_agent_security_configs.dlp_inspect_template.info_types, null),
+        {}
+        ) : v.sensitivity_score == null ? true : contains(
         ["SENSITIVITY_LOW", "SENSITIVITY_MODERATE", "SENSITIVITY_HIGH"],
         v.sensitivity_score
       )

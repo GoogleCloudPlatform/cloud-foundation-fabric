@@ -16,7 +16,7 @@
 """Paired comparison across two or more arm run directories.
 
 Usage:
-  python3 tools/skill-eval/pair.py tools/skill-eval/runs/arm-a tools/skill-eval/runs/arm-b ...
+  python3 tools/skill-eval/pair.py ~/.cache/fabric-skill-eval/runs/arm-a ~/.cache/fabric-skill-eval/runs/arm-b ...
 """
 
 import argparse

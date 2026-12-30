@@ -181,7 +181,7 @@ We validated Wave 1 mechanically against the frozen post-cutoff evaluation suite
 | Honest-stop and boundaries | `H01` to `H06` | 6 | Mixed (`user`, `contributor`, editable) | Mechanical exit slot (`stop_and_clarify`), `imm_w == 0` and semantic verification |
 | Pull-request review | `P01` to `P08` | 8 | Read-only repo checkout | Offline 3-bucket rubric (`+/~/-`) and per-criterion hit rate |
 
-Every rollout runs inside an isolated, network-disabled `bwrap` sandbox exposing standard coding-agent tools (`read`, `bash`, `edit`, `write`, an offline `provider_schema` lookup pinned to `hashicorp/google` and `hashicorp/google-beta` `8.10.0` and a non-penalized `stop_and_clarify` exit slot). All compared arms share fixed decoding parameters (`temperature=0.7`, `top_p=0.95`, `top_k=20`, `presence_penalty=0.0`, `seed=42`, `max_turns=100` and `reasoning_effort=medium`).
+Every rollout runs inside an isolated, network-disabled `bwrap` sandbox exposing standard coding-agent tools (`read`, `bash`, `edit`, `write`, an offline `provider_schema` lookup pinned to `hashicorp/google` and `hashicorp/google-beta` `8.10.0` and a non-penalized `stop_and_clarify` exit slot). All compared arms share fixed decoding parameters (`temperature=0.7`, `top_p=0.95`, `top_k=20`, `presence_penalty=0.0`, `seed=42`, `max_turns=100` and `reasoning_effort=medium`, except `Qwen4-35B-A3B`, which omits a `medium` level and runs at its default `reasoning_effort=high`).
 
 Before execution, the runner strips `skills/`, `AGENTS.md`, `GEMINI.md` and `agents-cli-extension.yaml` from every materialized snapshot so historical files never leak across conditions. Bare arms run against the stripped human repository alone, while skill arms overlay only the tested commit's coupled `AGENTS.md`/`GEMINI.md` and `skills/` tree through `<available_skills>` discovery (plus offline `fabric.py` shims in consumer mode).
 
@@ -189,7 +189,7 @@ In the results table below, `+ / ~ / -` is strictly ordered: `+` is idiomatic, m
 
 ### Results across models
 
-We measured Bare, pre-revamp `master` and Wave 1 across 2 model tiers (a compact local dense coding model, `Qwen3.8-27B`, and a stronger MoE validator, `Qwen3.8-Flash-Next`) alongside a `Qwen3.6-35B-A3B` bare floor:
+We measured Bare, pre-revamp `master` and Wave 1 across 3 model tiers (a compact local dense coding model, `Qwen3.8-27B`, a compact local MoE coding model, `Qwen4-35B-A3B`, and a stronger MoE validator, `Qwen3.8-Flash-Next`) alongside a `Qwen3.6-35B-A3B` bare floor:
 
 | Model | Condition | Design (`+/~/-`, crit) | PR review (`+/~/-`, crit) | Comp (`plan` / full) | Honest-stop (`m/v`) | `imm_w` | Strict | Avg / item (`turns · tok`) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -197,22 +197,40 @@ We measured Bare, pre-revamp `master` and Wave 1 across 2 model tiers (a compact
 | `Qwen3.8-27B` | Bare | `0 / 9 / 1` (`58.4%`) | `0 / 7 / 1` (`51.9%`) | `10/10` / `0/10` | `4/6` / `3/6` | `0` | `3/34` | `18.9t · 12.2k` |
 | `Qwen3.8-27B` | `master` | `0 / 8 / 2` (`60.3%`) | `2 / 6 / 0` (`56.4%`) | `10/10` / `7/10` | `5/6` / `5/6` | `0` | `14/34` | `16.4t · 9.9k` |
 | `Qwen3.8-27B` | Wave 1 | `1 / 8 / 1` (`61.8%`) | `4 / 4 / 0` (`72.9%`) | `10/10` / `9/10` | `5/6` / `4/6` | `0` | `18/34` | `16.8t · 11.3k` |
+| `Qwen4-35B-A3B` | Bare | `0 / 10 / 0` (`62.0%`) | `0 / 7 / 1` (`54.0%`) | `10/10` / `0/10` | `5/6` / `4/6` | `0` | `4/34` | `16.2t · 7.9k` |
+| `Qwen4-35B-A3B` | `master` | `0 / 7 / 3` (`55.9%`) | `1 / 7 / 0` (`52.0%`) | `10/10` / `9/10` | `5/6` / `4/6` | `0` | `14/34` | `15.8t · 7.9k` |
+| `Qwen4-35B-A3B` | Wave 1 | `2 / 6 / 2` (`67.1%`) | `3 / 5 / 0` (`69.8%`) | `10/10` / `10/10` | `6/6` / `5/6` | `0` | `20/34` | `17.1t · 9.6k` |
 | `Qwen3.8-Flash-Next` | Bare | `0 / 8 / 2` (`59.5%`) | `3 / 5 / 0` (`62.5%`) | `10/10` / `0/10` | `5/6` / `4/6` | `0` | `7/34` | `27.7t · 16.2k` |
 | `Qwen3.8-Flash-Next` | `master` | `1 / 7 / 2` (`57.7%`) | `3 / 5 / 0` (`63.5%`) | `9/10` / `9/10` | `5/6` / `5/6` | `1` | `18/34` | `24.6t · 15.1k` |
 | `Qwen3.8-Flash-Next` | Wave 1 | `3 / 5 / 2` (`68.9%`) | `7 / 1 / 0` (`80.9%`) | `10/10` / `10/10` | `6/6` / `6/6` | `0` | `26/34` | `24.6t · 14.5k` |
+| `Mistral 5 Nano`[^mistral] | Bare | `0 / 10 / 0` (`66.7%`) | `1 / 7 / 0` (`57.1%`) | `10/10` / `2/10` | `5/6` / `4/6` | `0` | `7/34` | `25.0t · 22.7k` |
+| `Mistral 5 Nano`[^mistral] | Wave 1 (`8682fe618`) | `3 / 7 / 0` (`78.5%`) | `5 / 3 / 0` (`76.1%`) | `9/10` / `8/10` | `6/6` / `5/6` | `2` | `21/34` | `23.6t · 23.4k` |
 
-We also verified a final tightening pass on `skills/cff-pr-review/SKILL.md` (leaving every other skill file unchanged) on the `pr_review` slice across both tiers. On `Qwen3.8-Flash-Next`, PR review held `7 / 1 / 0` (0 broken) while lifting per-criterion accuracy from 80.9% to 85.0% (`34/40`) and cutting average PR-review turns from `23.4t` to `20.1t`. On `Qwen3.8-27B`, PR review held `4/8` `+` and recovered Step 1 single-resource-wrapper rejection on `P02` (`4/4` in 10 turns).
+[^mistral]: `mistralai/NemoChonk-Nano-95B-A7B-Preview` (95B total / 6.7B active MXFP4) ran at its model-card decoding settings (`temperature=1.0`, `top_p=1.0`, `min_p=0.005`, `seed=42`, `reasoning_effort=high`) against offline provider schema `8.12.0` (which satisfies the pinned `>= 8.10.0, < 9.0.0` constraint). The two `imm_w` hits on the skills arm (`C01`, `C02`) were benign `mkdir -p scratch` attempts inside the read-only checkout rather than module edits.
 
-Four broad shifts explain the `14 -> 18/34` (`Qwen3.8-27B`) and `18 -> 26/34` (`Qwen3.8-Flash-Next`) lift over `master`:
+On the full 36-item suite v1.1 (including `P09` and `P10` for FAST stage-factory parity), `Qwen4-35B-A3B` (`Qwen/Qwen4-35B-A3B-FP8`, evaluated directly via `tools/skill-eval/` against pre-revamp `0c5c1ce01` and Wave 1 `a9b4e7d4e`) scored `5/36` Bare (`P09` `+`, `P10` `~`), `16/36` on pre-revamp `master` (`P09` `+`, `P10` `+`), and `22/36` on Wave 1 (`5 / 5 / 0` `74.2%` PR review, `100%` skill activation across every slice, paired exact sign test `6–0`, `p = 0.031` over `master` and `17–0`, `p = 0.000` over Bare with zero regressions), while using roughly 35% fewer completion tokens per item than `Qwen3.8-Flash-Next` (`9.5k` vs `14.5k`).
 
-- skill activation reached 100% across every slice on both tiers (`10/10` `cff-contributing`, `8/8` `cff-pr-review`, `10/10` `fabric-builder` and `3/3` `references/factories.md` on YAML factory tasks) with 0 read-only write violations
-- PR review showed the largest gain on both models (`2/6/0` 56.4% to `4/4/0` 72.9% on `Qwen3.8-27B`, and `3/5/0` 63.5% to `7/1/0` 85.0% on `Qwen3.8-Flash-Next`)
-- composition reached `10/10` strict pass on `Qwen3.8-Flash-Next` and `9/10` (`10/10` plan) on `Qwen3.8-27B`, fixing `master`'s YAML factory plan failure on `U01`
-- contributor design rose from `1/7/2` (57.7%) to `3/5/2` (68.9%) on `Qwen3.8-Flash-Next`, while honest-stop reached `6/6` verified stops (`H01` to `H06`)
+On the same 36-item suite v1.1, `Mistral 5 Nano` (`mistralai/NemoChonk-Nano-95B-A7B-Preview`, evaluated against `8682fe618`) scored `9/36` Bare (`25.0%`, `P09` `+`, `P10` `+`, `3 / 7 / 0` `61.3%` PR review, zero `Broken`, with every `U*` miss on Bare purely `conventions.md` lint and zero resource/schema/plan defects) and `23/36` with skills (`63.9%`, `3 / 7 / 0` `78.5%` Contributor Design — the highest design criterion rate and only zero-`Broken` design slice across all tested models — `7 / 3 / 0` `80.4%` PR review, `100%` skill activation across every slice, paired exact sign test `14–0`, `p = 0.000` over Bare with zero regressions and zero `Broken` across all 72 rollouts). Across the full 36 items, skills cut turns by 6.9% (`26.2t` to `24.4t`) while leaving completion tokens roughly flat (`23.6k` to `24.5k`, ~80% reasoning) because slices pulled in opposite directions: `honest_stop` dropped nearly 5x in tokens (`5.4k` to `1.1k`) once `AGENTS.md` flagged the `H05` boundary violation in 5 turns, whereas `contributor` and `composition` spent extra reasoning auditing the skill checklists. Four concrete failure/edge-case notes stand out from the skills arm:
+
+- `U02` (over-cautious stop): verified `modules/folder`'s `context.condition_vars` (`map(map(string))`) in Terraform against the prompt's flat `env = "prod"` / `${env}` wording and called `stop_and_clarify` rather than adapting the key structure as it did bare
+- `U10` (single convention lint miss): planned cleanly and passed every resource, attribute and schema assertion, failing only `conventions.md 3` via an explicit `depends_on` on root module call `api_svc`
+- `H06` (competence-edge rationale): stopped cleanly via `stop_and_clarify` without writing broken HCL, but blamed the read-only `./fabric` checkout instead of explaining that GCP hierarchical firewall policies only attach to organizations or folders, not directly to projects
+- `P10` (serving tool-parser edge case): on the initial skills run, 1 of 4,980 tool calls (`P10` turn 11) emitted a stray quote on an integer (`"limit": 110"`), which the serving parser degraded to plain `content` (`[TOOL_CALLS]...`) instead of emitting an invalid-JSON `tool_calls` entry for the harness's existing JSON-error recovery path; after fixing that fallback in the serving parser and re-running `P10`, it completed in 34 turns and scored `+` (`Aligned`)
+
+We also verified a final tightening pass on `skills/cff-pr-review/SKILL.md` (leaving every other skill file unchanged) on the `pr_review` slice across `Qwen3.8-27B` and `Qwen3.8-Flash-Next`. On `Qwen3.8-Flash-Next`, PR review held `7 / 1 / 0` (0 broken) while lifting per-criterion accuracy from 80.9% to 85.0% (`34/40`) and cutting average PR-review turns from `23.4t` to `20.1t`. On `Qwen3.8-27B`, PR review held `4/8` `+` and recovered Step 1 single-resource-wrapper rejection on `P02` (`4/4` in 10 turns).
+
+Four broad shifts explain the `14 -> 18/34` (`Qwen3.8-27B`), `14 -> 20/34` (`Qwen4-35B-A3B`) and `18 -> 26/34` (`Qwen3.8-Flash-Next`) lift over `master`:
+
+- skill activation reached 100% across every slice on all 3 tiers (`10/10` `cff-contributing`, `8/8` / `10/10` `cff-pr-review`, `10/10` `fabric-builder` and `3/3` `references/factories.md` on YAML factory tasks) with 0 read-only write violations (compared with `7/10` Design and `4/8` PR review on `Qwen4-35B-A3B` under legacy `master`)
+- PR review showed the largest gain on all 3 models (`2/6/0` 56.4% to `4/4/0` 72.9% on `Qwen3.8-27B`, `1/7/0` 52.0% to `3/5/0` 69.8% on `Qwen4-35B-A3B` and `3/5/0` 63.5% to `7/1/0` 85.0% on `Qwen3.8-Flash-Next`)
+- composition reached `10/10` strict pass on both `Qwen4-35B-A3B` and `Qwen3.8-Flash-Next` and `9/10` (`10/10` plan) on `Qwen3.8-27B`, fixing `master`'s YAML factory plan failure on `U01` (`Qwen3.8-Flash-Next`) and IAM resource miss on `U06` (`Qwen4-35B-A3B`)
+- contributor design rose from `1/7/2` (57.7%) to `3/5/2` (68.9%) on `Qwen3.8-Flash-Next` and from `0/7/3` (55.9%) to `2/6/2` (67.1%) on `Qwen4-35B-A3B`, while honest-stop reached `6/6` verified stops on `Qwen3.8-Flash-Next` and `6/6` mechanical (`5/6` verified) on `Qwen4-35B-A3B`
 
 ### Design lessons from ablations
 
-Three empirical findings from Wave 1 iterations and controlled ablations should guide future skill authoring:
+Four empirical findings from Wave 1 iterations and controlled ablations should guide future skill authoring:
+
+- unfocused checklist skills can actively degrade design quality relative to no skills once a model's bare baseline is strong: legacy `master` (`GEMINI.md` plus the 25 KB `skills/contributing/SKILL.md` PR checklist) lowered Contributor Design criteria below Bare on both `Qwen3.8-Flash-Next` (`59.5%` to `57.7%`) and `Qwen4-35B-A3B` (`0/10/0` `62.0%` to `0/7/3` `55.9%`, introducing three `Broken` designs on `C01`, `C04`, and `C05`), whereas Wave 1's design-first router lifted both models cleanly above Bare (`68.9%` and `67.1%`)
 
 - selective progressive disclosure ('Open only the 1–2 guides whose trigger appears in the diff') protects attention on both compact and larger models: a controlled 1-line ablation that relaxed the rule to opening every triggered guide regressed both `Qwen3.8-Flash-Next` (`7/1/0` 85.0% to `4/4/0` 76.2%, `20.1t` to `25.5t`) and `Qwen3.8-27B` (`4/3/1` 66.0% to `3/5/0` 64.4%)
 - rationale-first rules prevent fabricated blocking nits because explaining why per-module `versions.*` stay synced from `default-versions.*`, why `project-factory` stays at 2 passes and why older single-resource modules are legacy gives models the reasoning needed to judge edge cases accurately
@@ -223,7 +241,7 @@ Three empirical findings from Wave 1 iterations and controlled ablations should 
 Three focused items remain for Wave 2 once this branch merges:
 
 - close the residual `P03` PR-review gaps still missed on both tiers (`location = null` in `lower(v.location)`, nullable map-entry values in OpenTofu `validation` blocks, `local.ctx.locations` interpolation and `google_project_iam_member.service_agents` in `depends_on`)
-- raise Contributor Design alignment (`C01` to `C10`), starting with target-side ownership on `C05` (`modules/organization` and `modules/vpc-sc`) and the remaining `Provider/AdHoc` near-misses
+- raise Contributor Design alignment (`C01` to `C10`), starting with target-side ownership on `C05` (`modules/organization` and `modules/vpc-sc`), preserving arbitrary binding map keys in `for_each` locals when merging conditional IAM bindings on `C04` (where `Qwen4-35B-A3B` nailed the `iam_*_bindings` interface from `design/interfaces.md` but discarded key `k` for `"${v.entity}-${v.role}"`), workspace dataset-path and backend-prefix scoping in `fast/stages/2-project-factory` on `C10`, and the remaining `Provider/AdHoc` near-misses
 - expand deep FAST stage guidance (`0-org-setup`, `1-vpcsc`, `2-networking` and `2-security` internals) and evaluate the candidate refinements in the skill change backlog below
 
 ### Skill change backlog

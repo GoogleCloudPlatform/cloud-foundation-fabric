@@ -28,6 +28,7 @@
       - **title**: *string*
       - **description**: *string*
       - **location**: *string*
+- **auto_create_network**: *boolean*
 - **automation**: *object*
   <br>*additional properties: false*
   - **prefix**: *string*
@@ -127,6 +128,7 @@
   - **org_policies**: *string*
   - **pam_entitlements**: *string*
   - **quotas**: *string*
+  - **scc_mute_configs**: *string*
   - **scc_sha_custom_modules**: *string*
   - **tags**: *string*
 - **iam**: *reference([iam](#refs-iam))*
@@ -185,7 +187,7 @@
           - **iam_bindings**: *reference([iam_bindings](#refs-iam_bindings))*
           - **iam_bindings_additive**: *reference([iam_bindings_additive](#refs-iam_bindings_additive))*
           - **purpose**: *string*
-            <br>*default: ENCRYPT_DECRYPT*, *enum: ['CRYPTO_KEY_PURPOSE_UNSPECIFIED', 'ENCRYPT_DECRYPT', 'ASYMMETRIC_SIGN', 'ASYMMETRIC_DECRYPT', 'RAW_ENCRYPT_DECRYPT', 'MAC']*
+            <br>*default: ENCRYPT_DECRYPT*, *enum: ['CRYPTO_KEY_PURPOSE_UNSPECIFIED', 'ENCRYPT_DECRYPT', 'ASYMMETRIC_SIGN', 'ASYMMETRIC_DECRYPT', 'RAW_ENCRYPT_DECRYPT', 'MAC', 'KEY_ENCAPSULATION']*
           - **version_template**: *object*
             <br>*additional properties: false*
             - ⁺**algorithm**: *string*
@@ -365,6 +367,8 @@
 - **pubsub_topics**: *object*
   <br>*additional properties: false*
   - **`^[a-zA-Z0-9_-]+$`**: *reference([pubsub_topic](#refs-pubsub_topic))*
+- **scc_mute_configs**: *reference([scc_mute_configs](#refs-scc_mute_configs))*
+- **scc_sha_custom_modules**: *reference([scc_sha_custom_modules](#refs-scc_sha_custom_modules))*
 - **service_accounts**: *object*
   <br>*additional properties: false*
   - **`^[a-z0-9-]+$`**: *object*
@@ -455,6 +459,23 @@
       - items: *string*
 - **tags**: *object*
   <br>*additional properties: object*
+  - *object*
+    <br>*additional properties: false*
+    - **allowed_values_regex**: *string*
+    - **description**: *string*
+    - **iam**: *reference([iam](#refs-iam))*
+    - **iam_bindings**: *reference([iam_bindings](#refs-iam_bindings))*
+    - **iam_bindings_additive**: *reference([iam_bindings_additive](#refs-iam_bindings_additive))*
+    - **id**: *string*
+    - **values**: *object*
+      <br>*additional properties: object*
+      - *object*
+        <br>*additional properties: false*
+        - **description**: *string*
+        - **iam**: *reference([iam](#refs-iam))*
+        - **iam_bindings**: *reference([iam_bindings](#refs-iam_bindings))*
+        - **iam_bindings_additive**: *reference([iam_bindings_additive](#refs-iam_bindings_additive))*
+        - **id**: *string*
 - **tag_bindings**: *object*
   <br>*additional properties: false*
   - **`^[a-z0-9_-]+$`**: *string*
@@ -489,6 +510,27 @@
         - **attribute_mapping**: *object*
           <br>*additional properties: string*
         - **identity_provider**: *object*
+          - *oneof*
+            - *object*
+              <br>*additional properties: false*
+              - ⁺**aws**: *object*
+                <br>*additional properties: false*
+                - ⁺**account_id**: *string*
+            - *object*
+              <br>*additional properties: false*
+              - ⁺**oidc**: *object*
+                <br>*additional properties: false*
+                - **allowed_audiences**: *array*
+                  - items: *string*
+                - **issuer_uri**: *string*
+                - **jwks_json**: *string*
+                - **template**: *string*
+                  <br>*enum: ['github', 'gitlab', 'okta', 'terraform']*
+            - *object*
+              <br>*additional properties: false*
+              - ⁺**saml**: *object*
+                <br>*additional properties: false*
+                - ⁺**idp_metadata_xml**: *string*
 
 ## Definitions
 
@@ -526,6 +568,7 @@
       - items: *string*
     - **vpc_network_sources**: *object*
       <br>*additional properties: array*
+      - items: *string*
   - **labels**: *reference([labels](#refs-labels))*
   - **lifecycle_rules**: *object*
     <br>*additional properties: false*
@@ -893,6 +936,34 @@
         <br>*additional properties: false*
         - **minimum_backoff**: *number*
         - **maximum_backoff**: *number*
+- **scc_mute_configs**<a name="refs-scc_mute_configs"></a>: *object*
+  <br>*additional properties: false*
+  - **`^[a-z]([a-z0-9-]*[a-z0-9])?$`**: *object*
+    <br>*additional properties: false*
+    - **description**: *string*
+    - ⁺**filter**: *string*
+    - **location**: *string*
+      <br>*default: global*
+    - **type**: *string*
+      <br>*default: DYNAMIC*, *enum: ['DYNAMIC', 'STATIC']*
+- **scc_sha_custom_modules**<a name="refs-scc_sha_custom_modules"></a>: *object*
+  <br>*additional properties: false*
+  - **`^[a-z][a-zA-Z0-9_]*$`**: *object*
+    <br>*additional properties: false*
+    - **description**: *string*
+    - **enablement_state**: *string*
+      <br>*default: ENABLED*, *enum: ['ENABLED', 'DISABLED']*
+    - **location**: *string*
+      <br>*default: global*
+    - ⁺**predicate**: *object*
+      <br>*additional properties: false*
+      - ⁺**expression**: *string*
+    - ⁺**recommendation**: *string*
+    - ⁺**resource_selector**: *object*
+      <br>*additional properties: false*
+      - ⁺**resource_types**: *array*
+        - items: *string*
+    - ⁺**severity**: *string*
 - **tag_bindings**<a name="refs-tag_bindings"></a>: *object*
   <br>*additional properties: false*
   - **`^[a-z0-9_-]+$`**: *string*

@@ -38,7 +38,6 @@ locals {
 }
 
 resource "google_essential_contacts_contact" "contact" {
-  provider = google-beta
   for_each = var.contacts
   parent   = var.organization_id
   email = lookup(

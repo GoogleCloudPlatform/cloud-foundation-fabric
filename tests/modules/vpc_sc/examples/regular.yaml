@@ -1,10 +1,10 @@
-# Copyright 2025 Google LLC
+# Copyright 2026 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
-#      http://www.apache.org/licenses/LICENSE-2.0
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -81,6 +81,9 @@ values:
           - serviceAccount:test-tf-0@myproject.iam.gserviceaccount.com
           - serviceAccount:test-tf-1@myproject.iam.gserviceaccount.com
           identity_type: null
+          sources:
+          - psc_endpoint: []
+            resource: null
         ingress_to:
         - operations:
           - method_selectors: []
@@ -95,6 +98,7 @@ values:
           identity_type: null
           sources:
           - access_level: '*'
+            psc_endpoint: []
             resource: null
         ingress_to:
         - operations:
@@ -111,7 +115,7 @@ values:
           sources:
           - access_level: null
             psc_endpoint:
-            - forwarding_rule: //compute.googleapis.com/projects/net-0/global/forwardingRules/apis
+            - forwarding_rule: //compute.googleapis.com/projects/net-0/global/forwardingRules/1234567890123456789
             resource: null
         ingress_to:
         - operations:
@@ -150,3 +154,7 @@ values:
 counts:
   google_access_context_manager_access_level: 2
   google_access_context_manager_service_perimeter: 1
+  modules: 1
+  resources: 3
+
+outputs: {}

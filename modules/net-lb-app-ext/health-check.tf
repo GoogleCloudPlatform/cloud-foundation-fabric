@@ -17,7 +17,6 @@
 # tfdoc:file:description Health check resource.
 
 resource "google_compute_health_check" "default" {
-  provider = google-beta
   for_each = var.health_check_configs
   project = (
     each.value.project_id == null

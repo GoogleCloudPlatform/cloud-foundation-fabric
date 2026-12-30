@@ -36,6 +36,8 @@ curl -s https://raw.githubusercontent.com/hashicorp/terraform-provider-google/v8
 uv run tools/versions.py --provider-min-version <x.y.z> --write-defaults
 ```
 
+This command also regenerates `tools/lockfile/terraform.lock.hcl` and `tools/lockfile/tofu.lock.hcl` (requires both `terraform` and `tofu` in `PATH`). To refresh secondary providers in those lockfiles without bumping `google` or `google-beta`, run `uv run tools/versions.py --update-lockfile`.
+
 ## Branching
 
 - Create a direct branch named `<username>/<feature-name>` off updated `master` (`git checkout master && git pull && git checkout -b <username>/<feature-name>`), or use a fork if you do not have direct push access.
@@ -100,7 +102,11 @@ gcloud policy-troubleshoot iam //logging.googleapis.com/projects/<PROJECT_NUMBER
 1. **PII sanitization (strictly mandatory):** Scrub real GCP project IDs, numeric project numbers, personal emails, usernames, and custom sandbox resource names from commits, files, and the PR body; replace with generic placeholders (`my-project`, `123456789012`, `user:tester@example.com`, `test-bucket`). Verify `git status` has no stray `scratch/` files.
 2. **Commit and push:** Stage only the files you changed, commit with a short imperative message, and push your branch.
 3. **PR title:** Short, capitalized, imperative, no trailing dot, **no** Conventional Commits prefixes (`feat:`, `fix:`): for example, `Add native tag bindings support to modules/net-firewall-policy`.
-4. **PR body:** State problem, rationale, change summary, unit tests, and E2E apply/read-back/behavioral results (noting explicitly if E2E or behavioral verification was skipped). Never edit `CHANGELOG.md` — maintainers generate it from PR labels and `upgrade-note` blocks. For any backwards-incompatible variable or YAML schema change, append at the bottom:
+4. **PR body:** State the problem, rationale, and verification that CI does not cover, plus any local check left unrun or caveat. Do not include a `Verification`, `Validation`, or `Testing` section listing a timeline or history of commands (CI covers passing unit tests and lint). Instead, append the checklist from [`.github/pull_request_template.md`](../../../.github/pull_request_template.md), tick only items actually completed, and add a brief inline note on live E2E/behavioral results or unrun checks and caveats. Never edit `CHANGELOG.md` — maintainers generate it from PR labels and `upgrade-note` blocks.
+   - Lead with what changed and why in short, active prose. Use a plain list for 3 or more parallel items so multi-point explanations stay scannable.
+   - Skip file-by-file recaps and diff-obvious local or resource names so the body adds intent instead of duplicating the diff; keep an identifier or external reference path when it avoids ambiguity or supports evidence outside the diff.
+
+   For any backwards-incompatible variable or YAML schema change, append at the bottom:
 
 ````markdown
 **Breaking Changes**

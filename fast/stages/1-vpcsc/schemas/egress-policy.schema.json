@@ -39,8 +39,10 @@
         },
         "psc_endpoints": {
           "type": "array",
+          "description": "Global PSC forwarding rules using numeric forwarding rule IDs (//compute.googleapis.com/projects/<PROJECT_ID>/global/forwardingRules/<FORWARDING_RULE_ID>) or $psc_endpoints: context references.",
           "items": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^(?://compute\\.[^/]+/projects/[^/]+/global/forwardingRules/[0-9]+|\\$psc_endpoints:.+)$"
           }
         },
         "resources": {

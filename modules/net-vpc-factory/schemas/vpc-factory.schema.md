@@ -168,6 +168,8 @@
   - **import_routes**: *boolean*
   - **peered_domains**: *array*
     - items: *string*
+  - **peered_domains_names**: *object*
+    <br>*additional properties: string*
   - **range_prefix**: *string*
   - **service_producer**: *string*
 - **routers**<a name="refs-routers"></a>: *object*

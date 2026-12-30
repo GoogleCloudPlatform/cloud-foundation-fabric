@@ -1,0 +1,66 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+//cloudresourcemanager.googleapis.com/folders/100000000001:
+- module.folder-networking.google_folder.folder[0]
+//cloudresourcemanager.googleapis.com/folders/100000000001#iam:
+- module.folder-networking.google_folder_iam_member.bindings["project-iam-viewer"]
+- module.folder-networking.google_folder_iam_member.bindings["sp-net-admin"]
+- module.folder-networking.google_folder_iam_member.bindings["cond-dp-iam-admin"]
+//cloudresourcemanager.googleapis.com/folders/100000000002:
+- module.folder-playground.google_folder.folder[0]
+//cloudresourcemanager.googleapis.com/folders/100000000002#iam:
+- module.folder-playground.google_folder_iam_member.bindings["sp-net-admin"]
+- module.folder-playground.google_folder_iam_member.bindings["browser"]
+//cloudresourcemanager.googleapis.com/folders/100000000003:
+- module.folder-autokey-test.google_folder.folder[0]
+//cloudresourcemanager.googleapis.com/folders/100000000003#iam:
+- module.folder-autokey-test.google_folder_iam_member.bindings["folder-admin"]
+- module.folder-autokey-test.google_folder_iam_member.bindings["folder-editor"]
+//cloudresourcemanager.googleapis.com/organizations/123456789012#iam:
+- module.organization.google_organization_iam_member.bindings["org-admin-viewer"]
+- module.organization.google_organization_iam_member.bindings["logging-viewer"]
+- module.organization.google_organization_iam_member.bindings["folder-viewer"]
+- module.organization.google_organization_iam_member.bindings["cond-org-iam-admin"]
+- module.organization.google_organization_iam_member.bindings["cond-pf-orgpolicy-admin"]
+- module.organization.google_organization_iam_audit_config.default["storage.googleapis.com"]
+- module.organization.google_organization_iam_audit_config.default["iam.googleapis.com"]
+//cloudresourcemanager.googleapis.com/organizations/123456789012#org-policy/compute.disableSerialPortAccess:
+- module.organization.google_org_policy_policy.default["compute.disableSerialPortAccess"]
+//cloudresourcemanager.googleapis.com/organizations/123456789012#org-policy/compute.trustedImageProjects:
+- module.organization.google_org_policy_policy.default["compute.trustedImageProjects"]
+//cloudresourcemanager.googleapis.com/organizations/123456789012#org-policy/custom.vertexDenyPublisherModelAdvancedAi:
+- module.organization.google_org_policy_policy.default["custom.vertexDenyPublisherModelAdvancedAi"]
+//cloudresourcemanager.googleapis.com/organizations/123456789012#org-policy/iam.allowedPolicyMemberDomains:
+- module.organization.google_org_policy_policy.default["iam.allowedPolicyMemberDomains"]
+//cloudresourcemanager.googleapis.com/tagKeys/281480000000001:
+- module.organization.google_tags_tag_key.default["org-policies"]
+//cloudresourcemanager.googleapis.com/tagKeys/281480000000002:
+- module.organization.google_tags_tag_key.default["environment"]
+//cloudresourcemanager.googleapis.com/tagValues/281470000000001:
+- module.organization.google_tags_tag_value.default["org-policies/allowed-policy-member-domains-all"]
+//cloudresourcemanager.googleapis.com/tagValues/281470000000002:
+- module.organization.google_tags_tag_value.default["environment/development"]
+//cloudresourcemanager.googleapis.com/tagValues/281470000000003:
+- module.organization.google_tags_tag_value.default["environment/production"]
+//iam.googleapis.com/organizations/123456789012/roles/billingViewer:
+- module.organization.google_organization_iam_custom_role.roles["billingViewer"]
+//iam.googleapis.com/organizations/123456789012/roles/dnsZoneBinder:
+- module.organization.google_organization_iam_custom_role.roles["dnsZoneBinder"]
+//logging.googleapis.com/organizations/123456789012/sinks/audit-logs:
+- module.organization.google_logging_organization_sink.sink["audit-logs"]
+//logging.googleapis.com/organizations/123456789012/sinks/iam:
+- module.organization.google_logging_organization_sink.sink["iam"]
+//orgpolicy.googleapis.com/organizations/123456789012/customConstraints/custom.vertexDenyPublisherModelAdvancedAi:
+- module.organization.google_org_policy_custom_constraint.constraint["custom.vertexDenyPublisherModelAdvancedAi"]

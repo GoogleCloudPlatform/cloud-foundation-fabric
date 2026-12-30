@@ -26,11 +26,12 @@ locals {
     for k, v in local._scc_sha_custom_modules_factory_data_raw :
     k => {
       description       = try(v.description, null)
-      severity          = v.severity
-      recommendation    = v.recommendation
+      enablement_state  = coalesce(try(v.enablement_state, null), "ENABLED")
+      location          = coalesce(try(v.location, null), "global")
       predicate         = v.predicate
+      recommendation    = v.recommendation
       resource_selector = v.resource_selector
-      enablement_state  = try(v.enablement_state, "ENABLED")
+      severity          = v.severity
     }
   }
   _scc_sha_custom_modules = merge(
@@ -44,19 +45,22 @@ locals {
       parent = local.folder_id
     })
   }
-
 }
 
 resource "google_scc_management_folder_security_health_analytics_custom_module" "scc_folder_custom_module" {
   provider = google
 
-  for_each     = local.scc_sha_custom_modules
-  folder       = replace(local.folder_id, "folders/", "")
-  location     = "global"
+  for_each = local.scc_sha_custom_modules
+  folder   = replace(local.folder_id, "folders/", "")
+  location = lookup(
+    local.ctx.locations, each.value.location, each.value.location
+  )
   display_name = each.value.name
   custom_config {
     predicate {
-      expression = each.value.predicate.expression
+      expression = templatestring(
+        each.value.predicate.expression, var.context.condition_vars
+      )
     }
     resource_selector {
       resource_types = each.value.resource_selector.resource_types

@@ -1,5 +1,5 @@
 /**
- * Copyright 2025 Google LLC
+ * Copyright 2026 Google LLC
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@ variable "scc_mute_configs" {
   type = map(object({
     description = optional(string)
     filter      = string
+    location    = optional(string, "global")
     type        = optional(string, "DYNAMIC")
   }))
   default  = {}
@@ -28,16 +29,17 @@ variable "scc_mute_configs" {
 variable "scc_sha_custom_modules" {
   description = "SCC custom modules keyed by module name."
   type = map(object({
-    description    = optional(string)
-    severity       = string
-    recommendation = string
+    description      = optional(string)
+    enablement_state = optional(string, "ENABLED")
+    location         = optional(string, "global")
     predicate = object({
       expression = string
     })
+    recommendation = string
     resource_selector = object({
       resource_types = list(string)
     })
-    enablement_state = optional(string, "ENABLED")
+    severity = string
   }))
   default  = {}
   nullable = false

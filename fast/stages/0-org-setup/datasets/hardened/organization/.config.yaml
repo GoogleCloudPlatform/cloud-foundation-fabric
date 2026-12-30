@@ -106,19 +106,22 @@ iam_by_principals:
     - roles/cloudasset.viewer
     - roles/compute.orgSecurityPolicyAdmin
     - roles/compute.orgSecurityResourceAdmin
+    - roles/securitycenter.muteConfigsEditor
   $iam_principals:service_accounts/iac-0/iac-security-ro:
     # uncomment for cooperative VPC-SC configurations
     # - roles/accesscontextmanager.policyReader
     - roles/cloudasset.viewer
     - $custom_roles:org_security_policy_viewer
+    - roles/securitycenter.muteConfigsViewer
   $iam_principals:service_accounts/iac-0/iac-vpcsc-rw:
     - roles/accesscontextmanager.policyAdmin
     - roles/cloudasset.viewer
   $iam_principals:service_accounts/iac-0/iac-vpcsc-ro:
     - roles/accesscontextmanager.policyReader
     - roles/cloudasset.viewer
-  # Uncomment if you want to use PAM.
-  # $service_agents:pam:
+  # Uncomment if you want to use PAM (also add
+  # privilegedaccessmanager.googleapis.com to service_agents_config.services).
+  # $iam_principals:service_agents/pam:
   #   - roles/privilegedaccessmanager.serviceAgent
 data_access_logs:
   allServices:

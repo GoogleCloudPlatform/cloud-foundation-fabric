@@ -19,6 +19,11 @@ output "agent" {
   value       = local.resource.object
 }
 
+output "bucket" {
+  description = "The staging GCS bucket resource, when auto-created."
+  value       = one(google_storage_bucket.default[*])
+}
+
 output "id" {
   description = "Fully qualified GEAP Agent Runtime id."
   value       = local.resource.id

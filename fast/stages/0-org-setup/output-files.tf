@@ -147,8 +147,16 @@ locals {
       vpc_self_links = {
         for k, v in module.vpcs.vpcs : k => v.id
       }
-      workload_identity_providers  = local.workload_identity_providers
-      workforce_identity_providers = module.organization[0].workforce_identity_providers
+      workforce_identity_pools = (
+        module.organization[0].workforce_identity_pool_ids
+      )
+      workforce_identity_providers = (
+        module.organization[0].workforce_identity_providers
+      )
+      workforce_identity_scim_tenants = (
+        module.organization[0].scim_tenants
+      )
+      workload_identity_providers = local.workload_identity_providers
     }
   }
   of_universe_domain = try(
