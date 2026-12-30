@@ -8,6 +8,7 @@ This module allows you to create a certificate manager map and associated entrie
 - [Certificate map with 1 entry with 1 managed certificate with load balancer authorization](#certificate-map-with-1-entry-with-1-managed-certificate-with-load-balancer-authorization)
 - [Certificate map with 1 entry with 1 managed certificate with DNS authorization](#certificate-map-with-1-entry-with-1-managed-certificate-with-dns-authorization)
 - [Certificate map with 1 entry with 1 managed certificate with issued by a CA Service instance](#certificate-map-with-1-entry-with-1-managed-certificate-with-issued-by-a-ca-service-instance)
+- [Updating certificates](#updating-certificates)
 - [Variables](#variables)
 - [Outputs](#outputs)
 <!-- END TOC -->
@@ -222,6 +223,12 @@ module "certificate-manager" {
 }
 # tftest modules=2 resources=6 inventory=map-with-managed-cert-ca-service.yaml
 ```
+
+## Updating certificates
+
+Self-managed certificates (`self_managed`) update `pem_certificate` and `pem_private_key` in place via `PATCH` without replacing the resource. Managed certificates (`managed`) are immutable on creation, and this module intentionally does not set `lifecycle { create_before_destroy = true }` because `google_certificate_manager_certificate` has no `name_prefix` and takes its fixed name from the `certificates` map key—creating the replacement before destroying the old one would fail with `409 Already Exists` and also propagate create-before-destroy upstream to `dns_authorizations` and `issuance_configs` (both also named from their map keys).
+
+To replace a managed certificate without downtime, add the replacement under a new key in `certificates`, update the referencing `map.entries` to point to the new key and apply, wait for the new certificate to become active if needed, and then remove the old key in a follow-up apply.
 <!-- BEGIN TFDOC -->
 ## Variables
 

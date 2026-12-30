@@ -795,14 +795,26 @@ resource "google_gke_backup_backup_plan" "backup_plan" {
       }
     }
     all_namespaces = (
-      lookup(each.value, "namespaces", null) != null
-      ||
-      lookup(each.value, "applications", null) != null ? null : true
+      lookup(each.value, "namespaces", null) != null ||
+      lookup(each.value, "applications", null) != null ||
+      lookup(each.value, "namespace_labels", null) != null ? null : true
     )
     dynamic "selected_namespaces" {
       for_each = each.value.namespaces != null ? [""] : []
       content {
         namespaces = each.value.namespaces
+      }
+    }
+    dynamic "selected_namespace_labels" {
+      for_each = each.value.namespace_labels != null ? [""] : []
+      content {
+        dynamic "resource_labels" {
+          for_each = each.value.namespace_labels
+          content {
+            key   = split("=", resource_labels.value)[0]
+            value = split("=", resource_labels.value)[1]
+          }
+        }
       }
     }
     dynamic "selected_applications" {

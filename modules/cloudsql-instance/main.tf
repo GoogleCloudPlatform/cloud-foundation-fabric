@@ -66,6 +66,20 @@ locals {
     }
   ]
 
+  server_ca = var.ssl.server_ca == null ? {
+    ca_pool                          = null
+    custom_subject_alternative_names = null
+    mode                             = null
+    rotation_mode                    = null
+  } : var.ssl.server_ca
+  server_ca_pool = (
+    local.server_ca.ca_pool == null
+    ? null
+    : lookup(
+      local.ctx.ca_pools, local.server_ca.ca_pool, local.server_ca.ca_pool
+    )
+  )
+
   users = {
     for k, v in var.users : k =>
     local.is_mysql
@@ -119,7 +133,13 @@ resource "google_sql_database_instance" "primary" {
       allocated_ip_range = try(
         var.network_config.connectivity.psa_config.allocated_ip_ranges.primary, null
       )
-      ssl_mode = var.ssl.mode
+      ssl_mode                         = var.ssl.mode
+      server_ca_mode                   = local.server_ca.mode
+      server_ca_pool                   = local.server_ca_pool
+      server_certificate_rotation_mode = local.server_ca.rotation_mode
+      custom_subject_alternative_names = (
+        local.server_ca.custom_subject_alternative_names
+      )
       enable_private_path_for_google_cloud_services = (
         var.network_config.connectivity.enable_private_path_for_services
       )
@@ -344,7 +364,17 @@ resource "google_sql_database_instance" "replicas" {
       allocated_ip_range = try(
         var.network_config.connectivity.psa_config.allocated_ip_ranges.replica, null
       )
-      ssl_mode = var.ssl.mode
+      ssl_mode       = var.ssl.mode
+      server_ca_mode = local.server_ca.mode
+      server_ca_pool = (
+        each.value.ca_pool != null
+        ? lookup(local.ctx.ca_pools, each.value.ca_pool, each.value.ca_pool)
+        : local.server_ca_pool
+      )
+      server_certificate_rotation_mode = local.server_ca.rotation_mode
+      custom_subject_alternative_names = (
+        each.value.custom_subject_alternative_names
+      )
       enable_private_path_for_google_cloud_services = (
         var.network_config.connectivity.enable_private_path_for_services
       )
