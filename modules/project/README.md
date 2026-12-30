@@ -1797,7 +1797,7 @@ module "project" {
 
 Hierarchical Cloud Armor policies can be managed via the [`net-cloud-armor`](../net-cloud-armor/) module. Once a policy is available, attaching it to the project can be done either in the Cloud Armor policy module itself, or here. Manage each association from one side only.
 
-Project-level associations use the project number as the target, and don't support exclusions. Projects that inherit a hierarchical Cloud Armor policy are automatically enrolled in Cloud Armor Enterprise.
+Project-level associations use the project number as the target, and don't support exclusions. Projects that inherit a hierarchical Cloud Armor policy are automatically enrolled in Cloud Armor Enterprise. Unlike Cloud Armor, GCP hierarchical firewall policies only attach to organizations and folders (via [`organization`](../organization/) or [`folder`](../folder/)), not directly to projects; use [`net-firewall-policy`](../net-firewall-policy/) or `firewall_policy_associations` on [`net-vpc`](../net-vpc/) for per-VPC network firewall policies.
 
 ```hcl
 module "cloud-armor" {
