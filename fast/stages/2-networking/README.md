@@ -119,6 +119,7 @@ ln -s ~/fast-config/2-networking.auto.tfvars ./
 # optional files
 ln -s ~/fast-config/tfvars/1-vpcsc.auto.tfvars.json ./
 ln -s ~/fast-config/tfvars/2-networking-ngfw.auto.tfvars.json ./
+ln -s ~/fast-config/tfvars/2-security.auto.tfvars.json ./
 ```
 
 If you have no local output files, check the previous state's outputs for the name of your GCS outputs bucket and replace it in the example below.
@@ -141,6 +142,7 @@ gcloud storage cp gs://myprefix-prod-iac-core-0-iac-outputs/2-networking.auto.tf
 # optional files
 gcloud storage cp gs://myprefix-prod-iac-core-0-iac-outputs/tfvars/1-vpcsc.auto.tfvars.json ./
 gcloud storage cp gs://myprefix-prod-iac-core-0-iac-outputs/tfvars/2-networking-ngfw.auto.tfvars.json ./
+gcloud storage cp gs://myprefix-prod-iac-core-0-iac-outputs/tfvars/2-security.auto.tfvars.json ./
 ```
 
 Once you have one of the above outputs, copy/paste it in your terminal from within this stage's folder, leaving out the commands for files you don't have.
