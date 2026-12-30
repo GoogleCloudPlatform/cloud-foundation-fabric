@@ -184,6 +184,9 @@ parent = "$folder_ids:test/prod"
 services = [
   "compute.googleapis.com"
 ]
+snapshot_settings = {
+  location = "$locations:default"
+}
 service_encryption_key_ids = {
   "compute.googleapis.com" = [
     "$kms_keys:compute-prod-ew1"
