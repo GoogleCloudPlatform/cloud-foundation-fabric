@@ -59,16 +59,47 @@ locals {
   )
   _resource = {
     "JOB" : (
-      var.managed_revision ?
-      try(google_cloud_run_v2_job.job[0], null) : try(google_cloud_run_v2_job.job_unmanaged[0], null)
+      var.managed_revision
+      ? try(google_cloud_run_v2_job.job[0], null)
+      : try(google_cloud_run_v2_job.job_unmanaged[0], null)
     )
     "WORKERPOOL" : (
-      var.managed_revision ?
-      try(google_cloud_run_v2_worker_pool.default_managed[0], null) : try(google_cloud_run_v2_worker_pool.default_unmanaged[0], null)
+      var.managed_revision
+      ? (
+        var.managed_scaling
+        ? try(google_cloud_run_v2_worker_pool.default_managed[0], null)
+        : try(
+          google_cloud_run_v2_worker_pool.default_external_scaling[0],
+          null
+        )
+      )
+      : (
+        var.managed_scaling
+        ? try(google_cloud_run_v2_worker_pool.default_unmanaged[0], null)
+        : try(
+          google_cloud_run_v2_worker_pool.default_unmanaged_all[0],
+          null
+        )
+      )
     )
     "SERVICE" : (
-      var.managed_revision ?
-      try(google_cloud_run_v2_service.service[0], null) : try(google_cloud_run_v2_service.service_unmanaged[0], null)
+      var.managed_revision
+      ? (
+        var.managed_scaling
+        ? try(google_cloud_run_v2_service.service[0], null)
+        : try(
+          google_cloud_run_v2_service.service_external_scaling[0],
+          null
+        )
+      )
+      : (
+        var.managed_scaling
+        ? try(google_cloud_run_v2_service.service_unmanaged[0], null)
+        : try(
+          google_cloud_run_v2_service.service_unmanaged_all[0],
+          null
+        )
+      )
     )
   }
   resource = {

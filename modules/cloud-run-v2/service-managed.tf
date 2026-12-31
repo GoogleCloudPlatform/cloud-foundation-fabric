@@ -15,7 +15,10 @@
  */
 
 resource "google_cloud_run_v2_service" "service" {
-  count                = var.type == "SERVICE" && var.managed_revision ? 1 : 0
+  count = (
+    var.type == "SERVICE" && var.managed_revision && var.managed_scaling
+    ? 1 : 0
+  )
   provider             = google-beta
   project              = local.project_id
   location             = local.location
@@ -125,11 +128,12 @@ resource "google_cloud_run_v2_service" "service" {
     dynamic "containers" {
       for_each = var.containers
       content {
-        name       = containers.key
-        image      = containers.value.image
-        depends_on = containers.value.depends_on
-        command    = containers.value.command
-        args       = containers.value.args
+        name           = containers.key
+        image          = containers.value.image
+        base_image_uri = containers.value.base_image_uri
+        depends_on     = containers.value.depends_on
+        command        = containers.value.command
+        args           = containers.value.args
         dynamic "env" {
           for_each = coalesce(containers.value.env, tomap({}))
           content {
