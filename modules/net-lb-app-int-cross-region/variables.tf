@@ -169,7 +169,7 @@ variable "neg_configs" {
         instance   = string
         ip_address = string
         port       = number
-      })))
+      })), {})
 
     }))
     hybrid = optional(object({
@@ -180,7 +180,7 @@ variable "neg_configs" {
       endpoints = optional(map(object({
         ip_address = string
         port       = number
-      })))
+      })), {})
     }))
     psc = optional(object({
       region         = string

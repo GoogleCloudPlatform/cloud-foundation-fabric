@@ -1,0 +1,133 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+values:
+  module.buckets["app-0/data"].google_storage_bucket.bucket[0]:
+    autoclass: []
+    cors: []
+    custom_placement_config: []
+    default_event_based_hold: null
+    deletion_policy: DELETE
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    enable_object_retention: null
+    encryption:
+    - customer_managed_encryption_enforcement_config: []
+      customer_supplied_encryption_enforcement_config: []
+      google_managed_encryption_enforcement_config: []
+    force_destroy: false
+    hierarchical_namespace: []
+    ip_filter: []
+    labels: null
+    lifecycle_rule: []
+    location: US
+    logging: []
+    name: test-pf-app-0-data
+    project: test-pf-app-0
+    requester_pays: null
+    retention_policy: []
+    storage_class: STANDARD
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts: null
+    uniform_bucket_level_access: true
+    versioning:
+    - enabled: false
+  module.projects["app-0"].data.google_storage_project_service_account.gcs_sa[0]:
+    project: test-pf-app-0
+    user_project: null
+  module.projects["app-0"].google_kms_key_handle.default["gcs"]:
+    location: us
+    name: gcs
+    project: test-pf-app-0
+    resource_type_selector: storage.googleapis.com/Bucket
+    timeouts: null
+  module.projects["app-0"].google_project.project[0]:
+    auto_create_network: false
+    billing_account: 012345-67890A-ABCDEF
+    deletion_policy: DELETE
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    folder_id: '1234567890'
+    labels: null
+    name: test-pf-app-0
+    org_id: null
+    project_id: test-pf-app-0
+    tags: null
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts: null
+  module.projects["app-0"].google_project_iam_member.service_agents["cloudkms"]:
+    condition: []
+    project: test-pf-app-0
+    role: roles/cloudkms.serviceAgent
+  module.projects["app-0"].google_project_service.project_services["cloudkms.googleapis.com"]:
+    deletion_policy: DELETE
+    disable_dependent_services: false
+    disable_on_destroy: false
+    project: test-pf-app-0
+    service: cloudkms.googleapis.com
+    timeouts: null
+  module.projects["app-0"].google_project_service.project_services["storage.googleapis.com"]:
+    deletion_policy: DELETE
+    disable_dependent_services: false
+    disable_on_destroy: false
+    project: test-pf-app-0
+    service: storage.googleapis.com
+    timeouts: null
+  module.projects["app-0"].google_project_service_identity.default["cloudkms.googleapis.com"]:
+    project: test-pf-app-0
+    service: cloudkms.googleapis.com
+    timeouts: null
+  terraform_data.defaults_preconditions:
+    input: null
+    output: null
+    triggers_replace: null
+  terraform_data.project_preconditions:
+    input: null
+    output: null
+    triggers_replace: null
+
+counts:
+  google_kms_key_handle: 1
+  google_project: 1
+  google_project_iam_member: 1
+  google_project_service: 2
+  google_project_service_identity: 1
+  google_storage_bucket: 1
+  google_storage_project_service_account: 1
+  modules: 2
+  resources: 10
+  terraform_data: 2
+
+outputs:
+  bigquery_datasets: {}
+  custom_roles: {}
+  folder_ids: {}
+  iam_principals: __missing__
+  kms_keys: {}
+  log_buckets: {}
+  model_armor_templates: {}
+  project_ids:
+    app-0: test-pf-app-0
+  project_numbers: __missing__
+  projects: __missing__
+  pubsub_topics: {}
+  service_account_emails: {}
+  service_account_iam_emails: {}
+  service_account_ids: {}
+  service_accounts: {}
+  service_agents: __missing__
+  storage_buckets:
+    app-0/data: test-pf-app-0-data

@@ -24,3 +24,4 @@ tests:
   health-checks-tcp:
   urlmaps:
   cache-policy:
+  negs-no-endpoints:

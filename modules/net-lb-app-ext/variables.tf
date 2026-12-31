@@ -233,7 +233,7 @@ variable "neg_configs" {
         instance   = string
         ip_address = string
         port       = number
-      })))
+      })), {})
     }))
     hybrid = optional(object({
       network = string
@@ -243,7 +243,7 @@ variable "neg_configs" {
       endpoints = optional(map(object({
         ip_address = string
         port       = number
-      })))
+      })), {})
     }))
     internet = optional(object({
       use_fqdn = optional(bool, true)
@@ -252,7 +252,7 @@ variable "neg_configs" {
       endpoints = optional(map(object({
         destination = string
         port        = number
-      })))
+      })), {})
     }))
     psc = optional(object({
       region         = string

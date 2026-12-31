@@ -34,3 +34,4 @@ tests:
   ssl:
   urlmaps:
   urlmaps-headers:
+  negs-no-endpoints:

@@ -40,7 +40,7 @@ locals {
   }
   kms_autokeys = merge([
     for k, v in module.projects : {
-      for kk, kv in v.kms_autokeys : "autokey/${k}/${kk}" => v
+      for kk, kv in v.kms_autokeys : "autokey/${k}/${kk}" => kv
     }
   ]...)
   kms_keys = merge([

@@ -21,4 +21,4 @@ tests:
   health-checks-ssl:
   health-checks-tcp:
   context:
-
+  negs-no-endpoints:

@@ -24,3 +24,4 @@ tests:
   health-checks-psc:
   health-checks-ssl:
   health-checks-tcp:
+  negs-no-endpoints:
