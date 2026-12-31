@@ -109,10 +109,12 @@ resource "google_bigquery_dataset" "default" {
     content {
       view {
         project_id = lookup(
-          local.ctx.project_ids, each.value.project_id, each.value.project_id
+          local.ctx.project_ids,
+          access.value.project_id,
+          access.value.project_id
         )
-        dataset_id = each.value.dataset_id
-        table_id   = each.value.table_id
+        dataset_id = access.value.dataset_id
+        table_id   = access.value.table_id
       }
     }
   }
@@ -122,9 +124,11 @@ resource "google_bigquery_dataset" "default" {
       dataset {
         dataset {
           project_id = lookup(
-            local.ctx.project_ids, each.value.project_id, each.value.project_id
+            local.ctx.project_ids,
+            access.value.project_id,
+            access.value.project_id
           )
-          dataset_id = each.value.dataset_id
+          dataset_id = access.value.dataset_id
         }
         target_types = ["VIEWS"]
       }
@@ -135,10 +139,12 @@ resource "google_bigquery_dataset" "default" {
     content {
       routine {
         project_id = lookup(
-          local.ctx.project_ids, each.value.project_id, each.value.project_id
+          local.ctx.project_ids,
+          access.value.project_id,
+          access.value.project_id
         )
-        dataset_id = each.value.dataset_id
-        routine_id = each.value.routine_id
+        dataset_id = access.value.dataset_id
+        routine_id = access.value.routine_id
       }
     }
   }

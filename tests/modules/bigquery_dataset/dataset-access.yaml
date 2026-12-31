@@ -1,0 +1,109 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+values:
+  google_bigquery_dataset.default:
+    access:
+    - condition: []
+      dataset:
+      - dataset:
+        - dataset_id: datasets
+          project_id: foo-test-0
+        target_types:
+        - VIEWS
+      domain: ''
+      group_by_email: ''
+      iam_member: ''
+      role: ''
+      routine: []
+      special_group: ''
+      user_by_email: ''
+      view: []
+    - condition: []
+      dataset: []
+      domain: ''
+      group_by_email: ''
+      iam_member: ''
+      role: ''
+      routine:
+      - dataset_id: routines
+        project_id: foo-test-0
+        routine_id: routine_0
+      special_group: ''
+      user_by_email: ''
+      view: []
+    - condition: []
+      dataset: []
+      domain: ''
+      group_by_email: ''
+      iam_member: ''
+      role: ''
+      routine: []
+      special_group: ''
+      user_by_email: ''
+      view:
+      - dataset_id: views
+        project_id: foo-test-0
+        table_id: view_0
+    - condition: []
+      dataset: []
+      domain: ''
+      group_by_email: ''
+      iam_member: ''
+      role: OWNER
+      routine: []
+      special_group: projectOwners
+      user_by_email: ''
+      view: []
+    dataset_id: dataset_0
+    default_collation: null
+    default_encryption_configuration: []
+    default_partition_expiration_ms: null
+    default_rounding_mode: null
+    default_table_expiration_ms: null
+    delete_contents_on_destroy: false
+    deletion_policy: DELETE
+    description: Terraform managed.
+    effective_labels:
+      goog-terraform-provisioned: 'true'
+    external_catalog_dataset_options: []
+    external_dataset_reference: []
+    friendly_name: null
+    labels: null
+    location: EU
+    max_time_travel_hours: '168'
+    project: my-project
+    resource_tags: null
+    terraform_labels:
+      goog-terraform-provisioned: 'true'
+    timeouts: null
+
+counts:
+  google_bigquery_dataset: 1
+  modules: 0
+  resources: 1
+
+outputs:
+  dataset: __missing__
+  dataset_id: dataset_0
+  id: __missing__
+  materialized_view_ids: {}
+  materialized_views: {}
+  routine_ids: {}
+  routines: {}
+  self_link: __missing__
+  table_ids: {}
+  tables: {}
+  view_ids: {}
+  views: {}
