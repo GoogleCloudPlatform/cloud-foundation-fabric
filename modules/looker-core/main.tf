@@ -119,10 +119,10 @@ resource "google_looker_instance" "looker" {
     content {
       day_of_week = var.maintenance_config.maintenance_window.day
       start_time {
-        hours   = var.maintenance_config.maintenance_window.start_times.hours
-        minutes = var.maintenance_config.maintenance_window.start_times.minutes
-        seconds = var.maintenance_config.maintenance_window.start_times.seconds
-        nanos   = var.maintenance_config.maintenance_window.start_times.nanos
+        hours   = var.maintenance_config.maintenance_window.start_time.hours
+        minutes = var.maintenance_config.maintenance_window.start_time.minutes
+        seconds = var.maintenance_config.maintenance_window.start_time.seconds
+        nanos   = var.maintenance_config.maintenance_window.start_time.nanos
       }
     }
   }

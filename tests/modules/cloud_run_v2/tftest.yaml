@@ -23,3 +23,4 @@ tests:
   security:
   service-scaling:
   workload-identity:
+  resources-no-limits:

@@ -1,0 +1,77 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+values:
+  google_compute_region_autoscaler.default[0]:
+    autoscaling_policy:
+    - cooldown_period: 60
+      load_balancing_utilization: []
+      max_replicas: 3
+      metric: []
+      min_replicas: 1
+      mode: 'ON'
+      scale_down_control: []
+      scale_in_control: []
+      scaling_schedules:
+      - description: Scale up in working hours.
+        disabled: false
+        duration_sec: 28800
+        min_required_replicas: 2
+        name: work-hours
+        schedule: 0 8 * * MON-FRI
+        time_zone: UTC
+      stabilization_period: null
+    deletion_policy: DELETE
+    description: Terraform managed.
+    name: mig-test
+    project: my-project
+    region: europe-west1
+    timeouts: null
+  google_compute_region_instance_group_manager.default[0]:
+    all_instances_config: []
+    auto_healing_policies: []
+    base_instance_name: mig-test
+    deletion_policy: DELETE
+    description: Terraform managed.
+    instance_flexibility_policy: []
+    list_managed_instances_results: PAGELESS
+    name: mig-test
+    named_port: []
+    params: []
+    project: my-project
+    region: europe-west1
+    resource_policies: []
+    stateful_disk: []
+    stateful_external_ip: []
+    stateful_internal_ip: []
+    target_pools: null
+    timeouts: null
+    version:
+    - instance_template: projects/my-project/global/instanceTemplates/test
+      name: default
+      target_size: []
+    wait_for_instances: false
+    wait_for_instances_status: STABLE
+
+counts:
+  google_compute_region_autoscaler: 1
+  google_compute_region_instance_group_manager: 1
+  modules: 0
+  resources: 2
+
+outputs:
+  autoscaler: __missing__
+  group_manager: __missing__
+  health_check: null
+  id: __missing__

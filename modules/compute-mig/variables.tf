@@ -71,7 +71,7 @@ variable "autoscaler_config" {
         name                  = string
         min_required_replicas = number
         cron_schedule         = string
-        description           = optional(bool)
+        description           = optional(string)
         timezone              = optional(string)
         disabled              = optional(bool)
       })))

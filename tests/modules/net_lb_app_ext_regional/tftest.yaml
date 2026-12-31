@@ -18,3 +18,4 @@ tests:
   context:
   server-tls-policy:
   urlmaps:
+  negs-no-endpoints:

@@ -87,7 +87,7 @@ variable "containers" {
     condition = alltrue([
       for c in var.containers : (
         c.resources == null ? true : 0 == length(setsubtract(
-          keys(lookup(c.resources, "limits", {})),
+          keys(coalesce(c.resources.limits, {})),
           ["cpu", "memory", "nvidia.com/gpu"]
         ))
       )

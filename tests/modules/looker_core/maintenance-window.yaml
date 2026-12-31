@@ -1,0 +1,64 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+values:
+  google_looker_instance.looker:
+    admin_settings: []
+    consumer_network: null
+    controlled_egress_config: []
+    controlled_egress_enabled: null
+    custom_domain: []
+    deletion_policy: DEFAULT
+    deny_maintenance_period: []
+    fips_enabled: null
+    gemini_enabled: null
+    maintenance_window:
+    - day_of_week: SUNDAY
+      start_time:
+      - hours: 22
+        minutes: 0
+        nanos: 0
+        seconds: 0
+    name: looker
+    oauth_config:
+    - client_id: client-id
+      client_secret: client-secret
+    periodic_export_config: []
+    platform_edition: LOOKER_CORE_STANDARD
+    private_ip_enabled: false
+    project: my-project
+    psc_enabled: false
+    public_ip_enabled: true
+    region: europe-west1
+    reserved_range: null
+    timeouts: null
+    user_metadata: []
+
+counts:
+  google_looker_instance: 1
+  modules: 0
+  resources: 1
+
+outputs:
+  egress_public_ip: __missing__
+  egress_service_attachments: __missing__
+  id: __missing__
+  ingress_private_ip: __missing__
+  ingress_public_ip: __missing__
+  instance: __missing__
+  instance_id: __missing__
+  instance_name: looker
+  looker_service_attachment: __missing__
+  looker_uri: __missing__
+  looker_version: __missing__
