@@ -1,0 +1,100 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# yaml-language-server: $schema=../../stages/2-project-factory/schemas/project.schema.json
+
+# TODO: edit and uncomment the following line to create the project in a folder
+# parent: $folder_ids:shared
+
+services:
+  - artifactregistry.googleapis.com
+  - cloudbuild.googleapis.com
+  - compute.googleapis.com
+  - iam.googleapis.com
+  - logging.googleapis.com
+  - monitoring.googleapis.com
+  - parametermanager.googleapis.com
+  - run.googleapis.com
+  - secretmanager.googleapis.com
+
+automation:
+  # TODO: edit the automation project and optionally edit resource names
+  project: $project_ids:iac-0
+  service_accounts:
+    rw:
+      description: Read/write automation SA for GitHub runners.
+  bucket:
+    name: iac-stage-state
+    create: false
+    managed_folders:
+      devops-github-runners:
+        iam:
+          roles/storage.objectAdmin:
+            # TODO: project key in SA ref must match this file name
+            - $iam_principals:service_accounts/devops-github-runners/automation/rw
+          roles/storage.objectViewer:
+            - $iam_principals:service_accounts/devops-github-runners/automation/rw
+
+service_accounts:
+  crema-autoscaler-sa:
+    display_name: CREMA 2.0 autoscaler service account.
+    iam:
+      roles/iam.serviceAccountUser:
+        - $iam_principals:service_accounts/devops-github-runners/automation/rw
+  jit-broker-sa:
+    display_name: Internal JIT Broker service account.
+    iam:
+      roles/iam.serviceAccountUser:
+        - $iam_principals:service_accounts/devops-github-runners/automation/rw
+  runner-image-builder-sa:
+    display_name: Dedicated Cloud Build runner image builder SA.
+    iam:
+      roles/iam.serviceAccountUser:
+        - $iam_principals:service_accounts/devops-github-runners/automation/rw
+  worker-pool-sa:
+    display_name: Cloud Run worker pool runner service account.
+    iam:
+      roles/iam.serviceAccountUser:
+        - $iam_principals:service_accounts/devops-github-runners/automation/rw
+        - $iam_principals:service_accounts/devops-github-runners/crema-autoscaler-sa
+
+iam_by_principals:
+  # TODO: project key in SA refs must match this file name
+  $iam_principals:service_accounts/devops-github-runners/automation/rw:
+    - roles/artifactregistry.admin
+    - roles/parametermanager.admin
+    - roles/run.admin
+    - roles/secretmanager.admin
+  $iam_principals:service_accounts/devops-github-runners/crema-autoscaler-sa:
+    - roles/logging.logWriter
+    - roles/monitoring.metricWriter
+    - roles/parametermanager.parameterViewer
+    - roles/run.viewer
+  $iam_principals:service_accounts/devops-github-runners/jit-broker-sa:
+    - roles/logging.logWriter
+  $iam_principals:service_accounts/devops-github-runners/runner-image-builder-sa:
+    - roles/logging.logWriter
+    - roles/storage.bucketViewer
+    - roles/storage.objectUser
+  $iam_principals:service_accounts/devops-github-runners/worker-pool-sa:
+    - roles/logging.logWriter
+
+shared_vpc_service_config:
+  # TODO: edit the Shared VPC host project (must have PGA + Cloud NAT)
+  host_project: $project_ids:prod-spoke-0
+  network_users:
+    - $iam_principals:service_accounts/devops-github-runners/automation/rw
+  service_agent_iam:
+    roles/compute.networkUser:
+      - $service_agents:run
